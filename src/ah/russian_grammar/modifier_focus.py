@@ -16,12 +16,21 @@ def site(tokens, tree, i):
     action = tree[prep].head
     if tree[action].role == 'infinitive' and tree[action].scope in ('phase', 'modal'):
         action = tree[action].head
-    if action is None or action <= prep or tree[action].role not in PREDICATE_ROLES:
+    if action is None or tree[action].role not in PREDICATE_ROLES:
         return None
-    nouns = [j for j in range(prep + 1, action) if tree[j].head == prep and tree[j].role == 'governed']
+    stop = action if action > prep else len(tree)
+    nouns = [j for j in range(prep + 1, stop) if tree[j].head == prep and tree[j].role == 'governed']
     if len(nouns) != 1 or modifier.head not in (nouns[0], action):
         return None
-    if not any(lemma == modifier.lemma and tag.POS == 'PRCL' for lemma, tag in known_forms(tokens[i].surface)):
+    if action < prep:
+        from .adjuncts import SPATIAL
+        from .lexical_parts import parts
+
+        elements = parts(tokens[i].surface)
+        slot = SPATIAL.get((tree[prep].lemma, tree[nouns[0]].case))
+        if len(elements) < 2 or not any(slot == part.surface.casefold() for part in elements):
+            return None
+    elif not any(lemma == modifier.lemma and tag.POS == 'PRCL' for lemma, tag in known_forms(tokens[i].surface)):
         return None
     return nouns[0], action
 
@@ -82,4 +91,7 @@ def partitions(trees, tokens, text):
             continue
         question = (f'Что уточняет слово «{_span_label(tokens, i)}» в этом контексте? '
                     'Выберите опорные слова обстоятельства или действия.')
+        if all(site(tokens, tree, i)[1] < i for tree in trees):
+            question = (f'Какой фрагмент уточняет место или направление, обозначенное словом «{_span_label(tokens, i)}»? '
+                        'Если пространственного уточнения в тексте нет, выберите действие.')
         yield Probe(question, tuple(labels.values()), text, tuple(choices)), [labels[t[i].head] for t in trees]

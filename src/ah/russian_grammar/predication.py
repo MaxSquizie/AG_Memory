@@ -26,7 +26,7 @@ def _nominal(tag, case):
 
 
 def _adjective(tag):
-    return tag.POS in ('ADJF', 'ADJS', 'PRTS') and 'Apro' not in tag
+    return tag.POS == 'ADJS' or tag.POS in ('ADJF', 'PRTS') and 'Apro' not in tag
 
 
 def _modifies(forms, index, noun, head_tag):

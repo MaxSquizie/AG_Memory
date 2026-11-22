@@ -117,7 +117,7 @@ def _roman_interval(tokens, start):
         left, right = roman_value(lower), roman_value(upper)
         noun, marked = start + 1, True
     else:
-        marked = tokens[start + 1].surface in RANGE_MARKS or tokens[start + 1].surface == '--'
+        marked = tokens[start + 1].surface in RANGE_MARKS
         end = start + 1 + int(marked)
         if end + 1 >= len(tokens):
             return
@@ -125,6 +125,18 @@ def _roman_interval(tokens, start):
         noun = end + 1
     if left is not None and right is not None and left < right:
         return noun, left, right, marked
+
+
+def _ordinal_range_links(tokens, start, noun, interval, case, marked):
+    rule = 'NUM.ORDINAL.INTERVAL' if marked else 'NUM.ORDINAL.UNMARKED.INTERVAL'
+    links = [(start, Link('attribute', tokens[start].surface, noun, rule, case,
+                          quantity=interval, quantity_kind='ordinal_range'))]
+    if noun > start + 1:
+        upper = noun - 1
+        links.append((upper, Link('numeral_part', tokens[upper].surface, start, 'NUM.PART')))
+        if marked:
+            links.append((start + 1, Link('punctuation', tokens[start + 1].surface, upper, 'NUM.RANGE.MARK')))
+    return tuple(links)
 
 
 def _ordinal_intervals(tokens, parse):
@@ -153,14 +165,7 @@ def _ordinal_intervals(tokens, parse):
             if (host.role not in NOMINAL_ROLES | {'genitive_modifier'} or (host.lemma, case) not in forms
                     or host.morphology and host.morphology.number == 'sing'):
                 break
-            rule = 'NUM.ORDINAL.INTERVAL' if marked else 'NUM.ORDINAL.UNMARKED.INTERVAL'
-            links[i] = Link('attribute', tokens[i].surface, noun, rule, case,
-                            quantity=f'{left}..{right}', quantity_kind='ordinal_range')
-            if noun > i + 1:
-                end = noun - 1
-                links[end] = Link('numeral_part', tokens[end].surface, i, 'NUM.PART')
-                if marked:
-                    links[i + 1] = Link('punctuation', tokens[i + 1].surface, end, 'NUM.RANGE.MARK')
+            links.update(_ordinal_range_links(tokens, i, noun, f'{left}..{right}', case, marked))
         else:
             yield tuple(links[j] for j in range(len(tokens)))
 
@@ -183,6 +188,14 @@ def _simple_titles(tokens):
 
 def _printed_year(word):
     return len(word) == 4 and word.isdecimal() and int(word) != 0
+
+
+def year_interval_links(tokens, start, expression):
+    end = expression.end
+    if (expression.kind != 'range' or end != start + 3 or expression.atoms[0].value <= 0
+            or not all(tokens[j].surface.isdecimal() for j in (start, end - 1))):
+        return ()
+    return _ordinal_range_links(tokens, start, end, expression.value, 'loct', marked=True)
 
 
 def year_lists(tokens):
@@ -289,6 +302,14 @@ def trees(tokens, parse, budget):
 
 def partitions(trees, tokens, text):
     for i, token in enumerate(tokens):
+        kinds = {tree[i].quantity_kind for tree in trees}
+        if kinds == {'range', 'ordinal_range'} and all(tree[i].head == i + 3 for tree in trees):
+            interval = _span_label(tokens, i, i + 3)
+            full = _span_label(tokens, i, i + 4)
+            question = (f'Как употреблено «{interval}»? Если названы календарные годы, выберите сочетание '
+                        f'со словом «{tokens[i + 3].surface}». Если указано количество лет, выберите только интервал чисел.')
+            yield Probe(question, (full, interval), text), [full if tree[i].quantity_kind == 'ordinal_range'
+                                                           else interval for tree in trees]
         if not token.surface.isdecimal() or not all(tree[i].rule == 'DATE.DAY' for tree in trees):
             continue
         links = [tree[i] for tree in trees]

@@ -7,6 +7,8 @@ from . import (
 
 
 def _primary_regions(tokens, parse, budget):
+    from . import prepositional_remnants
+    yield from prepositional_remnants.trees(tokens, parse, budget)
     yield from infinitive_elaborations.trees(tokens, parse, budget)
     yield from predicate_lists.trees(tokens, parse, budget)
     mixed = tuple(mixed_predications.trees(tokens, parse, budget))
@@ -81,12 +83,19 @@ def remaining(tokens, parse, budget, *, text, selected):
     yield from named_arguments.missing_subjects(tokens, parse)
     yield from clause_series.trees(tokens, parse, budget)
     yield from nominal_mentions.trees(tokens, parse, budget)
+
+    def annotated(part):
+        yield from _relative_child_readings(part, parse, budget)
+        yield from nominal_mentions.trees(part, parse, budget)
+
+    yield from nominal_mentions.editorial_doubt(tokens, annotated)
     yield from participial_regions.trees(tokens, budget=budget, extended=True)
 
 
 def confirmation(tokens, tree, i, text):
-    from . import generalizing_series
+    from . import generalizing_series, prepositional_remnants
     grammars = (
+        prepositional_remnants,
         generalizing_series,
         calendar_regions, mixed_predications, measured_series, dated_name_notes, infinitive_elaborations, predicate_lists,
         attributive_series, quote_titles, reference_directives, nominal_mentions, temporal_groups,

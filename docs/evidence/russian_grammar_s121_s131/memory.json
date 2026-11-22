@@ -1,0 +1,1337 @@
+[
+  {
+    "id": 121,
+    "source": "Эйнар Кристиансен (1861 -- 1939) -- датский драматург и театральный деятель.",
+    "status": "STORED",
+    "calls": [
+      "a3dcf84136d0be6f4660eb3f420ba9c720c85d7cb1d042967e047d8d51f1a8eb",
+      "20c214d0617339ffd3e0fa157767b676d7c257de1dd4f8d8cbaf9588d70cb169"
+    ],
+    "queries": [
+      {
+        "text": "Эйнар Кристиансен родился в 1861 году?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "d9fbf26f68f67d1688dcb3fcf5efc3e245b6573bead7b35f195aeff02e4fe478"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Эйнар",
+        "role": "subject",
+        "rule": "OPAQUE.NOTE.SUBJECT",
+        "lemma": "Эйнар",
+        "head": 9,
+        "scope": "proper_name",
+        "case": "nomn",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Кристиансен",
+        "role": "name_part",
+        "rule": "NAME",
+        "lemma": "Кристиансен",
+        "head": 0,
+        "scope": "proper_name",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "(",
+        "role": "punctuation",
+        "rule": "NAME.NOTE.BOUND",
+        "lemma": "(",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "1861",
+        "role": "list_item",
+        "rule": "DATE.NOTE.INTERVAL",
+        "lemma": "1861",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "NUM.RANGE.MARK",
+        "lemma": "--",
+        "head": 5,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "1939",
+        "role": "numeral_part",
+        "rule": "NUM.PART",
+        "lemma": "1939",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": ")",
+        "role": "punctuation",
+        "rule": "NAME.NOTE.BOUND",
+        "lemma": ")",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "V2.DASH",
+        "lemma": "--",
+        "head": 9,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "датский",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "датский",
+        "head": 9,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "драматург",
+        "role": "predicate",
+        "rule": "V2",
+        "lemma": "драматург",
+        "case": "nomn",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "и",
+        "role": "coordinator",
+        "rule": "P.COORD",
+        "lemma": "и",
+        "head": 12,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "театральный",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "театральный",
+        "head": 12,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "деятель",
+        "role": "clause_conjunct",
+        "rule": "V2.CONJ",
+        "lemma": "деятель",
+        "head": 9,
+        "case": "nomn",
+        "assertion_status": "asserted",
+        "controller": 0
+      }
+    ]
+  },
+  {
+    "id": 122,
+    "source": "Был членом Тюменской ассоциации пролетарских писателей (ТАПП) -- единственной известной литературной организации в Тюмени тех лет.",
+    "status": "STORED",
+    "calls": [
+      "81f8158016543080e98b0a4f9605fbcafa98242ad75d06ac3fe2f62b99dba2ff",
+      "76769005e50292035e0c8dcf1a60f1c233e6c5f31393ea7f1cf28542c2c2651d",
+      "d252651971ccc01b814b5425fc91bd19bce3c38295f78a491852a9991e7df7ec",
+      "11ef94e45ac0fe25cd8cd9793ccdda5dcf8d86e7143c8deb59defff087c1bed6"
+    ],
+    "queries": [
+      {
+        "text": "Он был членом ассоциации?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "f25f21ac969ab3b0ad5f9cb97846e50ecffddead1dbcc9516f3fdaa197fb8dd4"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Был",
+        "role": "copula",
+        "rule": "V2.COP",
+        "lemma": "быть",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "членом",
+        "role": "predicate",
+        "rule": "V2",
+        "lemma": "член",
+        "case": "ablt",
+        "assertion_status": "asserted",
+        "implicit_subject": "unresolved"
+      },
+      {
+        "surface": "Тюменской",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "тюменский",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "ассоциации",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "ассоциация",
+        "head": 1,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "пролетарских",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "пролетарский",
+        "head": 5,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "писателей",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "писатель",
+        "head": 3,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "(",
+        "role": "punctuation",
+        "rule": "N.ALIAS.BOUND",
+        "lemma": "(",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "ТАПП",
+        "role": "apposition",
+        "rule": "N.ALIAS",
+        "lemma": "ТАПП",
+        "head": 3,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": ")",
+        "role": "punctuation",
+        "rule": "N.ALIAS.BOUND",
+        "lemma": ")",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "APP.BOUND",
+        "lemma": "--",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "единственной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "единственный",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "известной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "известный",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "литературной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "литературный",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "организации",
+        "role": "apposition",
+        "rule": "APP.DETACHED",
+        "lemma": "организация",
+        "head": 3,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "в",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Тюмени",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "тюмень",
+        "head": 14,
+        "case": "loct",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "тех",
+        "role": "attribute",
+        "rule": "NP.DET",
+        "lemma": "тот",
+        "head": 17,
+        "scope": "demonstrative",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "лет",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "год",
+        "head": 13,
+        "case": "gent",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 123,
+    "source": "Такова логика всякой революции, тем более если она происходит где-нибудь на Востоке -- брат вынужден воевать против брата, отец -- против сына.",
+    "status": "STORED",
+    "calls": [
+      "cec64e30d4c1d401d678136fb922b64b15fb98540a67a12b47c37f095bc1b40c",
+      "30ff84dcf1640297cacfdd381a791518c726567c4662a3cbf14417a05e3739d4",
+      "fab388e982c51dbb91133e29c6984ba84897d362fe78373a21215b59f79e3c94",
+      "d618fdb2a58459377a235d2f1d42eb287a6779a58a314c3127df6e653424cd1a"
+    ],
+    "queries": [
+      {
+        "text": "Брат воевал против сына?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": []
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Такова",
+        "role": "predicate",
+        "rule": "V2",
+        "lemma": "таковой",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "логика",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "логика",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "всякой",
+        "role": "attribute",
+        "rule": "NP.DET",
+        "lemma": "всякий",
+        "head": 3,
+        "scope": "universal",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "революции",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "революция",
+        "head": 1,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": ",",
+        "role": "punctuation",
+        "rule": "CL.PUNCT",
+        "lemma": ",",
+        "head": 9,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "тем",
+        "role": "clause_marker",
+        "rule": "CL.MARK",
+        "lemma": "тем",
+        "head": 9,
+        "scope": "emphatic_condition",
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "более",
+        "role": "fixed",
+        "rule": "CL.FIXED",
+        "lemma": "более",
+        "head": 5,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "если",
+        "role": "fixed",
+        "rule": "CL.FIXED",
+        "lemma": "если",
+        "head": 5,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "она",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "она",
+        "head": 9,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "происходит",
+        "role": "clause_adverbial",
+        "rule": "CL.ADV",
+        "lemma": "происходить",
+        "head": 0,
+        "scope": "emphatic_condition",
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "где-нибудь",
+        "role": "adverb",
+        "rule": "ADV.MOD",
+        "lemma": "где-нибудь",
+        "head": 12,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "на",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "на",
+        "head": 9,
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "Востоке",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "восток",
+        "head": 11,
+        "case": "loct",
+        "assertion_status": "emphatic_condition"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "UTT.SEP",
+        "lemma": "--",
+        "head": 15,
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "брат",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "брат",
+        "head": 15,
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "вынужден",
+        "role": "clause_complement",
+        "rule": "CONTENT.ILLUSTRATION",
+        "lemma": "вынудить",
+        "head": 0,
+        "scope": "elaboration",
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "воевать",
+        "role": "infinitive",
+        "rule": "I1",
+        "lemma": "воевать",
+        "head": 15,
+        "scope": "embedded",
+        "assertion_status": "elaboration",
+        "controller": 14
+      },
+      {
+        "surface": "против",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "против",
+        "head": 16,
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "брата",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "брат",
+        "head": 17,
+        "case": "gent",
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": ",",
+        "role": "punctuation",
+        "rule": "ELL.PUNCT",
+        "lemma": ",",
+        "head": 20,
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "отец",
+        "role": "parallel_subject",
+        "rule": "ELL.PP.SUBJ",
+        "lemma": "отец",
+        "head": 15,
+        "case": "nomn",
+        "assertion_status": "elaboration",
+        "ellipsis_source": 14
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "ELL.PUNCT",
+        "lemma": "--",
+        "head": 20,
+        "assertion_status": "elaboration"
+      },
+      {
+        "surface": "против",
+        "role": "preposition",
+        "rule": "ELL.PP.REMNANT",
+        "lemma": "против",
+        "head": 20,
+        "assertion_status": "elaboration",
+        "ellipsis_source": 17
+      },
+      {
+        "surface": "сына",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "сын",
+        "head": 22,
+        "case": "gent",
+        "assertion_status": "elaboration"
+      }
+    ]
+  },
+  {
+    "id": 124,
+    "source": "Похожа на неё была и её многолетняя секретарша Анастасия Матвеевна (?) -- также невысокая старушка.",
+    "status": "STORED",
+    "calls": [
+      "c27fafc19831373767952116a32a3fe870c6e703a0d533e466cbd9024d2c3385",
+      "247e93310b992033170ad2ed6d3ee4e0cbc09c61d615db72916c307ddb1aef22"
+    ],
+    "queries": [
+      {
+        "text": "Кто был похож на неё?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": []
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Похожа",
+        "role": "predicate",
+        "rule": "V2",
+        "lemma": "похожий",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "на",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "на",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "неё",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "она",
+        "head": 1,
+        "case": "accs",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "была",
+        "role": "copula",
+        "rule": "V2.COP",
+        "lemma": "быть",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "и",
+        "role": "particle",
+        "rule": "PART.FOCUS",
+        "lemma": "и",
+        "head": 7,
+        "scope": "focus",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "её",
+        "role": "possessive",
+        "rule": "P.POSS",
+        "lemma": "её",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "многолетняя",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "многолетний",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "секретарша",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "секретарша",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Анастасия",
+        "role": "apposition",
+        "rule": "NAME.APPOS",
+        "lemma": "анастасия",
+        "head": 7,
+        "case": "nomn",
+        "assertion_status": "doubt"
+      },
+      {
+        "surface": "Матвеевна",
+        "role": "name_part",
+        "rule": "NAME",
+        "lemma": "матвеевич",
+        "head": 8,
+        "case": "nomn",
+        "assertion_status": "doubt"
+      },
+      {
+        "surface": "(",
+        "role": "punctuation",
+        "rule": "PUNCT.BOUND",
+        "lemma": "(",
+        "head": 11,
+        "assertion_status": "doubt"
+      },
+      {
+        "surface": "?",
+        "role": "punctuation",
+        "rule": "PUNCT.DOUBT",
+        "lemma": "?",
+        "head": 8,
+        "scope": "doubt",
+        "assertion_status": "doubt"
+      },
+      {
+        "surface": ")",
+        "role": "punctuation",
+        "rule": "PUNCT.BOUND",
+        "lemma": ")",
+        "head": 11,
+        "assertion_status": "doubt"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "APP.BOUND",
+        "lemma": "--",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "также",
+        "role": "particle",
+        "rule": "PART.FOCUS",
+        "lemma": "также",
+        "head": 16,
+        "scope": "focus",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "невысокая",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "невысокий",
+        "head": 16,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "старушка",
+        "role": "apposition",
+        "rule": "APP.DETACHED",
+        "lemma": "старушка",
+        "head": 7,
+        "case": "nomn",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 125,
+    "source": "Район образован 30 января 1930 года.",
+    "status": "STORED",
+    "calls": [
+      "cea3905c82bad5070dddc74219910b98a83f80b151fe6ed545a5a41e328305d4",
+      "d72b8148b6b373fe6517690bcc1ef7ca6a8e702c2c13f119b38b13546e3aa554"
+    ],
+    "queries": [
+      {
+        "text": "Когда образован район?",
+        "status": "ANSWER",
+        "answer": "30 января 1930 года",
+        "calls": [
+          "6a2b380e7bffc37e204e145b5ce77527242e1b1f87290b166557dddae15f12be",
+          "dba5b4cc020a7543793229e687740cdd8ab618165ae31080f32acd15916d201b"
+        ]
+      },
+      {
+        "text": "Район образован 30 января 1930 года?",
+        "status": "ANSWER",
+        "answer": "Да.",
+        "calls": [
+          "183308bfd35ed2c0803eb72657ee1a36fee0f113c87883e7b610d184fc73fbc3",
+          "f2da3d1df446fb76086b80ee3d9ac89d5173362acaf8157cb9bd2b5d6bdc45c7"
+        ]
+      },
+      {
+        "text": "Район образован 31 января 1930 года?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "9258e936884538d811928d67a301330222ffe1bf806b7d36e4aa6b5bbe756b5d",
+          "634b10bf3ae48dbcff73813692610c528ff04fc3a9ac2c8acbf0475814b58852"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Район",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "район",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "образован",
+        "role": "predicate",
+        "rule": "V2.PASS",
+        "lemma": "образовать",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "30",
+        "role": "temporal",
+        "rule": "DATE.DAY",
+        "lemma": "30",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "января",
+        "role": "date_month",
+        "rule": "DATE.MONTH",
+        "lemma": "январь",
+        "head": 2,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "1930",
+        "role": "date_year",
+        "rule": "DATE.YEAR",
+        "lemma": "1930",
+        "head": 5,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "года",
+        "role": "genitive_modifier",
+        "rule": "DATE.YEAR.UNIT",
+        "lemma": "год",
+        "head": 3,
+        "case": "gent",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 126,
+    "source": "По селу протекает пересыхающий ручей с запрудой.",
+    "status": "STORED",
+    "calls": [
+      "0b27e416c469e231398438accebf9659e34588f027d01af56586f0e203d73201"
+    ],
+    "queries": [
+      {
+        "text": "Что протекает по селу?",
+        "status": "ANSWER",
+        "answer": "пересыхающий ручей",
+        "calls": []
+      },
+      {
+        "text": "По селу протекает пересыхающий ручей с запрудой?",
+        "status": "ANSWER",
+        "answer": "Да.",
+        "calls": [
+          "0b27e416c469e231398438accebf9659e34588f027d01af56586f0e203d73201"
+        ]
+      },
+      {
+        "text": "По селу протекает полноводный ручей с запрудой?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "efb325603c5c53b3fa9baebb43b9a2b8749e79362c4ebc127195c33f164bed8e"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "По",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "по",
+        "head": 2,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "селу",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "село",
+        "head": 0,
+        "case": "datv",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "протекает",
+        "role": "predicate",
+        "rule": "V1",
+        "lemma": "протекать",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "пересыхающий",
+        "role": "participle",
+        "rule": "PART.ATTR",
+        "lemma": "пересыхать",
+        "head": 4,
+        "case": "nomn",
+        "assertion_status": "attributive",
+        "controller": 4
+      },
+      {
+        "surface": "ручей",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "ручей",
+        "head": 2,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "с",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "с",
+        "head": 4,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "запрудой",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "запруда",
+        "head": 5,
+        "case": "ablt",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 128,
+    "source": "Лугано () -- округ в Швейцарии.",
+    "status": "STORED",
+    "calls": [
+      "327d3d541a99968d208a9f23e549c4a88d94aed8472934f6a15241880af6e152"
+    ],
+    "queries": [
+      {
+        "text": "Лугано — округ в Швейцарии?",
+        "status": "ANSWER",
+        "answer": "Да.",
+        "calls": [
+          "12dea0e8b152c5e893b2cdc232a40e5cfca726f1a03c34d1973397f82631550f"
+        ]
+      },
+      {
+        "text": "Лугано — округ в Австрии?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "5925ccc5d38b5473d76ab7b0e3b6ea063da82cb9336fa781ca6dca63f895fee7"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Лугано",
+        "role": "subject",
+        "rule": "OPAQUE.SUBJECT",
+        "lemma": "Лугано",
+        "head": 4,
+        "case": "nomn",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "(",
+        "role": "punctuation",
+        "rule": "PUNCT.EMPTY",
+        "lemma": "(",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": ")",
+        "role": "punctuation",
+        "rule": "PUNCT.EMPTY",
+        "lemma": ")",
+        "head": 0,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "V2.DASH",
+        "lemma": "--",
+        "head": 4,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "округ",
+        "role": "predicate",
+        "rule": "V2",
+        "lemma": "округ",
+        "case": "nomn",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "в",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 4,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Швейцарии",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "швейцария",
+        "head": 5,
+        "case": "loct",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 129,
+    "source": "В 1932 -- 1933 годах проходил срочную службу в Красной Армии.",
+    "status": "STORED",
+    "calls": [
+      "718d1c3cfde96944adfea32d390e6cfc298e1f04d14da5d4cb6609bff9bfa540",
+      "d78d1ae9a3699a5cebbd88e09e4ffd4d3e0c37fda4e8c76414fbfd17295a31e4"
+    ],
+    "queries": [
+      {
+        "text": "Кто проходил срочную службу в Красной Армии?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": [
+          "6a4fce03bbf4c4881a8222a56c222f3b28edf09ba7ecddd095a79216ae974b56"
+        ]
+      }
+    ],
+    "graph": [
+      {
+        "surface": "В",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 5,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "1932",
+        "role": "attribute",
+        "rule": "NUM.ORDINAL.INTERVAL",
+        "lemma": "1932",
+        "head": 4,
+        "case": "loct",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "--",
+        "role": "punctuation",
+        "rule": "NUM.RANGE.MARK",
+        "lemma": "--",
+        "head": 3,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "1933",
+        "role": "numeral_part",
+        "rule": "NUM.PART",
+        "lemma": "1933",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "годах",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "год",
+        "head": 0,
+        "case": "loct",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "проходил",
+        "role": "predicate",
+        "rule": "V1",
+        "lemma": "проходить",
+        "assertion_status": "asserted",
+        "implicit_subject": "unresolved"
+      },
+      {
+        "surface": "срочную",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "срочный",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "службу",
+        "role": "object",
+        "rule": "O1",
+        "lemma": "служба",
+        "head": 5,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "в",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Красной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "красный",
+        "head": 10,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Армии",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "армия",
+        "head": 8,
+        "case": "loct",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 130,
+    "source": "Кроме занятий в больнице и обширной частной практики, приобрел звание приват-доцента и начал чтение лекций по глазным болезням в Московском университете.",
+    "status": "STORED",
+    "calls": [
+      "b830720dd0ca1e29580c3707a6e5c53ec41621fc7eda36bc6eacc53d3891717f",
+      "c420a3b9dfc6e3c8f82e7e5d50ddc9cf18e996ad67534f99177965050db4d9ef",
+      "567d4acbc8380886bed5dca84c21c094df934929e246002d22c27c84bcf4dc0a"
+    ],
+    "queries": [
+      {
+        "text": "Кто приобрел звание приват-доцента?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": []
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Кроме",
+        "role": "preposition",
+        "rule": "PP.DETACHED",
+        "lemma": "кроме",
+        "head": 9,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "занятий",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "занятие",
+        "head": 0,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "в",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "больнице",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "больница",
+        "head": 2,
+        "case": "loct",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "и",
+        "role": "coordinator",
+        "rule": "P.COORD",
+        "lemma": "и",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "обширной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "обширный",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "частной",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "частный",
+        "head": 7,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "практики",
+        "role": "nominal_conjunct",
+        "rule": "P.COORD",
+        "lemma": "практика",
+        "head": 1,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": ",",
+        "role": "punctuation",
+        "rule": "PP.DETACHED.COMMA",
+        "lemma": ",",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "приобрел",
+        "role": "predicate",
+        "rule": "V1",
+        "lemma": "приобрести",
+        "assertion_status": "asserted",
+        "implicit_subject": "unresolved"
+      },
+      {
+        "surface": "звание",
+        "role": "object",
+        "rule": "O1",
+        "lemma": "звание",
+        "head": 9,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "приват-доцента",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "приват-доцент",
+        "head": 10,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "и",
+        "role": "clause_marker",
+        "rule": "CL.MARK",
+        "lemma": "и",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "начал",
+        "role": "clause_conjunct",
+        "rule": "CL.CONJ",
+        "lemma": "начать",
+        "head": 9,
+        "assertion_status": "asserted",
+        "implicit_subject": "unresolved"
+      },
+      {
+        "surface": "чтение",
+        "role": "object",
+        "rule": "O1",
+        "lemma": "чтение",
+        "head": 13,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "лекций",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "лекция",
+        "head": 14,
+        "case": "gent",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "по",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "по",
+        "head": 15,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "глазным",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "глазной",
+        "head": 18,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "болезням",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "болезнь",
+        "head": 16,
+        "case": "datv",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "в",
+        "role": "preposition",
+        "rule": "P2",
+        "lemma": "в",
+        "head": 14,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "Московском",
+        "role": "attribute",
+        "rule": "A1",
+        "lemma": "московский",
+        "head": 21,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "университете",
+        "role": "governed",
+        "rule": "P1",
+        "lemma": "университет",
+        "head": 19,
+        "case": "loct",
+        "assertion_status": "asserted"
+      }
+    ]
+  },
+  {
+    "id": 131,
+    "source": "Это решило исход противостояния.",
+    "status": "STORED",
+    "calls": [],
+    "queries": [
+      {
+        "text": "Что решило исход противостояния?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": []
+      },
+      {
+        "text": "Это решило исход противостояния?",
+        "status": "ANSWER",
+        "answer": "Да.",
+        "calls": []
+      },
+      {
+        "text": "Иван решил исход противостояния?",
+        "status": "UNKNOWN",
+        "answer": "Неизвестно.",
+        "calls": []
+      }
+    ],
+    "graph": [
+      {
+        "surface": "Это",
+        "role": "subject",
+        "rule": "S1",
+        "lemma": "это",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "решило",
+        "role": "predicate",
+        "rule": "V1",
+        "lemma": "решить",
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "исход",
+        "role": "object",
+        "rule": "O1",
+        "lemma": "исход",
+        "head": 1,
+        "assertion_status": "asserted"
+      },
+      {
+        "surface": "противостояния",
+        "role": "genitive_modifier",
+        "rule": "N.GEN",
+        "lemma": "противостояние",
+        "head": 2,
+        "case": "gent",
+        "assertion_status": "asserted"
+      }
+    ]
+  }
+]

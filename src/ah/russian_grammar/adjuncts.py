@@ -67,6 +67,8 @@ def matches(query, rows, children, index):
 
 def category(rows, children, index):
     row = rows[index]
+    if row['role'] == 'temporal' and row['rule'] == 'DATE.DAY':
+        return 'когда'
     entries, adverbs = _lexicon()
     if row['role'] == 'adverb':
         for i in children[index]:

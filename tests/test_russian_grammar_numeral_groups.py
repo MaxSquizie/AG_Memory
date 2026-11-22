@@ -51,3 +51,20 @@ def test_nested_year_lists_keep_their_separate_object_hosts():
     assert tree[first].role == 'object'
     assert (tree[second].role, tree[second].head) == ('nominal_conjunct', first)
     assert [tree[i].head for i, token in enumerate(result.tokens) if token.surface == 'в'] == [first, second]
+
+
+def test_calendar_interval_is_distinct_from_a_range_of_counts():
+    from ah.core import AHCore
+    from ah.russian_grammar.memory import submit
+
+    for dash in (' -- ', '–'):
+        r = submit(AHCore(), f'Иван учился в 1992{dash}1993 годах.')
+        assert r.status == 'AMBIGUOUS' and r.observation_ref is None
+        assert {tree[3].quantity_kind for tree in r.analysis.analyses} == {'range', 'ordinal_range'}
+        assert len(r.analysis.probes[-1].options) == 2
+    core = AHCore()
+    assert submit(core, 'Иван учился в 2000–2001 годах.').status == 'STORED'
+    assert submit(core, 'Когда Иван учился?').text == 'в 2000–2001 годах'
+    assert tree('Иван учился в 988–991 годах.')['988'].quantity == '988..991'
+    quantity = tree('Иван купил 24 -- 26 книг.')
+    assert quantity['24'].quantity_kind == 'range' and quantity['24'].quantity == '24..26'

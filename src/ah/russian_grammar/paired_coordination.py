@@ -86,10 +86,8 @@ def _governor(tree, index):
     return index
 
 
-def _belongs(tree, index, head):
-    while index is not None and index != head:
-        index = tree[index].head
-    return index == head
+def _forms_region(tree, indices, head):
+    return all(i == head or tree[i].head in indices for i in indices)
 
 
 def _first_member(tree, start, close, second):
@@ -131,7 +129,7 @@ def trees(tokens, parse, budget):
             if first is None or any(_first_member(tree, first, markers[0], second) != first for second in seconds):
                 continue
             members = (first, *seconds)
-            if not all(_belongs(tree, i, first) for i in range(left, markers[0])):
+            if not _forms_region(tree, range(left, markers[0]), first):
                 continue
             if relation == 'negative_coordination' and not all(
                     (host := _governor(tree, i)) is not None and 'negated' in (tree[host].scope or '').split('_')

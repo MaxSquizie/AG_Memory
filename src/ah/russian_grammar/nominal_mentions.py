@@ -4,10 +4,11 @@ from itertools import product
 from math import prod
 
 from .determiners import SCOPES
-from .morphology import Morphology, from_tag
+from .morphology import NOMINAL_ROLES, ROLE_CASE, Morphology, from_tag
 from .nominal_groups import POSSESSIVES, _agree
 from .parser import AnalysisBudgetExceeded, Link, _span_label
 from .participle_connectives import relations
+from .prepositions import DASHES
 from .probe import Probe
 from .rules import dictionary, known_forms
 from .utterances import _map
@@ -169,12 +170,98 @@ def name_fragments(tokens, budget):
                         yield (*tree[:j], replace(link, scope='orphan'), *tree[j + 1:])
 
 
+def _additive_particle(token):
+    return 'addition' in relations(token.surface) and any(tag.POS == 'PRCL' for _, tag in known_forms(token.surface))
+
+
+def _apposition_hosts(tokens, start, stop, case):
+    from .named_series import Member, _members_at
+    from .nominal_groups import _members
+
+    yield from (mention for mention in _members_at(tokens, start, case) if mention.stop == stop)
+    for noun, lemma, case, attrs in _members(tokens, start, None, case):
+        if noun + 1 == stop:
+            yield Member(stop, noun, lemma, case, attrs)
+
+
+def join_apposition(tokens, links, dash, noun, host):
+    case = links[noun].case
+    agreed = any(a.case == b.case == case and a.number == b.number and a.animacy == b.animacy
+                 for left, a in _noun_forms(tokens[host].surface) if left == links[host].lemma
+                 for right, b in _noun_forms(tokens[noun].surface) if right == links[noun].lemma)
+    if agreed:
+        links = {**links, dash: Link('punctuation', tokens[dash].surface, host, 'APP.BOUND'),
+                 noun: replace(links[noun], role='apposition', head=host, rule='APP.DETACHED')}
+        yield tuple(links[i] for i in range(len(tokens)))
+
+
+def _detached_appositions(tokens, parse, budget):
+    for dash in range(1, len(tokens) - 1):
+        if tokens[dash].surface not in DASHES:
+            continue
+        start = dash + 1 + int(_additive_particle(tokens[dash + 1]))
+        cases = {tag.case for _, tag in _noun_forms(tokens[-1].surface) if tag.case}
+        for case in sorted(cases):
+            for noun, lemma, tag, attrs in _units(tokens, start, case, budget):
+                if noun + 1 != len(tokens):
+                    continue
+                for begin in range(dash):
+                    focused = begin > 0 and _additive_particle(tokens[begin - 1])
+                    for host in _apposition_hosts(tokens, begin, dash, case):
+                        kept = (*range(begin - int(focused)), host.noun)
+                        for tree in parse(tuple(tokens[j] for j in kept)):
+                            argument = tree[-1]
+                            if (argument.role not in NOMINAL_ROLES or argument.lemma != host.lemma
+                                    or (argument.case or ROLE_CASE.get(argument.role)) != case):
+                                continue
+                            links = {**_map(tree, kept), **dict(host.links), **attrs}
+                            links[noun] = Link('apposition', lemma, host.noun, 'APP.DETACHED', case,
+                                               morphology=from_tag(tag))
+                            if focused:
+                                links[begin - 1] = Link('particle', tokens[begin - 1].surface.casefold(), host.noun,
+                                                        'PART.FOCUS', scope='focus')
+                            if start != dash + 1:
+                                links[dash + 1] = Link('particle', tokens[dash + 1].surface.casefold(), noun,
+                                                       'PART.FOCUS', scope='focus')
+                            yield from join_apposition(tokens, links, dash, noun, host.noun)
+
+
+def editorial_doubt(tokens, parse):
+    marks = [i for i in range(1, len(tokens) - 2) if
+             tuple(token.surface for token in tokens[i:i + 3]) == ('(', '?', ')')]
+    if not marks:
+        return
+    hidden = {j for i in marks for j in range(i, i + 3)}
+    kept = tuple(j for j in range(len(tokens)) if j not in hidden)
+    for tree in parse(tuple(tokens[j] for j in kept)):
+        links = _map(tree, kept)
+        for i in marks:
+            host = i - 1
+            if host not in links:
+                break
+            if links[host].role == 'name_part':
+                host = links[host].head
+            if links[host].role not in NOMINAL_ROLES | {'apposition', 'genitive_modifier'}:
+                break
+            links[i + 1] = Link('punctuation', '?', host, 'PUNCT.DOUBT', scope='doubt')
+            for j in (i, i + 2):
+                links[j] = Link('punctuation', tokens[j].surface, i + 1, 'PUNCT.BOUND')
+        else:
+            yield tuple(links[j] for j in range(len(tokens)))
+
+
 def trees(tokens, parse, budget):
     yield from _mentions(tokens, budget)
     yield from _appositions(tokens, parse, budget)
+    yield from _detached_appositions(tokens, parse, budget)
 
 
 def confirmation(tokens, tree, i, text):
+    if tree[i].rule == 'APP.DETACHED':
+        host = _span_label(tokens, tree[i].head)
+        start = min((j for j, link in enumerate(tree) if link.head == i and link.role in ('attribute', 'possessive')), default=i)
+        group = _span_label(tokens, start, i + 1)
+        return Probe(f'Какое слово перед тире обозначает того же участника, что и «{group}»?', (host,), text)
     if tree[i].rule == 'N.FRAGMENT.NAME':
         return Probe('Какое слово служит собственным именем в этом именном фрагменте?', (_span_label(tokens, i),), text)
     if tree[i].rule != 'APP.PRON':
@@ -185,7 +272,22 @@ def confirmation(tokens, tree, i, text):
                  (answer,), text)
 
 
+def _expanded_attachment_choices(trees, tokens, text):
+    if not all(any(link.rule == 'APP.DETACHED' for link in tree) for tree in trees):
+        return
+    for i in range(len(tokens)):
+        links = [tree[i] for tree in trees]
+        if all(link.role == 'genitive_modifier' for link in links) and len({link.head for link in links}) > 1:
+            attrs = [j for j in range(i) if all(tree[j].head == i and tree[j].role == 'attribute' for tree in trees)]
+            if attrs and attrs == list(range(attrs[0], i)):
+                phrase = _span_label(tokens, attrs[0], i + 1)
+                labels = [_span_label(tokens, link.head) for link in links]
+                question = f'К чему по смыслу относится сочетание «{phrase}»? Выберите уточняемое слово.'
+                yield Probe(question, tuple(dict.fromkeys(labels)), text), labels
+
+
 def partitions(trees, tokens, text):
+    yield from _expanded_attachment_choices(trees, tokens, text)
     if all(tree[0].rule == 'N.FRAGMENT.NAME' for tree in trees):
         for i in range(len(tokens)):
             if not all(tree[i].role == 'preposition' for tree in trees) or not any(tree[i].scope == 'orphan' for tree in trees):

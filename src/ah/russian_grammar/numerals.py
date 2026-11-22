@@ -11,7 +11,7 @@ from .rules import dictionary, known_forms
 CASES = ('nomn', 'gent', 'datv', 'accs', 'ablt', 'loct')
 DIRECT = {'nomn', 'accs'}
 HYPHENS = frozenset('-‐‑')
-RANGE_MARKS = HYPHENS | {'–', '—'}
+RANGE_MARKS = HYPHENS | {'–', '—', '--'}
 DIGITS = re.compile(r'(\d+)(?:([.,/])(\d+)|[-‐‑]([а-яё]+))?')
 GROUPED = re.compile(r'\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,/]\d+|[-‐‑][а-яё]+)?')
 

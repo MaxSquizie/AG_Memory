@@ -82,6 +82,50 @@ def allows_copula_reading(tokens, tree):
     return True
 
 
+def _infinitive_contents(tokens, start, actor, left, form, base):
+    from .rules import dictionary
+    from .utterances import _map
+
+    agreement = {value for value in ('past', form.number, form.gender) if value}
+    for verb in dictionary().parse(tokens[start].surface):
+        if verb.tag.POS != 'INFN' or not verb.is_known:
+            continue
+        finite = verb.inflect(agreement)
+        if not finite:
+            continue
+        tail = (tokens[actor], replace(tokens[start], surface=finite.word), *tokens[start + 1:])
+        for inner in base(tail):
+            if inner[1].role != 'predicate' or inner[1].lemma != verb.normal_form:
+                continue
+            if inner[0].role == 'subject' and inner[0].head == 1 and inner[0].lemma == left[actor].lemma:
+                yield _map(inner, (actor, *range(start, len(tokens)))) | dict(enumerate(left)), verb.tag
+
+
+def _controlled_infinitives(tokens, tags, base):
+    from .infinitives import FRAMES
+
+    for i, forms in tags.items():
+        start = i + 1
+        if start >= len(tokens) or not any(tag.POS == 'INFN' for _, tag in known_forms(tokens[start].surface)):
+            continue
+        for lemma, form in forms:
+            frame = FRAMES.get(lemma)
+            if not frame or frame.control != 'recipient' or 'accs' not in frame.recipient_cases:
+                continue
+            for left in base(tokens[:start]):
+                if left[i].role != 'predicate' or left[i].lemma != lemma:
+                    continue
+                subjects = [j for j, link in enumerate(left) if link.role == 'subject' and link.head == i]
+                if len(subjects) != 1:
+                    continue
+                actor, = subjects
+                for links, tag in _infinitive_contents(tokens, start, actor, left, form, base):
+                    links[i] = replace(left[i], rule='V2.PASS', morphology=from_tag(form))
+                    links[start] = replace(links[start], role='infinitive', rule='I1', head=i, controller=actor,
+                                           implicit_subject=None, scope=frame.scope, morphology=from_tag(tag))
+                    yield tuple(links[j] for j in range(len(tokens)))
+
+
 def trees(tokens, base, *, budget=256):
     from .parser import AnalysisBudgetExceeded, Link
 
@@ -91,6 +135,8 @@ def trees(tokens, base, *, budget=256):
     if not tags:
         yield from base(tokens)
         return
+
+    yield from _controlled_infinitives(tokens, tags, base)
 
     from .passive_arguments import trees as argument_trees
     yield from argument_trees(tokens, budget=budget)

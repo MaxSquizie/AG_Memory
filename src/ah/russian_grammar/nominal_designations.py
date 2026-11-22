@@ -86,7 +86,73 @@ def _reuse_appositions(tree):
                  if l.rule in ('APP.NAME', 'OPAQUE.APPOSITION') and l.role == 'apposition' else l for l in tree)
 
 
+def _expanded_names(tokens, parse):
+    from .lexical_parts import parts
+    from .morphology import ROLE_CASE
+
+    for opening in range(2, len(tokens) - 2):
+        if tokens[opening].surface != '(' or tokens[opening + 2].surface != ')':
+            continue
+        label = tokens[opening + 1].surface
+        units = parts(label)
+        if len(units) != 1 or not units[0].abbreviation_evidence:
+            continue
+        start = opening - len(label)
+        if start < 0 or ''.join(t.surface[:1] for t in tokens[start:opening]).casefold() != label.casefold():
+            continue
+        span = range(start, opening)
+        kept = (*range(opening), *range(opening + 3, len(tokens)))
+        for tree in parse(tuple(tokens[i] for i in kept)):
+            links = _map(tree, kept)
+            roots = [i for i in span if links[i].head not in span]
+            if len(roots) != 1:
+                continue
+            head, = roots
+            host = links[head]
+            if not any(lemma == host.lemma and tag.POS == 'NOUN' for lemma, tag in known_forms(tokens[head].surface)):
+                continue
+            if any(link.head in span and i not in span for i, link in links.items()):
+                continue
+            case = host.case or ROLE_CASE.get(host.role) or getattr(host.morphology, 'case', None)
+            alias = opening + 1
+            links[alias] = Link('apposition', label, head, 'N.ALIAS', case)
+            for j in (opening, opening + 2):
+                links[j] = Link('punctuation', tokens[j].surface, alias, 'N.ALIAS.BOUND')
+            yield tuple(links[i] for i in range(len(tokens)))
+
+
+def _appositive_phrases(tokens, case, budget):
+    from .determiners import with_agreeing_determiners
+
+    def nominal(part):
+        for seed in _groups(part, 0, budget, bare_cases=(case,)):
+            head = Link('apposition', seed.lemma, None, 'APP.DETACHED', case)
+            for layout in _layouts(part, seed, {}, budget):
+                yield from _attach(layout, (seed.noun,), {seed.noun: head, **dict(seed.extra)})
+
+    yield from with_agreeing_determiners(tokens, nominal, include_bare=True)
+
+
+def _alias_explanations(tokens, parse, budget):
+    from .nominal_mentions import join_apposition
+
+    yield from _expanded_names(tokens, parse)
+    for dash in range(1, len(tokens) - 1):
+        if tokens[dash].surface not in DASHES or tokens[dash - 1].surface != ')':
+            continue
+        for tree in _expanded_names(tokens[:dash], parse):
+            alias = tree[-2]
+            if alias.rule != 'N.ALIAS' or alias.case is None:
+                continue
+            for phrase in _appositive_phrases(tokens[dash + 1:], alias.case, budget):
+                links = _map(phrase, range(dash + 1, len(tokens)))
+                root = next(i for i, link in links.items() if link.head is None)
+                links = {**dict(enumerate(tree)), **links}
+                yield from join_apposition(tokens, links, dash, root, alias.head)
+
+
 def trees(tokens, parse, budget, *, complete=()):
+    yield from _alias_explanations(tokens, parse, budget)
     empty = {j: i - 1 for i in range(1, len(tokens) - 1)
              if tokens[i].surface == '(' and tokens[i + 1].surface == ')' and tokens[i - 1].surface.isalnum()
              for j in (i, i + 1)}

@@ -168,3 +168,20 @@ def test_parallel_adjective_reuses_dictionary_government():
     assert submit(core, 'Мария помогла тихому соседу?').status == 'UNKNOWN'
     assert submit(core, 'Иван помог тихому соседу, а Мария ушла шумному.').status == 'UNRESOLVED'
     assert submit(core, 'Иван передал младшему брату книгу, а Мария — старшему.').status == 'UNRESOLVED'
+
+
+def test_recipient_control_survives_passivization_and_pp_ellipsis():
+    core = AHCore()
+    result = submit(core, 'Анна принуждена читать книгу.')
+    tree, = result.analysis.analyses
+    assert result.status == 'STORED' and tree[2].controller == 0
+    assert submit(core, 'Анна читает книгу?').status == 'UNKNOWN'
+    pending = submit(AHCore(), 'Отец работал в саду, дочь — в библиотеке.')
+    assert pending.observation_ref is None and pending.analysis.probes[-1].options == ('работал',)
+    subject, = (link for link in pending.analysis.analyses[0] if link.role == 'parallel_subject')
+    assert subject.ellipsis_source == 0
+
+
+def test_short_pronominal_predicate_requires_agreement():
+    assert submit(AHCore(), 'Такова цена ошибки.').status == 'STORED'
+    assert submit(AHCore(), 'Таков цена ошибки.').observation_ref is None

@@ -129,6 +129,25 @@ def _names(tokens, group):
                     states.append((expanded, (*parts, part)))
 
 
+def _postmodified_member(tokens, group):
+    from .parser import Link
+
+    host = next((i for i, link in reversed(group.extra) if link.role == 'nominal_conjunct'), group.noun)
+    if group.end != host + 1:
+        return
+    start = group.end
+    for first, prep in _prepositions(tokens, start):
+        for noun, lemma, case, attributes in _members(tokens, first, prep):
+            stop = noun + 1
+            if next(_markers(tokens, stop), None) is None:
+                continue
+            parts = [(start, Link('preposition', prep, host, 'P2'))]
+            parts.extend((i, Link('prep_part', tokens[i].surface.casefold(), start, 'P1')) for i in range(start + 1, first))
+            parts.extend(attributes)
+            parts.append((noun, Link('governed', lemma, start, 'P1', case)))
+            yield replace(group, end=stop, extra=(*group.extra, *parts))
+
+
 def _groups(tokens, start, budget, *, bare_cases=(), chart=None, unmarked_series=False):
     from .parser import NominalBudgetExceeded, Link
 
@@ -165,6 +184,8 @@ def _groups(tokens, start, budget, *, bare_cases=(), chart=None, unmarked_series
                         if tag.POS == 'ADJF' and 'Apro' not in tag and any(_agree(tag, n) for n in noun_tags):
                             link = Link('attribute', adjective, group.noun, 'A1')
                             pending.append(replace(group, end=end + 1, extra=(*group.extra, (end, link))))
+                if prep:
+                    pending.extend(_postmodified_member(tokens, group))
                 comma = tokens[end].surface == ','
                 next_word = end + int(comma)
                 markers = list(_markers(tokens, next_word))

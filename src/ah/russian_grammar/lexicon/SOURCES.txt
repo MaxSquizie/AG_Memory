@@ -298,3 +298,7 @@ function. The notation (,) allows the comma at the indicated boundary of a compo
 conjunction. Sources:
 https://rusgram.narod.ru/2090-2099.html
 https://old-punctum.ru/punctum.php?sid=628
+
+The clause_emphasis entry marks an intensifier that can focus an independently recognized
+conditional or temporal conjunction. For the intensifying use of «тем более», see
+https://russkiymir.ru/education2/services/ask/146143/ .

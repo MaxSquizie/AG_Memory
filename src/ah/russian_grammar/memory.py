@@ -84,6 +84,7 @@ def _rows(result, participants):
             children[row['head']].append(i)
     contexts = {}
     qualifications = {}
+    doubtful = {row['head'] for row in rows if row['rule'] == 'PUNCT.DOUBT'}
     for i, row in enumerate(rows):
         if (row['role'] == 'parenthetical' and row.get('scope') != 'parenthetical' and not _discourse_marker(row)
                 or row['role'] == 'preposition' and row.get('scope') == 'qualification'):
@@ -111,6 +112,9 @@ def _rows(result, participants):
             row['quotation'] = i
         elif row['head'] is not None and 'quotation' in rows[row['head']]:
             row['quotation'] = rows[row['head']]['quotation']
+        if i in doubtful:
+            enclosing = enclosing or 'doubt'
+            governing_status = enclosing
         if row['rule'] == 'PART.SUBSTANTIVE':
             if governing_status == 'asserted':
                 enclosing = enclosing or 'attributive'
@@ -523,7 +527,7 @@ def _nominal_answer(stored, parts, source):
         elif row['role'] not in NUMBER_PARTS:
             identity.append(word.casefold())
     phrase = ' '.join(words)
-    if any(stored[j]['role'] in ('participle', 'genitive_modifier') or stored[j].get('quantity_kind') == 'range'
+    if any(stored[j]['role'] in ('participle', 'genitive_modifier') or stored[j].get('quantity_kind') in ('range', 'ordinal_range')
            or stored[j].get('rule') == 'PAIR.MARK' for j in parts):
         ordered = sorted(parts)
         first, last = ordered[0], ordered[-1]
@@ -706,6 +710,11 @@ def _extraction(rows, stored, observed, source, focus, budget, subject_member=No
                                              and stored[j].get('scope') == 'concession'
                                              and stored[j]['role'] == 'clause_marker')]
     event = stored[observed]
+    if event['assertion_status'] == 'asserted' and not any(row['role'] == 'apposition' for row in rows):
+        questioned_names = {row['head'] for row in stored if row.get('rule') == 'PUNCT.DOUBT'
+                            and stored[row['head']]['role'] == 'apposition'}
+        if questioned_names:
+            children_found = [[j for j in group if j not in questioned_names] for group in children_found]
     if focus is None and event['assertion_status'] == 'asserted' and not any(
             row['role'] == 'clause_conjunct' for row in rows):
         independent = {j for j in [observed, *children_found[observed]]
@@ -940,6 +949,8 @@ def _compatible(rows, i, stored, focus, root, variable_subject):
                 return False
         else:
             return False
+    if not focus and row.get('rule') in ('DATE.DAY', 'DATE.YEAR') and row['rule'] == stored.get('rule'):
+        return row['surface'].lstrip('0') == stored['surface'].lstrip('0')
     if row.get('quantity_kind'):
         return _quantity_matches(row, stored, focus)
     if not focus:

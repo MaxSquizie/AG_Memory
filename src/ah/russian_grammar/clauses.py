@@ -24,12 +24,24 @@ def _connectives():
     forms[('что',)]['ccomp'].add('знать')
     forms[('даже', 'если')]['advcl'].add('*')
     refinements = files(__package__).joinpath('lexicon', 'clause-connective-readings.tsv')
+    intensifiers = []
     for row in refinements.read_text(encoding='utf-8').splitlines():
         phrase, relation = row.split('\t')
+        if relation == 'clause_emphasis':
+            intensifiers.append(tuple(phrase.split()))
+            continue
         for spelling in {phrase.replace('(,)', ''), phrase.replace('(,)', ' ,')}:
             words = tuple(spelling.split())
             forms[words].pop('advcl', None)
             forms[words][relation].add('*')
+    for words, readings in list(forms.items()):
+        for relation, governors in readings.items():
+            if relation not in ('advcl', 'temporal'):
+                continue
+            scope = _scope(Boundary(0, 0, len(words), ' '.join(words), relation, governors))
+            if scope in ('temporal', 'condition'):
+                for prefix in intensifiers:
+                    forms[prefix + words]['emphatic_' + scope].update(governors)
     return forms, max(map(len, forms))
 
 
@@ -86,7 +98,7 @@ def _preposed_splits(words, body_start):
 
 
 def _scope(boundary):
-    if boundary.relation in ('comparison', 'temporal'):
+    if boundary.relation in ('comparison', 'temporal', 'emphatic_condition', 'emphatic_temporal'):
         return boundary.relation
     if boundary.relation == 'ccomp':
         return 'embedded'

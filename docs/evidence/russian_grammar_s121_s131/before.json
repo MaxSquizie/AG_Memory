@@ -1,0 +1,223 @@
+[
+  {
+    "id": "test-s121",
+    "variant": "original",
+    "text": "Эйнар Кристиансен (1861 -- 1939) -- датский драматург и театральный деятель.",
+    "calls": [
+      "a3dcf84136d0be6f4660eb3f420ba9c720c85d7cb1d042967e047d8d51f1a8eb",
+      "20c214d0617339ffd3e0fa157767b676d7c257de1dd4f8d8cbaf9588d70cb169"
+    ],
+    "status": "STORED",
+    "reason": "COMPLEX_CLAUSE",
+    "empty": false,
+    "exact": true,
+    "incorrect_heads": [],
+    "role_scope_errors": [],
+    "graph_sha256": "af5dfc136f7e3da26cd4806d9f7db8e902596abb4afacbed6435cd11be3cad0b",
+    "stored_metadata_sha256": "15b72c51c0c46493caaeb770f63e9257d1940a3c44eda0652f6703e67e260cfc"
+  },
+  {
+    "id": "test-s122",
+    "variant": "original",
+    "text": "Был членом Тюменской ассоциации пролетарских писателей (ТАПП) -- единственной известной литературной организации в Тюмени тех лет.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s123",
+    "variant": "original",
+    "text": "Такова логика всякой революции, тем более если она происходит где-нибудь на Востоке -- брат вынужден воевать против брата, отец -- против сына.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s123",
+    "variant": "omit_comma_1",
+    "text": "Такова логика всякой революции тем более если она происходит где-нибудь на Востоке -- брат вынужден воевать против брата, отец -- против сына.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s123",
+    "variant": "omit_comma_2",
+    "text": "Такова логика всякой революции, тем более если она происходит где-нибудь на Востоке -- брат вынужден воевать против брата отец -- против сына.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s123",
+    "variant": "omit_all_commas",
+    "text": "Такова логика всякой революции тем более если она происходит где-нибудь на Востоке -- брат вынужден воевать против брата отец -- против сына.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s124",
+    "variant": "original",
+    "text": "Похожа на неё была и её многолетняя секретарша Анастасия Матвеевна (?) -- также невысокая старушка.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s125",
+    "variant": "original",
+    "text": "Район образован 30 января 1930 года.",
+    "calls": [
+      "cea3905c82bad5070dddc74219910b98a83f80b151fe6ed545a5a41e328305d4",
+      "d72b8148b6b373fe6517690bcc1ef7ca6a8e702c2c13f119b38b13546e3aa554"
+    ],
+    "status": "STORED",
+    "reason": "SIMPLE_CLAUSE",
+    "empty": false,
+    "exact": true,
+    "incorrect_heads": [],
+    "role_scope_errors": [],
+    "graph_sha256": "fd7a4798d94e969f44fe29d6e9da0bee36ed274fc1683eb295b52201427f5232",
+    "stored_metadata_sha256": "164f662e4c8b885b39900ee87518221b4e8a0908b368bd29d2d2aaabb2403fdc"
+  },
+  {
+    "id": "test-s126",
+    "variant": "original",
+    "text": "По селу протекает пересыхающий ручей с запрудой.",
+    "calls": [
+      "0b27e416c469e231398438accebf9659e34588f027d01af56586f0e203d73201"
+    ],
+    "status": "STORED",
+    "reason": "SIMPLE_CLAUSE",
+    "empty": false,
+    "exact": true,
+    "incorrect_heads": [],
+    "role_scope_errors": [],
+    "graph_sha256": "0e2e7fbc571dd97cbdd6b052d0ce55a840f04ebf5311688c2a9995acf5cca92e",
+    "stored_metadata_sha256": "3f95098d6cf41c8862eae2fc40b68b9f23455f35749fc47a27fabbfcf06392ae"
+  },
+  {
+    "id": "test-s128",
+    "variant": "original",
+    "text": "Лугано () -- округ в Швейцарии.",
+    "calls": [
+      "327d3d541a99968d208a9f23e549c4a88d94aed8472934f6a15241880af6e152"
+    ],
+    "status": "STORED",
+    "reason": "SIMPLE_CLAUSE",
+    "empty": false,
+    "exact": true,
+    "incorrect_heads": [],
+    "role_scope_errors": [],
+    "graph_sha256": "498f0fc6cf67febaa3e81b0397136610858b01ba2fe69ad85a7ed34a9d1e7667",
+    "stored_metadata_sha256": "ebde7f5b6c7039225c551d2f70d18ed326092be5286665f1759656b24abe875d"
+  },
+  {
+    "id": "test-s129",
+    "variant": "original",
+    "text": "В 1932 -- 1933 годах проходил срочную службу в Красной Армии.",
+    "calls": [],
+    "status": "UNRESOLVED",
+    "reason": "NO_COMPLETE_CLAUSE",
+    "empty": true,
+    "exact": false
+  },
+  {
+    "id": "test-s130",
+    "variant": "original",
+    "text": "Кроме занятий в больнице и обширной частной практики, приобрел звание приват-доцента и начал чтение лекций по глазным болезням в Московском университете.",
+    "calls": [
+      "b830720dd0ca1e29580c3707a6e5c53ec41621fc7eda36bc6eacc53d3891717f",
+      "c420a3b9dfc6e3c8f82e7e5d50ddc9cf18e996ad67534f99177965050db4d9ef",
+      "793cbc1240637504ae29e862bcf069141ea76c04aa8eb04df744199e8a1855a8",
+      "a281a12677a1a25be05645fb0bdbbd89f842b4334d03603ff34d9941c8fc4353",
+      "96abbe640329fc7ede80883e543362d14d3265f312bd911527427b4945c08953"
+    ],
+    "status": "STORED",
+    "reason": "COMPLEX_CLAUSE",
+    "empty": false,
+    "exact": false,
+    "incorrect_heads": [
+      [
+        "и",
+        8,
+        10
+      ],
+      [
+        "практики",
+        2,
+        4
+      ],
+      [
+        "университете",
+        14,
+        15
+      ]
+    ],
+    "role_scope_errors": [],
+    "graph_sha256": "a6c0f8e5be42a42c6192579aacb560c6c886e3fa577410c4f438904533bf9288",
+    "stored_metadata_sha256": "a7ef84c768b087dc3a28c525c002f1611bd46b372c9abfc4936eaff0a538e4b5"
+  },
+  {
+    "id": "test-s130",
+    "variant": "omit_comma_1",
+    "text": "Кроме занятий в больнице и обширной частной практики приобрел звание приват-доцента и начал чтение лекций по глазным болезням в Московском университете.",
+    "calls": [
+      "b830720dd0ca1e29580c3707a6e5c53ec41621fc7eda36bc6eacc53d3891717f",
+      "c420a3b9dfc6e3c8f82e7e5d50ddc9cf18e996ad67534f99177965050db4d9ef",
+      "377f72a77a7359f255bec06f8ff1967e9c3e95100b4a8ea31ca4b2bee8392463",
+      "5c4ac1c6404c5ad8f8a11bff7864db45f39f6616c38664e88d1b1216705cae46"
+    ],
+    "status": "STORED",
+    "reason": "COMPLEX_CLAUSE",
+    "empty": false,
+    "exact": false,
+    "incorrect_heads": [
+      [
+        "и",
+        8,
+        9
+      ],
+      [
+        "практики",
+        2,
+        4
+      ],
+      [
+        "университете",
+        13,
+        14
+      ]
+    ],
+    "role_scope_errors": [],
+    "graph_sha256": "4671908c283831a004d44b8a906d377547301f380340eef19da3d59a86f0e24b",
+    "stored_metadata_sha256": "083afff0fa6fac17d3f852dd0e40d3f61e4292c9753de0ff0c6e7ce7d318229d"
+  },
+  {
+    "id": "test-s131",
+    "variant": "original",
+    "text": "Это решило исход противостояния.",
+    "calls": [],
+    "status": "STORED",
+    "reason": "SIMPLE_CLAUSE",
+    "empty": false,
+    "exact": true,
+    "incorrect_heads": [],
+    "role_scope_errors": [],
+    "graph_sha256": "43155b02ceef904ca7d235e523992b7c9a6ac2912f3c90c00c2f877cceaaf835",
+    "stored_metadata_sha256": "d7a90f7f51812385b3d3c211b144cf107b688b31a16b381a184830231e099ba9"
+  }
+]

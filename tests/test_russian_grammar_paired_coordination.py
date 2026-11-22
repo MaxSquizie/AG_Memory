@@ -62,3 +62,12 @@ def test_group_measure_is_evidence_only_for_the_stored_amount():
     reply = submit(core, 'Иван весит сто килограммов?')
     assert reply.status == 'EVIDENCE' and reply.observation_ref == record.observation_ref
     assert submit(core, 'Иван весит пять килограммов?').status == 'UNKNOWN'
+
+
+def test_conjunction_after_embedded_pp_stays_in_nominal_series():
+    reply = submit(AHCore(), 'После работы в школе и тренировки Иван вернулся и уснул.')
+    assert reply.status == 'STORED' and not reply.analysis.probes
+    tree, = reply.analysis.analyses
+    assert tree[2].head == 1
+    assert (tree[5].role, tree[5].head, tree[5].case) == ('nominal_conjunct', 1, 'gent')
+    assert (tree[4].head, tree[8].head, tree[9].controller) == (5, 9, 6)

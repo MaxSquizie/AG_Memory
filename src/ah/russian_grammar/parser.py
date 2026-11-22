@@ -1257,6 +1257,9 @@ def analyze(text: str, choose: Callable[[Probe], str | Mapping] | None = None, *
                     raise AnalysisBudgetExceeded('REGION_BUDGET')
                 suspect.update(i for i in commas if regional_reading and tree[i].rule == 'PP.DETACHED.COMMA'
                                or internal_comma.coordinate_or_modifier(part, tree, i, check_genitive=regional_reading))
+            suspect.difference_update(i for i in commas if any(
+                i + 2 < len(tree) and tree[i].rule == 'CL.PUNCT' and tree[i + 1].role == 'clause_marker'
+                and tree[i + 2].rule == 'CL.FIXED' and tree[i + 2].head == i + 1 for tree in ordinary))
             if suspect:
                 repaired = checked_comma_readings(part, grammar, suspect)
                 option = next(repaired, None)
@@ -1274,7 +1277,9 @@ def analyze(text: str, choose: Callable[[Probe], str | Mapping] | None = None, *
         opened = prefix_openings
         if accept_tree is not None and part is not words:
             opened = tuple(qualification.openings(part))
-        for tree in candidates_for(part):
+        from .nominal_predicates import implicit_copulas
+
+        for tree in implicit_copulas(candidates_for(part)):
             if len(tree) != len(part):
                 continue
             annotated = morphology.annotate(part, tree)

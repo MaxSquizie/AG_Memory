@@ -11,9 +11,21 @@ def test_calendar_date_attaches_to_event_and_checks_leap_year():
     rows = [core.store.get_element(Domain.H, member.uid).meta for member in observation.members]
     assert rows[rows[0]['head']]['surface'] == 'открыла'
     assert [row['surface'] for row in rows[:4]] == ['29', 'февраля', '2024', 'года']
+    assert submit(core, 'Когда Анна открыла окно?').text == '29 февраля 2024 года'
+    assert submit(core, 'Когда Мария открыла окно?').status == 'UNKNOWN'
     empty = AHCore()
     assert submit(empty, '29 февраля 2023 года Анна открыла окно.').status == 'UNRESOLVED'
     assert not empty.store.elements(Domain.H)
+
+
+def test_event_date_matches_in_both_word_orders():
+    first = '29 февраля 2024 года Анна ушла'
+    last = 'Анна ушла 29 февраля 2024 года'
+    for fact, query in ((first, last), (last, first)):
+        core = AHCore()
+        assert submit(core, fact + '.').status == 'STORED'
+        assert submit(core, query + '?').text == 'Да.'
+        assert submit(core, query.replace('29', '28') + '?').status == 'UNKNOWN'
 
 
 def test_calendar_ordinal_and_population_have_distinct_numeric_roles():

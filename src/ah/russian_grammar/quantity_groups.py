@@ -77,6 +77,7 @@ def _attributes(variants, noun, expression, case):
 
 
 def _groups(tokens, start, expression, budget, *, nominal_start=None):
+    from .calendar_regions import year_interval_links
     from .parser import AnalysisBudgetExceeded, Link
 
     qualifiers = []
@@ -86,6 +87,11 @@ def _groups(tokens, start, expression, budget, *, nominal_start=None):
         for lemma, tag in forms:
             if tag.POS != 'NOUN' or not tag.number:
                 continue
+            if (lemma == 'год' and tag.case == 'loct' and tag.number == 'plur' and start > 0
+                    and tokens[start - 1].surface.casefold() in ('в', 'во') and noun == expression.end):
+                links = year_interval_links(tokens, start, expression)
+                if links:
+                    yield Group(start, noun, lemma, from_tag(tag), 'loct', tokens[noun].surface, False, links)
             for case in CASE_NAMES:
                 if not expression.compatible(case, tag, lemma):
                     continue
@@ -139,7 +145,7 @@ def _ordinary_attribute(tree, groups):
         numeric = group.links[0][1]
         if first.lemma != numeric.lemma:
             continue
-        if first.role == 'attribute' and first.head == group.noun:
+        if first.role == 'attribute' and first.head == group.noun and first.quantity_kind != 'ordinal_range':
             return True
         if (first.role == 'adverb' and numeric.quantity_kind in {'indefinite', 'query'}
                 and tree[group.noun].lemma == group.lemma and tree[group.noun].role in _NOMINAL):

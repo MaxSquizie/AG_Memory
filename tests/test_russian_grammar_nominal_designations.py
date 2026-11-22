@@ -37,3 +37,23 @@ def test_comma_between_nominal_homonym_and_agreeing_noun_requires_a_choice():
                      'Он наблюдал движение спутников, комет и метеоров.'):
         reply = submit(AHCore(), ordinary)
         assert reply.status == 'STORED' and not reply.analysis.probes
+
+
+def test_initialism_needs_a_complete_named_group_and_matching_letters():
+    from ah.russian_grammar import analyze
+
+    text = 'Он работает в службе охраны труда (СОТ) — отдельном подразделении.'
+    result = analyze(text)
+    assert any(tree[7].rule == 'N.ALIAS' and tree[7].head == 3
+               and tree[-1].rule == 'APP.DETACHED' and tree[-1].head == 3 for tree in result.analyses)
+    wrong = analyze(text.replace('СОТ', 'СНО'))
+    assert all(link.rule != 'N.ALIAS' for tree in wrong.analyses for link in tree)
+    mismatch = analyze(text.replace('отдельном подразделении', 'отдельным подразделениям'))
+    assert all(tree[-1].rule != 'APP.DETACHED' for tree in mismatch.analyses)
+
+
+def test_omitted_subject_is_preserved_with_an_instrumental_nominal_predicate():
+    result = submit(AHCore(), 'Был членом ассоциации.')
+    assert result.status == 'AMBIGUOUS' and result.observation_ref is None
+    assert any(tree[0].role == 'copula' and tree[0].head == 1 and tree[1].role == 'predicate'
+               and tree[1].implicit_subject == 'unresolved' and tree[2].head == 1 for tree in result.analysis.analyses)

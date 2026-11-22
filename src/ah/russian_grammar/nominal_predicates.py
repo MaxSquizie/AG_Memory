@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import cache
 from importlib.resources import files
 from itertools import product
@@ -194,6 +195,32 @@ def trees(tokens, *, budget=256):
     yield from _instrumental(tokens, budget)
 
 
+def implicit_copulas(trees):
+    for tree in trees:
+        copula = next((i for i, link in enumerate(tree) if link.head is None and link.lemma == 'быть'
+                       and link.rule == 'V1' and link.implicit_subject), None)
+        if copula is None:
+            yield tree
+            continue
+        children = [i for i, link in enumerate(tree) if link.head == copula]
+        if len(children) != 1:
+            yield tree
+            continue
+        head, = children
+        noun = tree[head]
+        if noun.rule not in ('V.GOV', 'V.XCOMP') or noun.case != 'ablt':
+            yield tree
+            continue
+        if noun.rule == 'V.GOV':
+            yield tree
+        result = list(tree)
+        verb = tree[copula]
+        result[copula] = Link('copula', verb.lemma, head, 'V2.COP', morphology=verb.morphology)
+        result[head] = replace(noun, role='predicate', head=None, rule='V2', scope=verb.scope,
+                               implicit_subject=verb.implicit_subject)
+        yield tuple(result)
+
+
 def partitions(trees, tokens, text):
     from .parser import _span_label
     from .probe import Probe
@@ -223,6 +250,14 @@ def partitions(trees, tokens, text):
                         tuple(labels.values()), text), [labels[g] for g in groups]
     for i in range(len(tokens)):
         links = [tree[i] for tree in trees]
+        if {link.role for link in links} == {'copula', 'predicate'}:
+            heads = {link.head for link in links if link.role == 'copula'}
+            if len(heads) == 1:
+                head, = heads
+                label = _span_label(tokens, head)
+                other = 'сказуемое выражено самим глаголом'
+                question = f'Какое слово вместе с «{_span_label(tokens, i)}» называет, кем или чем был участник?'
+                yield Probe(question, (label, other), text), [label if l.role == 'copula' else other for l in links]
         if not any(link.rule == 'V.XCOMP' for link in links):
             continue
         if all(link.rule in {'V.XCOMP', 'V.GOV'} for link in links) and any(link.rule == 'V.GOV' for link in links):
