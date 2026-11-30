@@ -1,0 +1,9 @@
+test_source_order_preserves_links	Иван читает новую книгу
+test_source_order_preserves_links	Новую книгу читает Иван
+test_source_order_preserves_links	Иван читает книгу новую
+test_source_order_preserves_links	Иван читает новую книгу?
+test_source_order_preserves_links	Книгу новую Иван читает.
+test_two_cases_two_subjects_and_repeated_surface	Мать любит дочь
+test_two_cases_two_subjects_and_repeated_surface	Мать любит мать
+test_outside_fragment_never_returns_a_partial_tree	Иван читает новое книгу
+test_outside_fragment_never_returns_a_partial_tree	Иван пришли
