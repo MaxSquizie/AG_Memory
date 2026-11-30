@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 from dataclasses import dataclass, replace
+from boundary import InputState, Reading, classify
 
 
 def domains(**values):
@@ -61,8 +62,9 @@ def compose(host, child, slot):
                 host.links | child.links | {(slot.owner, slot.relation, child.head)})
 
 
-class Chart:
+class Chart(InputState):
     def __init__(self, budget=100_000):
+        super().__init__()
         self.budget = budget
         self.work = 0
         self.exhausted = False
@@ -73,7 +75,6 @@ class Chart:
         self.heads = defaultdict(set)
         self.waiting = defaultdict(set)
         self.seen = set()
-        self.tokens = set()
 
     def spend(self):
         if self.work >= self.budget:
@@ -100,7 +101,7 @@ class Chart:
         return index
 
     def introduce(self, token, kind, features=(), slots=(), source='lexicon'):
-        self.tokens.add(token)
+        self.accept(token)
         if any(s.owner != token for s in slots):
             raise ValueError('slot owner must be lexical head')
         return self.pack(Item(token, kind, ((token, features),), frozenset(slots)),
@@ -126,12 +127,14 @@ class Chart:
                         if self.exhausted:
                             return
 
-    def seal(self, root_kind, *, boundary_verified=False, model_complete=False):
-        if self.exhausted or self.agenda or not boundary_verified or not model_complete:
-            return 'UNRESOLVED', ()
-        roots = tuple(i for i in sorted(self.heads[root_kind])
-                      if self.items[i].coverage == self.tokens
-                      and not any(s.required for s in self.items[i].slots))
-        if not roots:
-            return 'UNRESOLVED', roots
-        return ('RESOLVED' if len(roots) == 1 else 'AMBIGUOUS'), roots
+    def seal(self, root_kind, extraction_budget=100_000):
+        if self.exhausted or self.agenda or not self.ready():
+            return 'UNRESOLVED', frozenset()
+        readings = set()
+        for i in self.heads[root_kind]:
+            item = self.items[i]
+            if item.coverage == self.tokens and not any(s.required for s in item.slots):
+                if len(readings) >= extraction_budget:
+                    return 'UNRESOLVED', frozenset()
+                readings.add(Reading(item.facts, item.links))
+        return classify(readings)
