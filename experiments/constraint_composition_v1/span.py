@@ -122,4 +122,5 @@ class SpanChart(InputState):
                     readings.update(unpack(i))
         except (ExtractionLimit, RecursionError):
             return 'UNRESOLVED', frozenset()
-        return classify(readings)
+        status, result = classify(readings)
+        return status.replace('FRAGMENT_', 'PROJECTIVE_'), result

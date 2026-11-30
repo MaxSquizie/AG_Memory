@@ -38,7 +38,7 @@ def test_boundary_and_open_domain(parser):
     c.finish_token(0)
     assert c.seal('V')[0] == 'UNRESOLVED'
     c.saturate()
-    assert c.seal('V')[0] == 'FRAGMENT_AMBIGUOUS'
+    assert c.seal('V')[0] == ('PROJECTIVE_AMBIGUOUS' if parser is SpanChart else 'FRAGMENT_AMBIGUOUS')
     with pytest.raises(ValueError):
         c.introduce(0, 'V')
     with pytest.raises(ValueError):
@@ -89,7 +89,7 @@ def test_packed_distinct_interpretations():
     assert len(roots) == 1 and len(c.edges[roots[0]]) == 2
     _, a = run(Chart,packed_ambiguity())
     status,b = c.seal('V')
-    assert status == 'FRAGMENT_AMBIGUOUS' and a == b and len(b) == 2
+    assert status == 'PROJECTIVE_AMBIGUOUS' and a == b and len(b) == 2
 
 
 def projective(reading):
@@ -114,7 +114,7 @@ def test_crossing_counterexample():
 def test_projective_uniqueness_does_not_imply_global_uniqueness():
     _, a = run(Chart,mixed())
     status, b = run(SpanChart,mixed())
-    assert len(a) == 2 and len(b) == 1 and status['status'] == 'FRAGMENT_UNIQUE'
+    assert len(a) == 2 and len(b) == 1 and status['status'] == 'PROJECTIVE_UNIQUE'
     assert b == frozenset(r for r in a if projective(r))
 
 
