@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from pair_smoke import Morph, PrefixPairs, batch_arcs, complete_assignments, structural_projection
-from comparison_support import ROLES, legacy_projection, agreement, summarize, independent_assignments, fixture_bound, EvaluationLimit, corpus_cases
+from comparison_support import ROLES, legacy_projection, legacy_projection_before, agreement, summarize, independent_assignments, fixture_bound, EvaluationLimit, corpus_cases
 
 
 BASE = 'e8a8f2c28b7366cf0af011ded5ba749f89bcc548'
@@ -53,8 +53,8 @@ def morphology(analyzer, surface):
     return tuple(dict.fromkeys(out))
 
 
-def tokens(text):
-    surfaces = re.findall(r'\w+|[^\w\s]',text,flags=re.UNICODE)
+def tokens(text, tokenizer=None):
+    surfaces = [m[0] for m in tokenizer.finditer(text)] if tokenizer is not None else re.findall(r'\w+|[^\w\s]',text,flags=re.UNICODE)
     if surfaces and surfaces[-1] in ('.','?','!'):
         return surfaces[:-1], surfaces[-1]
     return surfaces, ''
@@ -72,14 +72,16 @@ def timed_legacy(analyze, text, seconds):
     previous = signal.signal(signal.SIGALRM,expired)
     signal.setitimer(signal.ITIMER_REAL,seconds)
     try:
-        return analyze(text)
+        fed = []
+        result = analyze(text, on_nominal_step=lambda step: fed.append((step.index,step.surface)))
+        return result, fed
     finally:
         signal.setitimer(signal.ITIMER_REAL,0)
         signal.signal(signal.SIGALRM,previous)
 
 
-def compare(analyzer, frames, analyze, text, limit=200_000, seconds=3):
-    words, terminal = tokens(text)
+def compare(analyzer, frames, analyze, text, limit=200_000, seconds=3, tokenizer=None):
+    words, terminal = tokens(text,tokenizer)
     domains = [morphology(analyzer,word) for word in words]
     p = PrefixPairs(frames)
     stages = []
@@ -108,15 +110,22 @@ def compare(analyzer, frames, analyze, text, limit=200_000, seconds=3):
             stage.update(oracle_equal=None,oracle_reason=str(exc))
         stages.append(stage)
     try:
-        legacy = timed_legacy(analyze,text,seconds)
-        gold, reason = legacy_projection(legacy,words,terminal)
+        legacy, fed = timed_legacy(analyze,text,seconds)
+        if legacy.source != text:
+            gold, reason = None, 'SOURCE_CONTRACT'
+        else:
+            gold, reason = legacy_projection(legacy,words,terminal,fed)
+        before, before_reason = legacy_projection_before(legacy,words,terminal)
         legacy_status, legacy_reason, legacy_probes = legacy.status,legacy.reason,len(legacy.probes)
     except EvaluationLimit as exc:
         gold, reason = None,str(exc)
+        before, before_reason, fed = None,reason,[]
         legacy_status, legacy_reason, legacy_probes = 'UNRESOLVED',reason,None
     return dict(text=text,words=words,terminal_ignored_for_syntax=terminal,domains=[[asdict(r) for r in d] for d in domains],
                 stages=stages,candidate=serialized(candidate),legacy=serialized(gold),legacy_status=legacy_status,
                 legacy_reason=legacy_reason,legacy_probes=legacy_probes,projection_reason=reason,candidate_reason=candidate_reason,
+                grammar_words=[surface for _,surface in fed],
+                before_outcome=agreement(candidate,before),before_projection_reason=before_reason,
                 outcome=agreement(candidate,gold),
                 equal=None if candidate is None or gold is None else candidate==gold,
                 missing=None if candidate is None or gold is None else serialized(gold-candidate),extra=None if candidate is None or gold is None else serialized(candidate-gold))
@@ -143,12 +152,13 @@ def main():
     sys.path.insert(0,str(root/'src'))
     import pymorphy3
     from ah.russian_grammar import analyze
+    from ah.russian_grammar.prepositions import TOKEN
     analyzer=pymorphy3.MorphAnalyzer(lang='ru')
     directory=root/'src/ah/russian_grammar/lexicon'
     frames=load_legacy_frames(directory)
     fixture=Path(__file__).with_name('regressions.tsv')
     records=[]
-    paths=[fixture,directory/'bare_government.tsv',directory/'bare_roles.tsv',Path(__file__),Path(__file__).with_name('pair_smoke.py'),Path(__file__).with_name('comparison_support.py')]
+    paths=[fixture,directory/'bare_government.tsv',directory/'bare_roles.tsv',Path(__file__),Path(__file__).with_name('pair_smoke.py'),Path(__file__).with_name('comparison_support.py'),Path(__file__).with_name('evaluation_contract.py')]
     manifest=None
     if args.corpus:
         manifest=json.loads(args.manifest.read_text(encoding='utf-8'))
@@ -157,7 +167,7 @@ def main():
     else:
         cases=[('tests/test_russian_grammar.py::'+node,text,['regression']) for node,text in (line.split('\t') for line in fixture.read_text(encoding='utf-8').splitlines())]
     for identity,text,classes in cases:
-        records.append(dict(nodeid=identity,classes=classes,**compare(analyzer,frames,analyze,text,args.product_limit,args.legacy_seconds)))
+        records.append(dict(nodeid=identity,classes=classes,**compare(analyzer,frames,analyze,text,args.product_limit,args.legacy_seconds,TOKEN)))
     versions={name:importlib.metadata.version(name) for name in ('pymorphy3','pymorphy3-dicts-ru')}
     labels=sorted(set(manifest['classes'] if manifest else ['regression']))
     summary=summarize(records)
@@ -165,7 +175,9 @@ def main():
               command=[sys.executable,*sys.argv],limits=dict(product=args.product_limit,legacy_seconds=args.legacy_seconds),
               data_sha256={str(p.name):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
               selection=manifest['status'] if manifest else 'fixed_dev_regressions',
-              summary=summary,by_class={label:summarize([r for r in records if label in r['classes']]) for label in labels},records=records)
+              summary=summary,before_summary=summarize([{'outcome':r['before_outcome']} for r in records]),
+              before_after=[{k:r[k] for k in ('nodeid','text','before_outcome','before_projection_reason','outcome','projection_reason')} for r in records],
+              by_class_before={label:summarize([{'outcome':r['before_outcome']} for r in records if label in r['classes']]) for label in labels},by_class={label:summarize([r for r in records if label in r['classes']]) for label in labels},records=records)
     args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({k:v for k,v in data.items() if k!='records'},ensure_ascii=False))
     return int(any(r['outcome'] not in ('MATCH_NONEMPTY','BOTH_EMPTY') or any(s['arc_equal'] is not True or s['assignment_equal'] is not True or s['oracle_equal'] is not True for s in r['stages']) for r in records))

@@ -3,46 +3,11 @@ from itertools import product
 from math import prod
 
 
-ROLES = {'subject':'nsubj','object':'obj','attribute':'amod','recipient':'iobj','oblique':'obl','predicate':'root'}
+from evaluation_contract import ROLES, legacy_projection, legacy_projection_before, wilson
 
 
 class EvaluationLimit(Exception):
     pass
-
-
-def legacy_projection(result, words, terminal):
-    surfaces = [t.surface for t in result.tokens]
-    expected = words + ([terminal] if terminal else [])
-    if surfaces != expected:
-        return None, 'TOKEN_ALIGNMENT'
-    n = len(words)
-    trees = set()
-    for tree in result.analyses:
-        if len(tree) not in {n, len(expected)}:
-            return None, 'TREE_ALIGNMENT'
-        if len(tree) > n:
-            end = tree[n]
-            if end.role not in ('punct', 'punctuation') or end.head is None or not 0 <= end.head < n:
-                return None, 'UNSUPPORTED_TERMINAL_LINK'
-        rows = set()
-        for i, link in enumerate(tree[:n]):
-            label = 'root' if link.head is None and link.role == 'predicate' else ROLES.get(link.role)
-            if not label or (link.head is None) != (label == 'root') or (link.head is not None and (not 0 <= link.head < n or link.head == i)):
-                return None, 'UNSUPPORTED_LEGACY_PROJECTION'
-            rows.add((i, -1 if link.head is None else link.head, label))
-        if sum(h == -1 for _, h, _ in rows) != 1:
-            return None, 'INVALID_ROOT_COUNT'
-        heads = {d:h for d,h,_ in rows}
-        for start in heads:
-            seen = set()
-            i = start
-            while i != -1 and i not in seen:
-                seen.add(i)
-                i = heads[i]
-            if i != -1:
-                return None, 'INVALID_LEGACY_CYCLE'
-        trees.add(frozenset(rows))
-    return frozenset(trees), ''
 
 
 def agreement(candidate, legacy):
@@ -66,7 +31,9 @@ def summarize(records):
                 comparable_nonempty_union=active,
                 agreement_nonempty=counts['MATCH_NONEMPTY']/active if active else None,
                 agreement_nonempty_over_all=counts['MATCH_NONEMPTY']/len(records) if records else None,
-                both_empty=counts['BOTH_EMPTY'], incomparable=counts['INCOMPARABLE'])
+                both_empty=counts['BOTH_EMPTY'], incomparable=counts['INCOMPARABLE'],
+                agreement_nonempty_wilson95=wilson(counts['MATCH_NONEMPTY'],active),
+                agreement_nonempty_over_all_wilson95=wilson(counts['MATCH_NONEMPTY'],len(records)))
 
 
 def independent_assignments(domains, arcs, required, limit=200_000):

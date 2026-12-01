@@ -1,0 +1,66 @@
+{
+  "provenance": "Measured via GitHub API from corpus text and verified git blob identifiers; Python reproduction not executed on original corpus in this container.",
+  "corpus_git_blobs": {
+    "r2.15": {
+      "train": "307280a3ba3bd77ef3334031d718f631ce0d4d80",
+      "dev": "a0516848c3db720a9f8758b61d0996340676ed51",
+      "test": "d9dc333e50f9d75720beafd8d38419af862f2c1b"
+    },
+    "r2.19": {
+      "train": "de392eb8d1a92fe1d12bc2e49c21cb717ae89859",
+      "dev": "b2b500840496af292f060eaecd3d49e902434238",
+      "test": "e19ad9d56893672e313cb278130eea0ae5a413ae"
+    }
+  },
+  "same_split_new_vs_old": {
+    "train": {
+      "source_count": 3850,
+      "target_count": 3850,
+      "matching_source_records": 3850,
+      "matching_unique_texts": 3843,
+      "matching_ids": 3850
+    },
+    "dev": {
+      "source_count": 579,
+      "target_count": 579,
+      "matching_source_records": 579,
+      "matching_unique_texts": 579,
+      "matching_ids": 579
+    },
+    "test": {
+      "source_count": 601,
+      "target_count": 601,
+      "matching_source_records": 601,
+      "matching_unique_texts": 601,
+      "matching_ids": 601
+    }
+  },
+  "dev_vs_train": {
+    "source_count": 579,
+    "target_count": 3850,
+    "matching_source_records": 0,
+    "matching_unique_texts": 0,
+    "matching_ids": 0
+  },
+  "dev_vs_test": {
+    "source_count": 579,
+    "target_count": 601,
+    "matching_source_records": 0,
+    "matching_unique_texts": 0,
+    "matching_ids": 0
+  },
+  "selected_vs_train": {
+    "source_count": 39,
+    "target_count": 3850,
+    "matching_source_records": 0,
+    "matching_unique_texts": 0,
+    "matching_ids": 0
+  },
+  "selected_vs_test": {
+    "source_count": 39,
+    "target_count": 601,
+    "matching_source_records": 0,
+    "matching_unique_texts": 0,
+    "matching_ids": 0
+  }
+}
