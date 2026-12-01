@@ -6,10 +6,12 @@ from dataclasses import asdict
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
 import sys
 
 from pair_smoke import Morph, PrefixPairs, batch_arcs, complete_assignments, structural_projection
+from comparison_support import ROLES, legacy_projection, agreement, summarize, independent_assignments, fixture_bound, EvaluationLimit, corpus_cases
 
 
 BASE = 'e8a8f2c28b7366cf0af011ded5ba749f89bcc548'
@@ -18,7 +20,6 @@ POS = {'NOUN':'NOUN','NPRO':'PRON','VERB':'VERB','ADJF':'ADJ'}
 NUMBERS = {'sing':'Sing','plur':'Plur'}
 GENDERS = {'masc':'Masc','femn':'Fem','neut':'Neut'}
 PERSONS = {'1per':'1','2per':'2','3per':'3'}
-ROLES = {'subject':'nsubj','object':'obj','attribute':'amod','recipient':'iobj','oblique':'obl','predicate':'root'}
 
 
 def load_legacy_frames(directory):
@@ -59,54 +60,79 @@ def tokens(text):
     return surfaces, ''
 
 
-def legacy_projection(result, words, terminal):
-    surfaces = [t.surface for t in result.tokens]
-    if surfaces != words+([terminal] if terminal else []):
-        return None, 'TOKEN_ALIGNMENT'
-    trees = set()
-    for tree in result.analyses:
-        if len(tree) != len(surfaces):
-            return None, 'TREE_ALIGNMENT'
-        rows = set()
-        for i,link in enumerate(tree[:len(words)]):
-            label = 'root' if link.head is None and link.role == 'predicate' else ROLES.get(link.role)
-            if not label or (link.head is None) != (label == 'root') or (link.head is not None and not 0 <= link.head < len(words)):
-                return None, 'UNSUPPORTED_LEGACY_PROJECTION'
-            rows.add((i,-1 if link.head is None else link.head,label))
-        trees.add(frozenset(rows))
-    return frozenset(trees), ''
-
-
 def serialized(trees):
     return None if trees is None else sorted(sorted(tree) for tree in trees)
 
 
-def compare(analyzer, frames, analyze, text):
+def timed_legacy(analyze, text, seconds):
+    if not hasattr(signal,'setitimer'):
+        raise RuntimeError('Comparison requires POSIX setitimer for a bounded legacy run')
+    def expired(*_):
+        raise EvaluationLimit('LEGACY_TIMEOUT')
+    previous = signal.signal(signal.SIGALRM,expired)
+    signal.setitimer(signal.ITIMER_REAL,seconds)
+    try:
+        return analyze(text)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL,0)
+        signal.signal(signal.SIGALRM,previous)
+
+
+def compare(analyzer, frames, analyze, text, limit=200_000, seconds=3):
     words, terminal = tokens(text)
     domains = [morphology(analyzer,word) for word in words]
     p = PrefixPairs(frames)
     stages = []
+    candidate = frozenset()
+    candidate_reason = ''
     for i,domain in enumerate(domains,1):
         p.append(domain)
         batch = batch_arcs(domains[:i],frames)
-        inc = complete_assignments(p.domains,p.arcs,('nsubj','obj'))
-        ref = complete_assignments(domains[:i],batch,('nsubj','obj'))
-        stages.append(dict(prefix=i,arc_equal=p.arcs==batch,assignment_equal=inc==ref,assignments=len(inc),pairs=len(p.checked),reading_checks=p.reading_checks))
-    candidate = structural_projection(complete_assignments(p.domains,p.arcs,('nsubj','obj')))
-    legacy = analyze(text)
-    gold, reason = legacy_projection(legacy,words,terminal)
+        stage = dict(prefix=i,arc_equal=p.arcs==batch,pairs=len(p.checked),reading_checks=p.reading_checks)
+        try:
+            if max(fixture_bound(p.domains,p.arcs),fixture_bound(domains[:i],batch)) > limit:
+                raise EvaluationLimit('FIXTURE_PRODUCT_BUDGET')
+            inc = complete_assignments(p.domains,p.arcs,('nsubj','obj'))
+            ref = complete_assignments(domains[:i],batch,('nsubj','obj'))
+            candidate = structural_projection(inc)
+            stage.update(status='COMPLETE',assignment_equal=inc==ref,assignments=len(inc))
+            candidate_reason = ''
+        except EvaluationLimit as exc:
+            candidate = None
+            candidate_reason = str(exc)
+            stage.update(status='UNRESOLVED',assignment_equal=None,assignments=None,reason=candidate_reason)
+        try:
+            independent = independent_assignments(domains[:i],batch,('nsubj','obj'),limit)
+            stage['oracle_equal'] = inc==independent if stage['status']=='COMPLETE' else None
+        except EvaluationLimit as exc:
+            stage.update(oracle_equal=None,oracle_reason=str(exc))
+        stages.append(stage)
+    try:
+        legacy = timed_legacy(analyze,text,seconds)
+        gold, reason = legacy_projection(legacy,words,terminal)
+        legacy_status, legacy_reason, legacy_probes = legacy.status,legacy.reason,len(legacy.probes)
+    except EvaluationLimit as exc:
+        gold, reason = None,str(exc)
+        legacy_status, legacy_reason, legacy_probes = 'UNRESOLVED',reason,None
     return dict(text=text,words=words,terminal_ignored_for_syntax=terminal,domains=[[asdict(r) for r in d] for d in domains],
-                stages=stages,candidate=serialized(candidate),legacy=serialized(gold),legacy_status=legacy.status,
-                legacy_reason=legacy.reason,legacy_probes=len(legacy.probes),projection_reason=reason,
-                equal=None if gold is None else candidate==gold,
-                missing=None if gold is None else serialized(gold-candidate),extra=None if gold is None else serialized(candidate-gold))
+                stages=stages,candidate=serialized(candidate),legacy=serialized(gold),legacy_status=legacy_status,
+                legacy_reason=legacy_reason,legacy_probes=legacy_probes,projection_reason=reason,candidate_reason=candidate_reason,
+                outcome=agreement(candidate,gold),
+                equal=None if candidate is None or gold is None else candidate==gold,
+                missing=None if candidate is None or gold is None else serialized(gold-candidate),extra=None if candidate is None or gold is None else serialized(candidate-gold))
 
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--legacy-root',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--corpus',type=Path)
+    parser.add_argument('--manifest',type=Path)
+    parser.add_argument('--product-limit',type=int,default=200_000)
+    parser.add_argument('--legacy-seconds',type=float,default=3)
     args=parser.parse_args()
+    if bool(args.corpus)!=bool(args.manifest) or args.product_limit<1 or args.legacy_seconds<=0:
+        parser.error('Supply corpus and manifest together and positive limits')
     root=args.legacy_root.resolve()
     sha=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
     if sha!=BASE:
@@ -122,17 +148,27 @@ def main():
     frames=load_legacy_frames(directory)
     fixture=Path(__file__).with_name('regressions.tsv')
     records=[]
-    for line in fixture.read_text(encoding='utf-8').splitlines():
-        node,text=line.split('\t')
-        records.append(dict(nodeid='tests/test_russian_grammar.py::'+node,**compare(analyzer,frames,analyze,text)))
+    paths=[fixture,directory/'bare_government.tsv',directory/'bare_roles.tsv',Path(__file__),Path(__file__).with_name('pair_smoke.py'),Path(__file__).with_name('comparison_support.py')]
+    manifest=None
+    if args.corpus:
+        manifest=json.loads(args.manifest.read_text(encoding='utf-8'))
+        paths.extend((args.corpus,args.manifest))
+        cases=corpus_cases(args.corpus,manifest)
+    else:
+        cases=[('tests/test_russian_grammar.py::'+node,text,['regression']) for node,text in (line.split('\t') for line in fixture.read_text(encoding='utf-8').splitlines())]
+    for identity,text,classes in cases:
+        records.append(dict(nodeid=identity,classes=classes,**compare(analyzer,frames,analyze,text,args.product_limit,args.legacy_seconds)))
     versions={name:importlib.metadata.version(name) for name in ('pymorphy3','pymorphy3-dicts-ru')}
+    labels=sorted(set(manifest['classes'] if manifest else ['regression']))
+    summary=summarize(records)
     data=dict(legacy_sha=sha,python=platform.python_version(),platform=platform.platform(),versions=versions,
-              data_sha256={str(p.name):hashlib.sha256(p.read_bytes()).hexdigest() for p in (fixture,directory/'bare_government.tsv',directory/'bare_roles.tsv')},
-              total=len(records),equal=sum(r['equal'] is True for r in records),different=sum(r['equal'] is False for r in records),
-              uncomparable=sum(r['equal'] is None for r in records),records=records)
+              command=[sys.executable,*sys.argv],limits=dict(product=args.product_limit,legacy_seconds=args.legacy_seconds),
+              data_sha256={str(p.name):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
+              selection=manifest['status'] if manifest else 'fixed_dev_regressions',
+              summary=summary,by_class={label:summarize([r for r in records if label in r['classes']]) for label in labels},records=records)
     args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({k:v for k,v in data.items() if k!='records'},ensure_ascii=False))
-    return int(data['different']>0 or data['uncomparable']>0 or any(not s['arc_equal'] or not s['assignment_equal'] for r in records for s in r['stages']))
+    return int(any(r['outcome'] not in ('MATCH_NONEMPTY','BOTH_EMPTY') or any(s['arc_equal'] is not True or s['assignment_equal'] is not True or s['oracle_equal'] is not True for s in r['stages']) for r in records))
 
 
 if __name__=='__main__':

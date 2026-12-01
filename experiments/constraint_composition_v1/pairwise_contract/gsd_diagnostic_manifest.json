@@ -1,0 +1,76 @@
+{
+  "status": "diagnostic_candidate_not_independent_heldout",
+  "source": "https://github.com/UniversalDependencies/UD_Russian-GSD/tree/r2.19",
+  "license": "CC BY-SA 4.0",
+  "release": "r2.19",
+  "split": "dev",
+  "corpus_file": "ru_gsd-ud-dev.conllu",
+  "corpus_git_blob": "b2b500840496af292f060eaecd3d49e902434238",
+  "selection": {
+    "total_dev": 579,
+    "normalized_exact_overlap_r2_15_train_test": 0,
+    "eligible_short": 231,
+    "criteria": "3–12 non-PUNCT integer tokens, no MWT/empty nodes; except all dev question-mark cases (one, 16 words). FNV-1a on agm-v1:<class>:<id>, ascending hash then id, first 10 per class; available participial cases all 9. Classes can overlap. No semantic ambiguity labeling by UD.",
+    "availability_short": {
+      "simple": 71,
+      "coordination": 58,
+      "fronted_object": 15,
+      "question": 0,
+      "participle": 9
+    },
+    "ambiguity_status": "requires independent annotation"
+  },
+  "classes": {
+    "simple": [
+      "dev-s176",
+      "dev-s161",
+      "dev-s118",
+      "dev-s73",
+      "dev-s76",
+      "dev-s60",
+      "dev-s66",
+      "dev-s270",
+      "dev-s275",
+      "dev-s201"
+    ],
+    "coordination": [
+      "dev-s100",
+      "dev-s117",
+      "dev-s167",
+      "dev-s109",
+      "dev-s195",
+      "dev-s365",
+      "dev-s372",
+      "dev-s373",
+      "dev-s363",
+      "dev-s514"
+    ],
+    "fronted_object": [
+      "dev-s22",
+      "dev-s575",
+      "dev-s256",
+      "dev-s243",
+      "dev-s5",
+      "dev-s110",
+      "dev-s123",
+      "dev-s519",
+      "dev-s95",
+      "dev-s515"
+    ],
+    "question": [
+      "dev-s314"
+    ],
+    "participle": [
+      "dev-s474",
+      "dev-s486",
+      "dev-s25",
+      "dev-s383",
+      "dev-s320",
+      "dev-s514",
+      "dev-s561",
+      "dev-s455",
+      "dev-s190"
+    ],
+    "ambiguity": []
+  }
+}

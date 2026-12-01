@@ -1,0 +1,61 @@
+{
+  "source": "user-provided review, not original machine JSON",
+  "experiment_sha": "78195b64ad58e1aff1caaea04df1355359e2e009",
+  "legacy_sha": "e8a8f2c28b7366cf0af011ded5ba749f89bcc548",
+  "pymorphy3": "2.0.6",
+  "python": null,
+  "dictionary_version": null,
+  "command": "compare_morphology.py --legacy-root <worktree temp> --output <path not provided>",
+  "data_sha256": null,
+  "original_json_available": false,
+  "status": "reported_before_alignment_fix",
+  "summary": {
+    "total": 9,
+    "match_nonempty": 5,
+    "both_empty": 2,
+    "different": 0,
+    "incomparable": 2,
+    "agreement_nonempty": 1,
+    "agreement_nonempty_over_all": 0.5555555555555556
+  },
+  "records": [
+    {
+      "text": "Иван читает новую книгу",
+      "outcome": "MATCH_NONEMPTY"
+    },
+    {
+      "text": "Новую книгу читает Иван",
+      "outcome": "MATCH_NONEMPTY"
+    },
+    {
+      "text": "Иван читает книгу новую",
+      "outcome": "MATCH_NONEMPTY"
+    },
+    {
+      "text": "Иван читает новую книгу?",
+      "outcome": "INCOMPARABLE",
+      "reason": "TREE_ALIGNMENT"
+    },
+    {
+      "text": "Книгу новую Иван читает.",
+      "outcome": "INCOMPARABLE",
+      "reason": "TREE_ALIGNMENT"
+    },
+    {
+      "text": "Мать любит дочь",
+      "outcome": "MATCH_NONEMPTY"
+    },
+    {
+      "text": "Мать любит мать",
+      "outcome": "MATCH_NONEMPTY"
+    },
+    {
+      "text": "Иван читает новое книгу",
+      "outcome": "BOTH_EMPTY"
+    },
+    {
+      "text": "Иван пришли",
+      "outcome": "BOTH_EMPTY"
+    }
+  ]
+}
