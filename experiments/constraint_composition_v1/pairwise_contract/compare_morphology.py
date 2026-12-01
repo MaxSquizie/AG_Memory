@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from pair_smoke import Morph, PrefixPairs, batch_arcs, complete_assignments, structural_projection
-from comparison_support import ROLES, legacy_projection, legacy_projection_before, agreement, summarize, independent_assignments, fixture_bound, EvaluationLimit, corpus_cases
+from comparison_support import ROLES, legacy_projection, legacy_projection_before, agreement, summarize, independent_assignments, fixture_bound, EvaluationLimit, corpus_cases, extend_diagnostic_manifest
 
 
 BASE = 'e8a8f2c28b7366cf0af011ded5ba749f89bcc548'
@@ -42,12 +42,13 @@ def morphology(analyzer, surface):
     out = []
     for parse in analyzer.parse(surface):
         tag = parse.tag
-        pos = POS.get(tag.POS, tag.POS or 'OTHER')
+        raw_pos = str(tag.POS or '')
+        pos = POS.get(raw_pos, raw_pos or 'OTHER')
         if pos == 'NOUN' and any(x in tag.grammemes for x in ('Name','Surn','Patr')):
             pos = 'PROPN'
-        person = PERSONS.get(tag.person,'3' if pos in ('NOUN','PROPN') else '')
-        reading = Morph(parse.normal_form,pos,CASES.get(tag.case,''),NUMBERS.get(tag.number,''),
-                        GENDERS.get(tag.gender,''),person,tag.transitivity or '',str(tag),
+        person = PERSONS.get(str(tag.person or ''),'3' if pos in ('NOUN','PROPN') else '')
+        reading = Morph(parse.normal_form,pos,CASES.get(str(tag.case or ''),''),NUMBERS.get(str(tag.number or ''),''),
+                        GENDERS.get(str(tag.gender or ''),''),person,str(tag.transitivity or ''),str(tag),
                         'dictionary' if parse.is_known else 'predicted')
         out.append(reading)
     return tuple(dict.fromkeys(out))
@@ -137,11 +138,14 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--corpus',type=Path)
     parser.add_argument('--manifest',type=Path)
+    parser.add_argument('--annotation-manifest',type=Path)
     parser.add_argument('--product-limit',type=int,default=200_000)
     parser.add_argument('--legacy-seconds',type=float,default=3)
     args=parser.parse_args()
     if bool(args.corpus)!=bool(args.manifest) or args.product_limit<1 or args.legacy_seconds<=0:
         parser.error('Supply corpus and manifest together and positive limits')
+    if args.annotation_manifest and not args.manifest:
+        parser.error('Annotation manifest requires diagnostic corpus and manifest')
     root=args.legacy_root.resolve()
     sha=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
     if sha!=BASE:
@@ -163,11 +167,18 @@ def main():
     if args.corpus:
         manifest=json.loads(args.manifest.read_text(encoding='utf-8'))
         paths.extend((args.corpus,args.manifest))
+        if args.annotation_manifest:
+            paths.append(args.annotation_manifest)
+            manifest=extend_diagnostic_manifest(manifest,json.loads(args.annotation_manifest.read_text(encoding='utf-8')))
         cases=corpus_cases(args.corpus,manifest)
     else:
         cases=[('tests/test_russian_grammar.py::'+node,text,['regression']) for node,text in (line.split('\t') for line in fixture.read_text(encoding='utf-8').splitlines())]
     for identity,text,classes in cases:
-        records.append(dict(nodeid=identity,classes=classes,**compare(analyzer,frames,analyze,text,args.product_limit,args.legacy_seconds,TOKEN)))
+        try:
+            record=compare(analyzer,frames,analyze,text,args.product_limit,args.legacy_seconds,TOKEN)
+        except Exception as exc:
+            raise RuntimeError(f'Comparison failed for {identity}: {text!r}') from exc
+        records.append(dict(nodeid=identity,classes=classes,**record))
     versions={name:importlib.metadata.version(name) for name in ('pymorphy3','pymorphy3-dicts-ru')}
     labels=sorted(set(manifest['classes'] if manifest else ['regression']))
     summary=summarize(records)

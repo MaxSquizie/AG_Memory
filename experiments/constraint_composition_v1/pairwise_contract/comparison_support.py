@@ -105,3 +105,22 @@ def corpus_cases(path, manifest):
                 raise ValueError(f'Missing corpus ID {identity}')
             groups[identity].append(name)
     return [(identity, blocks[identity], sorted(names)) for identity,names in sorted(groups.items())]
+
+
+def extend_diagnostic_manifest(diagnostic, annotation):
+    if diagnostic['corpus_git_blob'] != annotation['corpus_git_blob']:
+        raise ValueError('Different diagnostic and annotation corpus blobs')
+    classes = diagnostic['classes']
+    original = set().union(*map(set,classes.values()))
+    extras = annotation['extra_ids']
+    combined = annotation['ids']
+    if len(extras) != len(set(extras)) or original.intersection(extras):
+        raise ValueError('Duplicate or overlapping extra IDs')
+    if len(combined) != len(set(combined)) or set(combined) != original.union(extras):
+        raise ValueError('Annotation IDs differ from diagnostic plus extras')
+    if set(classes).intersection(('diagnostic_39','additional_11')):
+        raise ValueError('Reserved diagnostic class name')
+    if len(original) != 39 or len(extras) != 11:
+        raise ValueError('Expected frozen 39+11 diagnostic cohort')
+    return dict(diagnostic,status='diagnostic_50_not_independent_heldout',
+                classes={**classes,'diagnostic_39':sorted(original),'additional_11':list(extras)})

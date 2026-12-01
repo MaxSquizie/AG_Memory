@@ -1,6 +1,8 @@
 import argparse
 import hashlib
 import json
+import platform
+import sys
 from pathlib import Path
 import unicodedata
 
@@ -65,6 +67,9 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     report=audit(args.old,args.new,json.loads(args.manifest.read_text(encoding='utf-8')))
+    report.update(command=[sys.executable,*sys.argv],python=platform.python_version(),
+                  script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                  manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest())
     args.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(report,ensure_ascii=False))
 
