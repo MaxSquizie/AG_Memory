@@ -18,6 +18,8 @@ SHA-256 принятых файлов в `f823352`
 
 `python -m pytest -q tests/incremental tests/test_architecture_alignment_1235.py tests/test_russian_grammar*.py` — 437 passed. На «на» допуск снимается; две привязки требуют основания. Относительная клауза — P08. Допуск драйвера ещё не запись T6.
 
+P06 · `f1875a1`, `9d4e181`, `fb88038`. V7 TP → T5/T6. Один корень NOT/FORALL/IMPLIES/AND, откат до WAL, восстановление и повтор, ответ с двумя адресами. Позднее членство допускается для общего правила, для события — по времени факта (явный event_point). `python -m pytest -q tests/incremental` — 18 passed. Сравнение pipeline/T6/store/GUI diagnostics/integration/journal — одинаковые 68 passed, 8 failed. Подписанный набор из тестов. Штатные formalizer_release.json и formalizer_reviews.json отсутствуют. Пользователь подтвердил D05 и D01 для эксперимента.
+
 ## Регрессия
 
 Python 3.12.16, pytest 9.2.0, pymorphy3 2.0.6, словарь 2.4.417150.4580142, numpy 2.5.5, cryptography 51.0.1, jsonschema 4.26.0. `PYTHONPATH=src PYTHONHASHSEED=0 QT_QPA_PLATFORM=offscreen`.
