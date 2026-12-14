@@ -89,6 +89,20 @@ def test_changed_connected_chain_reuses_only_messages_with_equal_inputs():
             assert result.metrics.support_checks < batch.metrics.support_checks
 
 
+def test_equal_forward_message_keeps_updated_witnesses():
+    domains = {index: (0, 1, 2) for index in range(6)}
+    same = ((0, 0), (1, 1), (2, 2))
+    changed = ((0, 1), (1, 0), (1, 2))
+    tail = tuple(TableFactor((i, i + 1), same) for i in range(1, len(domains) - 1))
+    engine = IncrementalSolver()
+    initial = engine.solve(domains, (TableFactor((0, 1), same), *tail))
+    revised = engine.solve(domains, (TableFactor((0, 1), changed), *tail))
+    verify(revised, {frozenset(enumerate((left,) + (right,) * 5)) for left, right in changed})
+    verify(initial, {frozenset(enumerate((value,) * 6)) for value in domains[0]})
+    assert revised.metrics.buckets_built == revised.metrics.messages_unchanged == 1
+    assert revised.metrics.buckets_reused == len(domains) - 1
+
+
 def test_compiled_prefix_replays_open_closed_and_revised_domains():
     prefix = PrefixPairs()
     solver = IncrementalSolver()

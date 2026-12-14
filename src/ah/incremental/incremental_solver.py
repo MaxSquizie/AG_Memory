@@ -78,6 +78,8 @@ class IncrementalSolver:
                 metrics.separator_entries += part.metrics.separator_entries
                 metrics.buckets_built += part.metrics.buckets_built
                 metrics.buckets_reused += part.metrics.buckets_reused
+                metrics.messages_unchanged += part.metrics.messages_unchanged
+                metrics.decomposition_variables += part.metrics.decomposition_variables
             else:
                 metrics.components_reused += 1
                 metrics.buckets_reused += len(part._buckets)

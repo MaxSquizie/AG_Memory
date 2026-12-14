@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heapify, heappop, heappush
 from itertools import combinations, product
 
@@ -8,13 +8,18 @@ from .constraints import Factor, Row, Value, Variable, factor_key
 from .propagation import propagate
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _Message:
+    counts: dict[Row, int]
+
+
 @dataclass(frozen=True, slots=True)
 class _Bucket:
     variable: Variable
     separator: tuple[Variable, ...]
     rows: dict[Row, Row]
-    counts: dict[Row, int]
-    children: tuple["_Bucket", ...]
+    message: _Message
+    children: tuple[tuple[Variable, tuple[Variable, ...]], ...]
 
 
 type BucketCache = dict[Variable, tuple[tuple, _Bucket]]
@@ -33,6 +38,8 @@ class SolverMetrics:
     components_reused: int = 0
     buckets_built: int = 0
     buckets_reused: int = 0
+    messages_unchanged: int = 0
+    decomposition_variables: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,8 +66,8 @@ class Solution:
                 for value in bucket.rows[key]:
                     values.add(value)
                     env[bucket.variable] = value
-                    for child in bucket.children:
-                        reachable[child.variable].add(tuple(env[variable] for variable in child.separator))
+                    for child, separator in bucket.children:
+                        reachable[child].add(tuple(env[variable] for variable in separator))
         return {variable: frozenset(values) for variable, values in supported.items()}
 
     def enumerate(self) -> Iterator[dict[Variable, Value]]:
@@ -138,7 +145,7 @@ def _build_bucket(
                 for child in children:
                     metrics.message_reads += 1
                     address = tuple(env[name] for name in child.separator)
-                    weight *= child.counts.get(address, 0)
+                    weight *= child.message.counts.get(address, 0)
                     if weight == 0:
                         break
                 if weight > 0:
@@ -149,7 +156,8 @@ def _build_bucket(
             counts[key] = count
             metrics.table_rows_stored += len(accepted)
     metrics.separator_entries += len(counts)
-    return _Bucket(variable, separator, rows, counts, children)
+    addresses = tuple((child.variable, child.separator) for child in children)
+    return _Bucket(variable, separator, rows, _Message(counts), addresses)
 
 
 def _validated_inputs(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor]):
@@ -173,7 +181,7 @@ def _bucket_signature(variable, separator, factors, children, domains, fixed):
         tuple(domains[name] for name in (variable, *separator)),
         keys,
         constants,
-        tuple(id(child) for child in children),
+        tuple((child.variable, child.separator, child.message) for child in children),
     )
 
 
@@ -206,6 +214,7 @@ def _solve(
                 graph[right].add(left)
 
     order = _elimination_order(graph, metrics)
+    metrics.decomposition_variables = len(order)
     position = {variable: index for index, variable in enumerate(order)}
     assigned_factors = defaultdict(list)
     for factor, scope in active_factors:
@@ -223,6 +232,7 @@ def _solve(
         separator = tuple(sorted(boundary, key=position.__getitem__))
         bucket = None
         signature = None
+        cached = None
         if previous is not None:
             signature = _bucket_signature(variable, separator, assigned, children, current, fixed)
             cached = previous.get(variable)
@@ -232,14 +242,19 @@ def _solve(
         if bucket is None:
             bucket = _build_bucket(variable, separator, assigned, children, current, fixed, metrics)
             metrics.buckets_built += 1
+            if cached is not None:
+                prior = cached[1]
+                if prior.separator == separator and prior.message.counts == bucket.message.counts:
+                    bucket = replace(bucket, message=prior.message)
+                    metrics.messages_unchanged += 1
         if updated is not None and signature is not None:
             updated[variable] = signature, bucket
-        if not bucket.counts:
+        if not bucket.message.counts:
             return Solution(0, metrics, {}, ())
         buckets.append(bucket)
         if separator:
             pending_messages[separator[0]].append(bucket)
         else:
-            count *= bucket.counts[()]
+            count *= bucket.message.counts[()]
 
     return Solution(count, metrics, fixed, tuple(buckets))

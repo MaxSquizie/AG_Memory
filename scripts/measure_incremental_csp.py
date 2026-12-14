@@ -1,10 +1,11 @@
 from itertools import product
 from random import Random
+from statistics import median
 from time import perf_counter
 import tracemalloc
 
 from ah.incremental.compiler import compile_prefix
-from ah.incremental.constraints import TableFactor
+from ah.incremental.constraints import TableFactor, factor_key
 from ah.incremental.incremental_solver import IncrementalSolver
 from ah.incremental.morphology import occurrences
 from ah.incremental.prefix_pairs import PrefixPairs
@@ -44,7 +45,8 @@ def oracle():
 
 
 def run(steps, solver):
-    totals = [0, 0, 0, 0]
+    statistics = dict.fromkeys(("rows", "supports", "checks", "reuse", "built", "equal", "decomp"), 0)
+    width = 0
     for domains, factors in steps:
         result = solver(domains, factors)
         result.supports()
@@ -52,24 +54,29 @@ def run(steps, solver):
         values = (
             metrics.table_rows_examined, metrics.support_checks,
             metrics.factor_checks, metrics.buckets_reused,
+            metrics.buckets_built, getattr(metrics, "messages_unchanged", 0),
+            getattr(metrics, "decomposition_variables", 0),
         )
-        for index, value in enumerate(values):
-            totals[index] += value
-    return totals
+        for key, value in zip(statistics, values, strict=True):
+            statistics[key] += value
+        width = max(width, metrics.induced_width)
+    return statistics | {"width": width}
 
 
 def measure(steps, solver_factory):
-    solver = solver_factory()
-    start = perf_counter()
-    totals = run(steps, solver)
-    elapsed = perf_counter() - start
+    elapsed = []
+    for _ in range(5):
+        solver = solver_factory()
+        start = perf_counter()
+        totals = run(steps, solver)
+        elapsed.append(perf_counter() - start)
     tracemalloc.start()
     try:
         run(steps, solver_factory())
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    return totals, elapsed, peak / 1024
+    return totals, median(elapsed), peak / 1024
 
 
 def batch_solver():
@@ -82,19 +89,27 @@ def incremental_solver():
 
 def report(label, steps):
     replay = incremental_solver()
+    before = set()
+    added = removed = 0
     for domains, factors in steps:
         verify(solve(domains, factors), replay(domains, factors))
+        after = {factor_key(factor) for factor in factors}
+        added += len(after - before)
+        removed += len(before - after)
+        before = after
     batch, batch_time, batch_peak = measure(steps, batch_solver)
     inc, time, peak = measure(steps, incremental_solver)
     print(
-        f"{label} steps={len(steps)} rows={batch[0]}/{inc[0]} "
-        f"supports={batch[1]}/{inc[1]} checks={batch[2]}/{inc[2]} reuse={inc[3]} "
+        f"{label} steps={len(steps)} width={batch['width']} factors=+{added}/-{removed} "
+        f"rows={batch['rows']}/{inc['rows']} supports={batch['supports']}/{inc['supports']} "
+        f"checks={batch['checks']}/{inc['checks']} buckets={inc['built']}/{inc['reuse']} "
+        f"equal={inc['equal']} decomp={inc['decomp']} "
         f"time_ms={batch_time * 1000:.1f}/{time * 1000:.1f} peak_kib={batch_peak:.1f}/{peak:.1f}",
         flush=True,
     )
 
 
-def series(size, connected):
+def series(size, connected, *, near_start=False):
     domains = {index: (0, 1) for index in range(size)}
     same = ((0, 0), (1, 1))
     other = ((0, 1), (1, 0))
@@ -102,8 +117,13 @@ def series(size, connected):
         scopes = [(i, i + 1) for i in range(size - 1)]
     else:
         scopes = [(i, i + 1) for i in range(0, size, 2)]
-    fixed = [TableFactor(scope, same) for scope in scopes[:-1]]
-    return [(domains, (*fixed, TableFactor(scopes[-1], same if i % 2 else other))) for i in range(16)]
+    changing = 0 if near_start else len(scopes) - 1
+    fixed = tuple(TableFactor(scope, same) for scope in scopes)
+    return [
+        (domains, (*fixed[:changing], TableFactor(scopes[changing], same if step % 2 else other),
+                   *fixed[changing + 1:]))
+        for step in range(16)
+    ]
 
 
 def language():
@@ -124,7 +144,7 @@ def language():
             steps.append((compiled.domains, compiled.factors))
         compiled = compile_prefix(prefix, closed=True)
         steps.append((compiled.domains, compiled.factors))
-        report(text, steps)
+        report(f"{text} pairs={prefix.pair_checks} reading_pairs={prefix.reading_checks}", steps)
 
 
 def topology_series():
@@ -136,12 +156,34 @@ def topology_series():
     report("join-split-128", [(domains, (*partial, bridge) if step % 2 else partial) for step in range(16)])
 
 
+def width_series(size):
+    scopes = []
+    for row in range(size):
+        for col in range(size):
+            vertex = row * size + col
+            if col + 1 < size:
+                scopes.append((vertex, vertex + 1))
+            if row + 1 < size:
+                scopes.append((vertex, vertex + size))
+    allowed = ((0, 0), (0, 1), (1, 0))
+    alternative = ((0, 0), (0, 1), (1, 1))
+    domains = {v: (0, 1) for v in range(size * size)}
+    tail = tuple(TableFactor(scope, allowed) for scope in scopes[1:])
+    report(f"grid-{size}x{size}", [
+        (domains, (TableFactor(scopes[0], alternative if step % 2 else allowed), *tail))
+        for step in range(8)
+    ])
+
+
 def main():
     oracle()
     for size in (128, 256, 512):
         report(f"pairs-{size}", series(size, False))
         report(f"chain-{size}", series(size, True))
+        report(f"chain-first-{size}", series(size, True, near_start=True))
     topology_series()
+    for size in (2, 4, 6):
+        width_series(size)
     language()
 
 
