@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 
+from .ellipsis import Recovery
 from .compiler import Reading, compile_prefix
 from .morphology import Morph
 from .constraints import TableFactor
@@ -24,10 +25,11 @@ class Decision:
     answer: tuple[QuestionExpectation, Morph] | None = None
 
     scope: Scope | None = None
+    recovery: Recovery | None = None
 
     @property
     def admissible(self):
-        return (self.complete and not self.query and (self.reading is not None or self.answer is not None)
+        return (self.complete and not self.query and (self.reading is not None or self.answer is not None or self.recovery is not None)
                 and not any(i.blocks_frontier for i in self.issues)
                 and not any(e.blocks_frontier for e in self.expectations))
 
@@ -61,7 +63,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             return Decision(source, opened.exists, True, 1, (), (), reading=reading, scope=scope)
         if any(v.lemma == "каждый" for forms in prefix.domains for v in forms):
             report("SCOPE_NOT_COVERED", "quantifier", defer=True)
-    if terminal and not result.exists and boundary != "?":
+    if terminal and not issues and not result.exists and boundary != "?":
         candidates = match_answer(turn, prefix, questions)
         if len(candidates) == 1 and turn.reply_to and not issues:
             return Decision(source, opened.exists, True, 1, (), (), answer=candidates[0])
@@ -90,17 +92,30 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             report("NO_PARSE_VERIFIED" if terminal else "PENDING_CONTROL", "closed")
     while terminal and selector and result.count > 1:
         site = attachment_site(tokens, result.supports())
-        if not site:
-            break
-        key, token, heads, options = site
+        supports = result.supports()
+        if site:
+            key, token, heads, options = site
+            groups = [[v for v in supports[key] if v.arc.head == head] for head in heads]
+            question_text = f"Which word governs {token.surface} [{token.start},{token.end})?"
+        else:
+            index = next((i for i in range(len(tokens)) if len(supports["morph", i]) > 1
+                          and all(f.pos == "NPRO" for f in supports["morph", i])), None)
+            if index is None:
+                break
+            key, token = ("morph", index), tokens[index]
+            forms = sorted(supports[key], key=lambda f: (f.lemma, sorted(f.grammemes)))
+            options = tuple(f"{f.lemma} ({', '.join(sorted(f.grammemes))})" for f in forms)
+            if len(set(options)) != len(options):
+                break
+            groups = [[f] for f in forms]
+            question_text = f"Which pronoun form is intended at [{token.start},{token.end})?"
         probe, answer = ask(selector, turn.source, (token.start, token.end), text[source[1]:source[2]],
-                            f"Which word governs {token.surface} [{token.start},{token.end})?", options)
+                            question_text, options)
         probes.append(probe)
         if answer in (None, "0", "?"):
             report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe)
             break
-        head = heads[int(answer)-1]
-        rows = [(v,) for v in result.supports()[key] if v.arc.head == head]
+        rows = [(v,) for v in groups[int(answer)-1]]
         compiled = replace(compiled, factors=(*compiled.factors, TableFactor((key,), rows)))
         result = compiled.solve(closed_engine)
     reading = query = None

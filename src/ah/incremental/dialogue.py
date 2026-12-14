@@ -15,6 +15,7 @@ class Turn:
     scope: str = "default"
     reply_to: str | None = None
     event_point: int | None = None
+    time_anchor: str | None = None
 
     def __post_init__(self):
         if self.event_point is not None and type(self.event_point) is not int:
@@ -63,8 +64,37 @@ def question(turn, tokens, reading):
     return QuestionExpectation(turn, query, (tokens[0].start, tokens[-1].end))
 
 
+def relative_answer(prefix):
+    from .expectations import requirements
+    from .scopes import clause
+
+    if len(prefix.tokens) < 4 or prefix.tokens[1].surface != ",":
+        return None
+    if len(prefix.domains[1]) != 1:
+        return None
+    parsed = clause(prefix, [0, *range(3, len(prefix.tokens))], *requirements())
+    if not parsed:
+        return None
+    forms, arcs, root = parsed
+    if not any(a.dependent == 0 and a.label == "obj" for a in arcs):
+        return None
+    if not any(a.label == "nsubj" for a in arcs) or any(
+            a.label not in {"obj", "nsubj", "advmod"} for a in arcs):
+        return None
+    matches = [f for f in prefix.domains[2] if f.lemma == "который" and f.case == "accs"
+               and f.number == forms[0].number and (f.number == "plur" or f.gender == forms[0].gender)]
+    if len(matches) != 1:
+        return None
+    forms[1] = prefix.domains[1][0]
+    forms[2] = matches[0]
+    return tuple(forms[i] for i in range(len(forms))), arcs, root
+
+
 def match_answer(turn, prefix, questions):
-    if len(prefix.tokens) != 1 or not turn.speaker or not turn.addressee:
+    if not turn.speaker or not turn.addressee:
+        return ()
+    relative = relative_answer(prefix) if len(prefix.tokens) > 1 else None
+    if len(prefix.tokens) != 1 and relative is None:
         return ()
     result = []
     for item in questions:
@@ -79,5 +109,6 @@ def match_answer(turn, prefix, questions):
         case = "accs" if role == ActantRole.OBJECT else "nomn"
         for form in prefix.domains[0]:
             if form.pos == "NOUN" and form.case == case:
-                result.append((item, form))
+                if relative is None or form == relative[0][0]:
+                    result.append((item, form))
     return tuple(result)

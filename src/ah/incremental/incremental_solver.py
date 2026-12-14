@@ -45,7 +45,7 @@ class IncrementalSolver:
 
     def solve(self, domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor] = ()) -> Solution:
         current, factors = _validated_inputs(domains, factors)
-        metrics = SolverMetrics()
+        metrics = self.last_metrics = SolverMetrics()
         if any(not values for values in current.values()):
             return Solution(0, metrics, {}, ())
 

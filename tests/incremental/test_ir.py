@@ -13,11 +13,11 @@ def test_sealed_scope_only_survives_restart_and_replay(tmp_path):
     text = "Иван спит. Не каждый студент сдал экзамен и получил диплом."
     step = Driver().process(text, Turn("s"))[-1]
     _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
-    root, = report.node_refs
+    (root,) = report.node_refs
     assert report.applied and store.ledger.f_visible() == {root}
     nodes = store.ledger.data["nodes"]
     assert nodes[root]["function_id"] == "NOT"
-    quantified, = nodes[root]["operands"]
+    (quantified,) = nodes[root]["operands"]
     assert nodes[quantified]["function_id"] == "FORALL"
     variable, implication = nodes[quantified]["operands"]
     assert nodes[implication]["function_id"] == "IMPLIES"
@@ -28,9 +28,9 @@ def test_sealed_scope_only_survives_restart_and_replay(tmp_path):
         assert nodes[leaf]["actants"]["SUBJECT"] == variable
     store, binding, release = native_fixture(path)
     store.recover_from_head()
-    support, = store.ledger.data["supports"].values()
+    (support,) = store.ledger.data["supports"].values()
     original = binding.input_snapshot(*support["source_tag"])
-    assert original["frontier_evidence"]["source"] == ["s", text.index("Не"), len(text)-1]
+    assert original["frontier_evidence"]["source"] == ["s", text.index("Не"), len(text) - 1]
     _, replay = commit_frontier(step, text, store, binding, release, NativeSelector())
     assert replay.batch_hash == report.batch_hash
     assert store.ledger.f_visible() == {root} and len(store.ledger.data["supports"]) == 1
@@ -66,15 +66,20 @@ def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
 
     for index, (event, membership, allowed) in enumerate(((None, None, True), (10, 10, True), (10, 11, False))):
         core = AHCore()
-        release = test_release(core, [
-            ("STUDENT", "студент", "NOUN", [role("SUBJECT")]),
-            ("READ", "читать", "VERB", [role("SUBJECT")]),
-        ])
+        release = test_release(
+            core,
+            [
+                ("STUDENT", "студент", "NOUN", [role("SUBJECT")]),
+                ("READ", "читать", "VERB", [role("SUBJECT")]),
+            ],
+        )
         journal = JournalChannel(tmp_path / str(index))
         store = AHStoreAdapter(core.store, journal, core)
         binding = InterpretationRunBinding(journal)
-        for source, text, point in (("rule", "Каждый студент читает.", event),
-                                    ("member", "Иван — студент.", membership)):
+        for source, text, point in (
+            ("rule", "Каждый студент читает.", event),
+            ("member", "Иван — студент.", membership),
+        ):
             step = Driver().process(text, Turn(source, event_point=point))[-1]
             _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
             assert report.applied
@@ -98,8 +103,59 @@ def test_reply_has_two_source_addresses_and_one_grounded_assertion(tmp_path):
     assert not store.ledger.f_visible()
     answer = driver.process("Книгу.", Turn("reply", *reversed(participants), reply_to="question"))[-1]
     _, report = commit_answer(driver, answer, store, binding, release, NativeSelector())
-    node, = store.ledger.f_visible()
+    (node,) = store.ledger.f_visible()
     assert store.ledger.data["nodes"][node]["actants"]["SUBJECT"] == participants[1]
     proof = binding.input_snapshot(report.observation_id, 1)["dialogue_ground"]
     assert proof["question"] == ["question", 0, 12] and proof["answer"] == ["reply", 0, 5]
     assert proof["reply_to"] == "question"
+
+
+def test_relative_event_time_is_local_to_answer(tmp_path):
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    from ah.incremental.ir_compiler import commit_answer
+    from ah.model import Domain
+
+    for who in ("A", "B"):
+        store._core.add_entity(Domain.C, uid=who)
+    from copy import deepcopy
+    from tools.formalizer_v7_test_support import sign_test_release, digest
+
+    m = deepcopy(release.manifest)
+    for e in m["entries"]:
+        if e["kind"] == "TemporalRules":
+            e["entries"] = [{"pattern": "вчера", "kind": "DAY_INTERVAL", "day_offset": -1}]
+    m["coverage_report"]["units_by_kind"]["TemporalRules"] = 1
+    m["coverage_report"]["resource_content_sha256"] = digest(
+        {k: m[k] for k in ("kind", "version", "schema_version", "entries", "dependency_versions")}
+    )
+    release, _ = sign_test_release(m)
+    d = Driver()
+    d.process("Что ты читал?", Turn("q", "A", "B"))
+    step = d.process(
+        "Книгу, которую Иван вчера купил.",
+        Turn("r", "B", "A", reply_to="q", time_anchor="2026-12-14T12:00:00+03:00"),
+    )[-1]
+    state, report = commit_answer(d, step, store, binding, release, NativeSelector())
+    (root,) = report.node_refs
+    (usage,) = store.ledger.data["usage_links"].values()
+    assert store.ledger.f_visible() == {root} and usage["parent_ref"] == root
+    assert usage["node_ref"] != root and usage["kind"] == "NOMINAL"
+    assert usage["host_ref"] == store.ledger.data["nodes"][root]["actants"]["OBJECT"]
+    assert usage["content_time"]["region"]["lo"] == 1797109200
+
+
+def test_ellipsis_reuses_only_licensed_predicate(tmp_path):
+    from ah.incremental.ir_compiler import commit_ellipsis
+
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    d = Driver()
+    text = "Иван читает книгу. А Мария — журнал."
+    first, second = [s for s in d.process(text, Turn("s")) if s.boundary]
+    _, before = commit_frontier(first, text, store, binding, release, NativeSelector())
+    _, after = commit_ellipsis(d, second, store, binding, release, NativeSelector())
+    nodes = store.ledger.data["nodes"]
+    left, right = (nodes[r.node_refs[0]] for r in (before, after))
+    assert left["lexical_lemma"] == right["lexical_lemma"]
+    assert set(left["actants"].values()).isdisjoint(right["actants"].values())
+    assert not d.process("Мария — тоже.", Turn("u"))[-1].decision.admissible
+    assert not d.process("А Анна — книгу.", Turn("v", scope="other"))[-1].decision.recovery

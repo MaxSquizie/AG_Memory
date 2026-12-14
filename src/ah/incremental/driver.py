@@ -5,9 +5,11 @@ from ah.russian_grammar.parser import Occurrence
 from ah.russian_grammar.prepositions import TOKEN
 
 from .dialogue import Turn
+from .ellipsis import recover
 from .frontier import Decision, evaluate
 from .incremental_solver import IncrementalSolver
 from .prefix_pairs import PrefixPairs
+from .separators import SolverMetrics
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +19,11 @@ class Step:
     decision: Decision
     event_point: int | None = None
     discourse_scope: str = "default"
+    domains: tuple = ()
+    arcs: tuple = ()
+    pair_checks: int = 0
+    reading_checks: int = 0
+    metrics: tuple[SolverMetrics, ...] = ()
 
 
 class Driver:
@@ -41,7 +48,13 @@ class Driver:
         def advance(boundary):
             decision = evaluate(prefix, opened, closed, turn, text, questions.values(),
                                 self.selector, boundary=boundary)
-            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point, turn.scope))
+            if boundary and boundary != "?" and not decision.complete and not any(
+                    i.code == "NO_FRAME" for i in decision.issues):
+                previous = [s for _, _, group in self.history.values() for s in group if s.boundary]
+                decision = recover(prefix, decision, turn, text, (*previous, *steps), self.selector)
+            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point, turn.scope,
+                              prefix.domains, prefix.arcs, prefix.pair_checks, prefix.reading_checks,
+                              (opened.last_metrics, closed.last_metrics)))
             if decision.query:
                 questions[decision.source] = decision.query
             if decision.answer and decision.admissible:

@@ -16,13 +16,14 @@ ROLES = {"nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
 @dataclass(frozen=True, slots=True)
 class FrontierGrammar:
     step: Step
+    relative_host: int | None = None
 
     def evidence(self):
         decision = self.step.decision
         reading = decision.reading
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
-        if any(a.label not in ROLES and a.label != "neg" for a in reading.arcs):
+        if any(a.label not in ROLES and a.label != "neg" and not (self.relative_host is not None and a.label == "advmod") for a in reading.arcs):
             raise ValueError("SCOPE_NOT_COVERED")
         return {
             "source": list(decision.source),
@@ -35,6 +36,16 @@ class FrontierGrammar:
         }
 
     def bind_mentions(self, state, release):
+        if self.relative_host is not None and state.frames:
+            from ah.formalizer.composition_tree import internalize
+            parent, child = state.frames
+            host = state.evidence[self.relative_host].token_id
+            parent.semantic["nominal_args"] = [{"frame_ref": child.frame_id, "host_token_ref": host,
+                                                "host_role": "OBJECT"}]
+            internalize([child], child=child, parent=parent)
+            parent.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[:self.relative_host+1]]
+            child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host:]]
+
         for token, form in zip(state.evidence, self.step.decision.reading.morphology):
             if form.pos != "NPRO" or form.person not in {"3per", None} or form.lemma not in {"он", "она", "оно", "они"}:
                 continue
@@ -100,14 +111,17 @@ class FrontierGrammar:
             for arc in reading.arcs:
                 if arc.head != root:
                     continue
-                if arc.label == "neg":
+                if arc.label == "advmod":
+                    time = node("TIME", arc.dependent)
+                    edges.append(TEdge("TIME_SCOPE", predicate, time))
+                elif arc.label == "neg":
                     body = operator("NOT", (arc.dependent,), (body,))
                 else:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
         if any(a.head not in reading.roots for a in reading.arcs):
             raise ProtocolError("UNSUPPORTED_NESTING")
-        body = parts[0] if len(parts) == 1 else operator(scope.operator, scope.markers, parts)
+        body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
         if scope and scope.binder is not None:
             variable = node("BOUND_VAR", scope.binder)
             edges.append(TEdge("BIND", variable, entity(scope.subject)))
@@ -138,9 +152,8 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
             raise ValueError("DECLARED_TRIGGER_REQUIRED")
         oid = "observation:" + digest([source, [start, end]])
         previous = binding.input_snapshot(oid, version-1)
-        if not previous or previous["frontier_evidence"] != grammar.evidence():
-            if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
-                raise ValueError("SOURCE_CHANGED")
+        if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
+            raise ValueError("SOURCE_CHANGED")
         revision = {"supersedes_version": version-1, "trigger_ref": trigger}
     bindings = dict(previous.get("entity_bindings", {})) if revision else {}
     grounds = dict(previous.get("entity_binding_grounds", {})) if revision else {}
@@ -192,17 +205,53 @@ def commit_answer(driver, step, store, binding, release, selector):
     _, a0, a1 = answer.source
     source = question_text[q0:q1] + "\n" + answer_text[a0:a1]
     tokens = tuple(Occurrence(t.surface, t.start-q0, t.end-q0) for t in original.tokens)
-    tokens += (Occurrence(answer_text[a0:a1], q1-q0+1, len(source)),)
+    offset = q1-q0+1-a0
+    tokens += tuple(Occurrence(t.surface, t.start+offset, t.end+offset) for t in step.tokens)
     arcs = tuple(replace(a, dependent=len(original.tokens), dependent_reading=form, rule="addressed_reply")
                  if a == gap else a for a in reading.arcs)
-    resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
+    relative_host = None
+    if len(step.tokens) > 1:
+        from .dialogue import relative_answer
+        from .prefix_pairs import PrefixPairs
+        prefix = PrefixPairs()
+        for token in step.tokens:
+            prefix.append(token)
+        forms, children, root = relative_answer(prefix)
+        relative_host = len(original.tokens)
+        arcs += tuple(replace(a, head=a.head+relative_host, dependent=a.dependent+relative_host) for a in children)
+        resolved = Reading((*reading.morphology, *forms), arcs, (*reading.roots, root+relative_host), ())
+    else:
+        resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
     composite = replace(step, tokens=tokens, decision=replace(answer, reading=resolved,
                         source=(turn.source, 0, len(source))))
-    grammar = FrontierGrammar(composite)
+    grammar = FrontierGrammar(composite, relative_host)
     release.validate_store(store._store)
     return interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
                           grammar=grammar, raw_input={"source_id": turn.source, "range": [a0, a1],
+                          "time_anchor": turn.time_anchor, "discourse_scope": turn.scope,
                           "context_snapshot": {"user_ref": turn.addressee, "self_ref": turn.speaker},
                           "dialogue_ground": {"question": list(original.decision.source),
                           "answer": list(answer.source), "speaker": turn.speaker, "addressee": turn.addressee,
                           "scope": turn.scope, "role": role.value, "reply_to": turn.reply_to}})
+
+
+def commit_ellipsis(driver, step, store, binding, release, selector):
+    from dataclasses import replace
+
+    d = step.decision
+    source, start, end = d.source
+    recovery = d.recovery
+    if not recovery or not d.admissible or step not in driver.history[source][2]:
+        raise ValueError("ELLIPSIS_UNGROUNDED")
+    pieces = [driver.history[s][1][i:j] for s, i, j in recovery.fragments]
+    if pieces != [t.surface for t in recovery.tokens]:
+        raise ValueError("SOURCE_CHANGED")
+    text = " ".join(pieces)
+    composite = replace(step, tokens=recovery.tokens, decision=replace(
+        d, source=(source, 0, len(text)), reading=recovery.reading))
+    release.validate_store(store._store)
+    return interpret_full(text, load_decision_schema(), selector, store, binding, release=release,
+                          grammar=FrontierGrammar(composite), raw_input={
+                              "source_id": source, "range": [start, end], "discourse_scope": step.discourse_scope,
+                              "ellipsis_ground": {"antecedent": list(recovery.antecedent),
+                                                  "fragments": [list(p) for p in recovery.fragments]}})

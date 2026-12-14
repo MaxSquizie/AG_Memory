@@ -73,3 +73,22 @@ def test_x_revision_preserves_history_and_loses_projection_on_retraction(tmp_pat
         assert store.ledger.data["nodes"][root_current]["actants"]["OBJECT"] == store.ledger.data["nodes"][root]["actants"]["OBJECT"]
     store.retract_observation(identified.observation_id, 1, trigger_ref="withdraw")
     assert merged_into(store, x) is None and root_current not in store.ledger.f_visible()
+
+
+def test_same_features_do_not_collapse_nonreflexive_coarguments(tmp_path):
+    from unittest.mock import Mock
+
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    text = "Он видел его."
+    selector = Mock()
+    selector.select.return_value = "?"
+    assert not Driver(selector).process(text, Turn("pending"))[-1].decision.admissible
+    selector.select.return_value = "1"
+    step = Driver(selector).process(text, Turn("roles"))[-1]
+    assert step.decision.reading.morphology[2].lemma == step.decision.reading.morphology[0].lemma
+    _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+    root, = report.node_refs
+    args = store.ledger.data["nodes"][root]["actants"]
+    assert args["SUBJECT"] != args["OBJECT"]
+    for uid in args.values():
+        assert store._store.get_element_any_domain(uid).meta["referential_placeholder"]

@@ -1,0 +1,102 @@
+from dataclasses import dataclass, replace
+
+from ah.russian_grammar.parser import Occurrence
+
+from .compiler import Reading
+from .diagnostics import issue
+from .expectations import requirements
+from .prefix_pairs import PrefixPairs, finite
+from .probes import ask
+from .scopes import clause
+
+
+@dataclass(frozen=True, slots=True)
+class Recovery:
+    antecedent: tuple[str, int, int]
+    fragments: tuple[tuple[str, int, int], ...]
+    tokens: tuple[Occurrence, ...]
+    reading: Reading
+
+
+def recover(prefix, decision, turn, text, history, selector):
+    tokens = prefix.tokens
+    start = int(tokens[0].surface.lower() == "а")
+    if len(tokens) != start + 3 or tokens[start + 1].surface not in {"—", "–", "-"}:
+        return decision
+    if any(finite(f) for domain in prefix.domains for f in domain):
+        return decision
+    if not any(f.case == "nomn" for f in prefix.domains[start]):
+        return decision
+    candidates = []
+    uncertain = []
+    probes = []
+    for step in history:
+        d = step.decision
+        if not step.boundary or not d.admissible or not d.reading or step.discourse_scope != turn.scope:
+            continue
+        if turn.reply_to and d.source[0] != turn.reply_to:
+            continue
+        for root in d.reading.roots:
+            verb = step.tokens[root]
+            label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
+            if d.scope or tokens[-1].surface.lower() == "тоже":
+                uncertain.append(label)
+                continue
+            if sorted(a.label for a in d.reading.arcs) != ["nsubj", "obj"]:
+                continue
+            local = PrefixPairs()
+            offset = 0
+            pieces = []
+            for token, domain, source in (
+                (tokens[start], prefix.domains[start], turn.source),
+                (verb, (d.reading.morphology[root],), d.source[0]),
+                (tokens[-1], prefix.domains[-1], turn.source),
+            ):
+                pieces.append((source, token.start, token.end))
+                local.append(Occurrence(token.surface, offset, offset + len(token.surface)), domain)
+                offset += len(token.surface) + 1
+            parsed = clause(local, (0, 1, 2), *requirements())
+            if not parsed:
+                continue
+            forms, arcs, head = parsed
+            if {(a.label, a.dependent) for a in arcs} != {("nsubj", 0), ("obj", 2)}:
+                continue
+            reading = Reading(tuple(forms.values()), arcs, (head,), ())
+            candidates.append((label, Recovery(d.source, tuple(pieces), local.tokens, reading)))
+    options = tuple(label for label, _ in candidates) + tuple(uncertain)
+    if not options:
+        return decision
+    chosen = 0
+    reason = "SCOPE_NOT_COVERED"
+    if len(options) > 1 or uncertain:
+        chosen = None
+        reason = "AMBIGUOUS"
+        if selector:
+            probe, answer = ask(
+                selector,
+                turn.source,
+                decision.source[1:],
+                text,
+                "Which predicate supplies the missing head?",
+                options,
+            )
+            probes.append(probe)
+            if answer not in (None, "0", "?"):
+                chosen = int(answer) - 1
+                reason = "SCOPE_NOT_COVERED"
+            elif answer != "?":
+                reason = "NO_ALTERNATIVE" if answer == "0" else "PROBE_NO_ANSWER"
+    if chosen is None or chosen >= len(candidates):
+        problem = issue(
+            reason, decision.source, options, "scope / inherited roles", terminal=True, defer=bool(uncertain)
+        )
+        return replace(decision, issues=(problem,), probes=tuple(probes))
+    return replace(
+        decision,
+        complete=True,
+        readings=1,
+        expectations=(),
+        issues=(),
+        probes=tuple(probes),
+        recovery=candidates[chosen][1],
+    )
