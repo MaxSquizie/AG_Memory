@@ -24,6 +24,8 @@ P07 · `e631a56`. Адресное дополнение одного аргум�
 
 P08 · `bcace2f`, `66f6a7b`. D01 — 129-й источник и replay. Два X, ревизии и отзыв. Эллипсис без копирования участников. Ответ с датированной относительной клаузой. «Тоже» с неясными ролями — DEFER.
 
+P09 · . [Замеры](evidence/incremental/P09.md). 25/25, GSD 2/50 однозначных. Не held-out.
+
 ## Регрессия
 
 Python 3.12.16, pytest 9.2.0, pymorphy3 2.0.6, словарь 2.4.417150.4580142, numpy 2.5.5, cryptography 51.0.1, jsonschema 4.26.0. `PYTHONPATH=src PYTHONHASHSEED=0 QT_QPA_PLATFORM=offscreen`.
