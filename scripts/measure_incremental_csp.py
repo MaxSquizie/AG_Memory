@@ -1,3 +1,4 @@
+from gc import collect
 from itertools import product
 from random import Random
 from statistics import median
@@ -71,13 +72,16 @@ def measure(steps, solver_factory):
         start = perf_counter()
         totals = run(steps, solver)
         elapsed.append(perf_counter() - start)
-    tracemalloc.start()
-    try:
-        run(steps, solver_factory())
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
-    return totals, median(elapsed), peak / 1024
+    peaks = []
+    for _ in range(3):
+        collect()
+        tracemalloc.start()
+        try:
+            run(steps, solver_factory())
+            peaks.append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+    return totals, median(elapsed), median(peaks) / 1024
 
 
 def batch_solver():

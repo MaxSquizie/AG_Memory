@@ -35,6 +35,7 @@ def test_incremental_reuses_only_unchanged_components_and_restores_support():
         (domains, merged, 1, 1),
         (domains, disjoint, 1, 2),
         (domains, disjoint, 3, 0),
+        ({**domains, "f": (0, 1)}, disjoint, 3, 1),
     )
     incremental = IncrementalSolver()
     for current, constraints, reused, computed in steps:
