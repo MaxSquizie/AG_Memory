@@ -117,3 +117,42 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
     return interpret_full(text[start:end], load_decision_schema(), selector, store, binding, release=release,
                           morph=morph, version=version, grammar=grammar,
                           raw_input={"source_id": source, "range": [start, end]})
+
+
+def commit_answer(driver, step, store, binding, release, selector):
+    from dataclasses import replace
+    from ah.russian_grammar.parser import Occurrence
+    from .compiler import Reading
+
+    answer = step.decision
+    if not answer.admissible or not answer.answer:
+        raise ValueError("ANSWER_NOT_ADMITTED")
+    expectation, form = answer.answer
+    question_source = expectation.turn.source
+    _, question_text, prior = driver.history[question_source]
+    turn, answer_text, current = driver.history[answer.source[0]]
+    if step not in current or not (answer.probes or turn.reply_to == question_source):
+        raise ValueError("ANSWER_UNGROUNDED")
+    original, = (s for s in prior if s.decision.query == expectation or (
+        s.decision.query and s.decision.query.span == expectation.span and s.decision.query.query == expectation.query))
+    reading = original.decision.reading
+    role, = expectation.query.requested_roles
+    gap, = (a for a in reading.arcs if ROLES[a.label] == role.value and a.dependent_reading.lemma in {"что", "кто"})
+    q0, q1 = expectation.span
+    _, a0, a1 = answer.source
+    source = question_text[q0:q1] + "\n" + answer_text[a0:a1]
+    tokens = tuple(Occurrence(t.surface, t.start-q0, t.end-q0) for t in original.tokens)
+    tokens += (Occurrence(answer_text[a0:a1], q1-q0+1, len(source)),)
+    arcs = tuple(replace(a, dependent=len(original.tokens), dependent_reading=form, rule="addressed_reply")
+                 if a == gap else a for a in reading.arcs)
+    resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
+    composite = replace(step, tokens=tokens, decision=replace(answer, reading=resolved,
+                        source=(turn.source, 0, len(source))))
+    grammar = FrontierGrammar(composite)
+    release.validate_store(store._store)
+    return interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
+                          grammar=grammar, raw_input={"source_id": turn.source, "range": [a0, a1],
+                          "context_snapshot": {"user_ref": turn.addressee, "self_ref": turn.speaker},
+                          "dialogue_ground": {"question": list(original.decision.source),
+                          "answer": list(answer.source), "speaker": turn.speaker, "addressee": turn.addressee,
+                          "scope": turn.scope, "role": role.value, "reply_to": turn.reply_to}})

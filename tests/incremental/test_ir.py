@@ -85,3 +85,21 @@ def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
         if allowed:
             person = store.ledger.data["nodes"][report.node_refs[0]]["actants"]["SUBJECT"]
             assert store.ledger.data["nodes"][next(iter(derived))]["actants"] == {"SUBJECT": person}
+
+
+def test_reply_has_two_source_addresses_and_one_grounded_assertion(tmp_path):
+    from ah.incremental.ir_compiler import commit_answer
+    from ah.model import Domain
+
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    participants = [store._core.add_entity(Domain.C).uid for _ in range(2)]
+    driver = Driver()
+    driver.process("Что ты читал?", Turn("question", *participants))
+    assert not store.ledger.f_visible()
+    answer = driver.process("Книгу.", Turn("reply", *reversed(participants), reply_to="question"))[-1]
+    _, report = commit_answer(driver, answer, store, binding, release, NativeSelector())
+    node, = store.ledger.f_visible()
+    assert store.ledger.data["nodes"][node]["actants"]["SUBJECT"] == participants[1]
+    proof = binding.input_snapshot(report.observation_id, 1)["dialogue_ground"]
+    assert proof["question"] == ["question", 0, 12] and proof["answer"] == ["reply", 0, 5]
+    assert proof["reply_to"] == "question"
