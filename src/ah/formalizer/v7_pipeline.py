@@ -126,11 +126,16 @@ def run_from_state(state,store,binding,*,schema=None,run_id=None,version=1,obser
     return InterpretationReport(obs,version,run_id,True,'OK',rep.committed_fragments,rep.applied,rep.terminal.value,rep.batch_hash,tuple(diagnostics),node_refs)
 
 
-def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts=(),run_id=None,version=1,observation_id=None,template_map=None,registry=None,policy=None,release=None,raw_input=None,ignition=None,structure_mode='region_probes'):
+def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts=(),run_id=None,version=1,observation_id=None,template_map=None,registry=None,policy=None,release=None,raw_input=None,ignition=None,structure_mode='region_probes',grammar=None):
     if release is not None: release.assert_integrity()
     observation=_observation(text,version=version,observation_id=observation_id,raw_input=raw_input,context_facts=context_facts)
     if structure_mode not in {'region_probes','legacy_proposal'}: raise ValueError('STRUCTURAL_CONTRACT_INVALID')
-    observation['structural_contract']=structure_mode
+    if grammar is not None:
+        observation['frontier_evidence'] = grammar.evidence()
+        observation['structural_contract'] = 'incremental'
+    else:
+        observation.pop('frontier_evidence', None)
+        observation['structural_contract']=structure_mode
     from .clarifications import validate_input
     validate_input(store, observation)
     obs=observation['observation_id']; run_id=run_id or binding.holder(obs,version) or 'run:'+uuid4().hex
@@ -216,7 +221,7 @@ def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts
         context_reader=AttentionContextReader(store,release,ignition,run_id,observation['attention_context_base'])
     from .attention_context import ContextReadError
     try:
-        state=run_native(text,selector,release,observation,morph=morph,context_reader=context_reader)
+        state=run_native(text,selector,release,observation,morph=morph,context_reader=context_reader,grammar=grammar)
     except ContextReadError as exc:
         code=str(exc)
         state=t0(text); state.source_uid=obs; state.observation=observation

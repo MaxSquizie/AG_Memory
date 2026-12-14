@@ -281,14 +281,15 @@ def _tp_speech_act_metadata(state, release, source):
     return metadata
 
 
-def _grammar_frames(state,release,selector=None):
+def _grammar_frames(state,release,selector=None,grammar=None):
     p=release.entries('ProposalPolicy')[0]
     source=tuple(e.token_id for e in state.evidence)
     request=StructureProposalRequest('syntax:'+state.source_uid,'',source,allowed_node_kinds=frozenset({'PREDICATE','ENTITY','BOUND_VAR','TIME','WH','COUNT_REQUEST','NUMERAL',*OPERATORS}),
         allowed_edge_kinds=frozenset({'ARGUMENT','OPERAND','ATTITUDE','BIND','TIME_SCOPE','QUERY_SLOT'}),allowed_role_ids=frozenset(x['role_id'] for x in release.entries('RoleRegistry')),
         max_nodes=p['max_nodes'],max_edges=p['max_edges'],max_depth=p['max_depth'],required_operators=_required_operators(state,release))
     try:
-        hypotheses,provenance,morph_bindings=propose_graphs(state,release,request)
+        provider = propose_graphs if grammar is None else grammar
+        hypotheses,provenance,morph_bindings=provider(state,release,request)
         accepted=_frames_for_hypotheses(state,hypotheses,release,provenance,morph_bindings)
     except (SearchLimit,ProtocolError) as exc:
         state.grammar_search_incomplete=True
@@ -648,15 +649,15 @@ def _bindings(frame,evidence,valency,extra_gaps=(),*,parents=None):
     return out
 
 
-def run_native(text,selector,release,observation,morph=None,context_reader=None):
+def run_native(text,selector,release,observation,morph=None,context_reader=None,grammar=None):
     from .kernel import BoundedExecutor,ProbeLimits
     bounded=selector if isinstance(selector,BoundedExecutor) else BoundedExecutor(selector,ProbeLimits(**observation.get('probe_limits',{})))
-    state=_run_native(text,bounded,release,observation,morph,context_reader)
+    state=_run_native(text,bounded,release,observation,morph,context_reader,grammar)
     state.observation['probe_metrics']={'calls':bounded.calls,'input_chars':bounded.input_chars}
     return state
 
 
-def _run_native(text,selector,release,observation,morph=None,context_reader=None):
+def _run_native(text,selector,release,observation,morph=None,context_reader=None,grammar=None):
     from .telemetry import emit
     emit("stage", stage="T0_T1", source_chars=len(text))
     release.assert_integrity()
@@ -672,10 +673,10 @@ def _run_native(text,selector,release,observation,morph=None,context_reader=None
     configure(state,selector,release)
     from .composition_session import session
     with session(state,release,context_reader,selector,morph):
-        return _interpret_state(state,text,selector,release,observation,morph,context_reader)
+        return _interpret_state(state,text,selector,release,observation,morph,context_reader,grammar)
 
 
-def _interpret_state(state,text,selector,release,observation,morph,context_reader):
+def _interpret_state(state,text,selector,release,observation,morph,context_reader,grammar):
     from .telemetry import emit
     from .regions import reference_goal
     from .probe_windows import enter as enter_probe_window
@@ -757,7 +758,7 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
             state.clarification_candidates.remove(row)
     else:
         region_mode=observation.get('structural_contract')=='region_probes'
-        state.frames=_grammar_frames(state,release,selector if region_mode else None)
+        state.frames=_grammar_frames(state,release,selector if region_mode else None,grammar)
         for frame in state.frames:
             if any(a<frame.source_range[1] and frame.source_range[0]<b for a,b in
                    (scope['header_range'] for scope in state.document_scopes)):
@@ -772,7 +773,7 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
             compose(state,release,selector,context_reader=context_reader,morph=morph)
             if not state.frames and not state.logical_roots:
                 state.diag('STRUCTURE_NOT_COVERED','region generator has no licensed complete candidate')
-        else:
+        elif grammar is None:
             _propose(state,selector,release)
     if frozen_generation:
         from .coordination_clarifications import apply as apply_coordination_choices

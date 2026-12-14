@@ -6,6 +6,7 @@ from .constraints import TableFactor
 from .diagnostics import Issue, issue
 from .dialogue import QuestionExpectation, match_answer, question, question_constraints
 from .expectations import Expectation, constrain, pending, requirements
+from .scopes import Scope, compose
 from .probes import Probe, ask, attachment_site
 
 
@@ -21,6 +22,8 @@ class Decision:
     reading: Reading | None = None
     query: QuestionExpectation | None = None
     answer: tuple[QuestionExpectation, Morph] | None = None
+
+    scope: Scope | None = None
 
     @property
     def admissible(self):
@@ -51,6 +54,13 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if boundary == "?":
         compiled = question_constraints(compiled)
     result = compiled.solve(closed_engine)
+    if terminal and not issues and boundary != "?":
+        structured = compose(prefix, keys, version)
+        if structured is not None:
+            reading, scope = structured
+            return Decision(source, opened.exists, True, 1, (), (), reading=reading, scope=scope)
+        if any(v.lemma == "каждый" for forms in prefix.domains for v in forms):
+            report("SCOPE_NOT_COVERED", "quantifier", defer=True)
     if terminal and not result.exists and boundary != "?":
         candidates = match_answer(turn, prefix, questions)
         if len(candidates) == 1 and turn.reply_to and not issues:
