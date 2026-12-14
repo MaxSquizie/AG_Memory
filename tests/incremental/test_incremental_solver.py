@@ -101,6 +101,8 @@ def test_equal_forward_message_keeps_updated_witnesses():
     verify(initial, {frozenset(enumerate((value,) * 6)) for value in domains[0]})
     assert revised.metrics.buckets_built == revised.metrics.messages_unchanged == 1
     assert revised.metrics.buckets_reused == len(domains) - 1
+    assert revised.metrics.decomposition_variables == 0
+    assert revised.metrics.decompositions_reused == 1
 
 
 def test_compiled_prefix_replays_open_closed_and_revised_domains():

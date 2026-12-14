@@ -38,7 +38,7 @@ def _components(domains, factors):
 
 class IncrementalSolver:
     def __init__(self) -> None:
-        self._previous: dict[tuple, Solution] = {}
+        self._previous: dict[tuple[Variable, ...], tuple[tuple | None, Solution]] = {}
         self._messages: BucketCache = {}
         self._propagated: dict[Variable, tuple[Value, ...]] = {}
         self._checked_factors: set[tuple] = set()
@@ -59,8 +59,9 @@ class IncrementalSolver:
         for local_domains, local_factors in _components(current, factors):
             keys = tuple(factor_key(factor) for factor in local_factors)
             signature = None if None in keys else (tuple(local_domains.items()), keys)
-            part = self._previous.get(signature)
-            if part is None:
+            component = tuple(local_domains)
+            old_signature, old_result = self._previous.get(component, (None, None))
+            if signature is None or old_signature != signature:
                 seeds = [
                     index for index, (factor, key) in enumerate(zip(local_factors, keys))
                     if key is None or key not in self._checked_factors
@@ -68,7 +69,8 @@ class IncrementalSolver:
                 ]
                 reduced = dict(local_domains)
                 part = _solve(reduced, local_factors, previous=self._messages, updated=messages,
-                              propagation_seeds=seeds)
+                              propagation_seeds=seeds,
+                              decomposition=old_result._decomposition if old_result is not None else None)
                 metrics.components_solved += 1
                 metrics.support_checks += part.metrics.support_checks
                 metrics.factor_checks += part.metrics.factor_checks
@@ -80,7 +82,9 @@ class IncrementalSolver:
                 metrics.buckets_reused += part.metrics.buckets_reused
                 metrics.messages_unchanged += part.metrics.messages_unchanged
                 metrics.decomposition_variables += part.metrics.decomposition_variables
+                metrics.decompositions_reused += part.metrics.decompositions_reused
             else:
+                part = old_result
                 metrics.components_reused += 1
                 metrics.buckets_reused += len(part._buckets)
                 for bucket in part._buckets:
@@ -88,8 +92,8 @@ class IncrementalSolver:
                     if cached is not None:
                         messages[bucket.variable] = cached
                 reduced = self._propagated
-            if signature is not None:
-                updated[signature] = part
+            if signature is not None or part._decomposition is not None:
+                updated[component] = signature, part
             metrics.induced_width = max(metrics.induced_width, part.metrics.induced_width)
             if part.exists:
                 propagated.update((variable, reduced[variable]) for variable in local_domains)

@@ -25,6 +25,14 @@ class _Bucket:
 type BucketCache = dict[Variable, tuple[tuple, _Bucket]]
 
 
+@dataclass(frozen=True, slots=True)
+class _Decomposition:
+    variables: tuple[Variable, ...]
+    scopes: tuple[tuple[Variable, ...], ...]
+    order: tuple[Variable, ...]
+    width: int
+
+
 @dataclass(slots=True)
 class SolverMetrics:
     induced_width: int = 0
@@ -40,6 +48,7 @@ class SolverMetrics:
     buckets_reused: int = 0
     messages_unchanged: int = 0
     decomposition_variables: int = 0
+    decompositions_reused: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +57,7 @@ class Solution:
     metrics: SolverMetrics
     _fixed: dict[Variable, Value]
     _buckets: tuple[_Bucket, ...]
+    _decomposition: _Decomposition | None = None
 
     @property
     def exists(self) -> bool:
@@ -194,6 +204,7 @@ def _solve(
     current: dict[Variable, tuple[Value, ...]], factors: tuple[Factor, ...],
     *, previous: BucketCache | None = None, updated: BucketCache | None = None,
     propagation_seeds: Iterable[int] | None = None,
+    decomposition: _Decomposition | None = None,
 ) -> Solution:
     metrics = SolverMetrics()
     if any(not values for values in current.values()):
@@ -203,18 +214,30 @@ def _solve(
         return Solution(0, metrics, {}, ())
 
     fixed = {variable: values[0] for variable, values in current.items() if len(values) == 1}
-    graph = {variable: set() for variable in current if variable not in fixed}
+    variables = tuple(variable for variable in current if variable not in fixed)
     active_factors = []
     for factor in factors:
-        scope = tuple(variable for variable in factor.scope if variable in graph)
+        scope = tuple(variable for variable in factor.scope if variable not in fixed)
         if scope:
             active_factors.append((factor, scope))
+
+    scopes = tuple(scope for _, scope in active_factors) if updated is not None else ()
+    if decomposition is not None and decomposition.variables == variables and decomposition.scopes == scopes:
+        order = decomposition.order
+        metrics.induced_width = decomposition.width
+        metrics.decompositions_reused = 1
+    else:
+        graph = {variable: set() for variable in variables}
+        for _, scope in active_factors:
             for left, right in combinations(scope, 2):
                 graph[left].add(right)
                 graph[right].add(left)
-
-    order = _elimination_order(graph, metrics)
-    metrics.decomposition_variables = len(order)
+        order = tuple(_elimination_order(graph, metrics))
+        metrics.decomposition_variables = len(order)
+        decomposition = (
+            _Decomposition(variables, scopes, order, metrics.induced_width)
+            if updated is not None and variables else None
+        )
     position = {variable: index for index, variable in enumerate(order)}
     assigned_factors = defaultdict(list)
     for factor, scope in active_factors:
@@ -250,11 +273,11 @@ def _solve(
         if updated is not None and signature is not None:
             updated[variable] = signature, bucket
         if not bucket.message.counts:
-            return Solution(0, metrics, {}, ())
+            return Solution(0, metrics, {}, (), decomposition)
         buckets.append(bucket)
         if separator:
             pending_messages[separator[0]].append(bucket)
         else:
             count *= bucket.message.counts[()]
 
-    return Solution(count, metrics, fixed, tuple(buckets))
+    return Solution(count, metrics, fixed, tuple(buckets), decomposition)

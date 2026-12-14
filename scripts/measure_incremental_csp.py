@@ -45,7 +45,7 @@ def oracle():
 
 
 def run(steps, solver):
-    statistics = dict.fromkeys(("rows", "supports", "checks", "reuse", "built", "equal", "decomp"), 0)
+    statistics = dict.fromkeys(("rows", "supports", "checks", "reuse", "built", "equal", "decomp", "plans"), 0)
     width = 0
     for domains, factors in steps:
         result = solver(domains, factors)
@@ -56,6 +56,7 @@ def run(steps, solver):
             metrics.factor_checks, metrics.buckets_reused,
             metrics.buckets_built, getattr(metrics, "messages_unchanged", 0),
             getattr(metrics, "decomposition_variables", 0),
+            getattr(metrics, "decompositions_reused", 0),
         )
         for key, value in zip(statistics, values, strict=True):
             statistics[key] += value
@@ -103,7 +104,7 @@ def report(label, steps):
         f"{label} steps={len(steps)} width={batch['width']} factors=+{added}/-{removed} "
         f"rows={batch['rows']}/{inc['rows']} supports={batch['supports']}/{inc['supports']} "
         f"checks={batch['checks']}/{inc['checks']} buckets={inc['built']}/{inc['reuse']} "
-        f"equal={inc['equal']} decomp={inc['decomp']} "
+        f"equal={inc['equal']} decomp={inc['decomp']} plans={inc['plans']} "
         f"time_ms={batch_time * 1000:.1f}/{time * 1000:.1f} peak_kib={batch_peak:.1f}/{peak:.1f}",
         flush=True,
     )
