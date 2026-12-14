@@ -1,0 +1,200 @@
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
+from heapq import heapify, heappop, heappush
+from itertools import combinations, product
+
+from .constraints import Factor, Row, Value, Variable
+from .propagation import propagate
+
+
+@dataclass(frozen=True, slots=True)
+class _Bucket:
+    variable: Variable
+    separator: tuple[Variable, ...]
+    rows: dict[Row, Row]
+    counts: dict[Row, int]
+    children: tuple["_Bucket", ...]
+
+
+@dataclass(slots=True)
+class SolverMetrics:
+    induced_width: int = 0
+    support_checks: int = 0
+    factor_checks: int = 0
+    message_reads: int = 0
+    table_rows_examined: int = 0
+    table_rows_stored: int = 0
+    separator_entries: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Solution:
+    count: int
+    metrics: SolverMetrics
+    _fixed: dict[Variable, Value]
+    _buckets: tuple[_Bucket, ...]
+
+    @property
+    def exists(self) -> bool:
+        return self.count > 0
+
+    def supports(self) -> dict[Variable, frozenset[Value]]:
+        if not self.exists:
+            return {}
+        supported = {variable: {value} for variable, value in self._fixed.items()}
+        reachable = defaultdict(set)
+        for bucket in reversed(self._buckets):
+            keys = reachable.pop(bucket.variable) if bucket.separator else ((),)
+            values = supported.setdefault(bucket.variable, set())
+            for key in keys:
+                env = dict(zip(bucket.separator, key))
+                for value in bucket.rows[key]:
+                    values.add(value)
+                    env[bucket.variable] = value
+                    for child in bucket.children:
+                        reachable[child.variable].add(tuple(env[variable] for variable in child.separator))
+        return {variable: frozenset(values) for variable, values in supported.items()}
+
+    def enumerate(self) -> Iterator[dict[Variable, Value]]:
+        if not self.exists:
+            return
+        env = dict(self._fixed)
+        if not self._buckets:
+            yield env
+            return
+        buckets = self._buckets[::-1]
+        stack = []
+        depth = 0
+        while depth >= 0:
+            bucket = buckets[depth]
+            if len(stack) == depth:
+                key = tuple(env[variable] for variable in bucket.separator)
+                stack.append(iter(bucket.rows[key]))
+            try:
+                env[bucket.variable] = next(stack[depth])
+            except StopIteration:
+                stack.pop()
+                env.pop(bucket.variable, None)
+                depth -= 1
+                continue
+            if depth == len(buckets) - 1:
+                yield dict(env)
+            else:
+                depth += 1
+
+
+def _elimination_order(graph: dict[Variable, set[Variable]], metrics: SolverMetrics) -> list[Variable]:
+    rank = {variable: index for index, variable in enumerate(graph)}
+    pending = [(len(neighbors), rank[variable], variable) for variable, neighbors in graph.items()]
+    heapify(pending)
+    order = []
+    while graph:
+        degree, _, variable = heappop(pending)
+        if variable not in graph or degree != len(graph[variable]):
+            continue
+        neighbors = graph.pop(variable)
+        metrics.induced_width = max(metrics.induced_width, degree)
+        order.append(variable)
+        for neighbor in neighbors:
+            graph[neighbor].remove(variable)
+            graph[neighbor].update(neighbors - {neighbor})
+            heappush(pending, (len(graph[neighbor]), rank[neighbor], neighbor))
+    return order
+
+
+def _build_bucket(
+    variable: Variable,
+    separator: tuple[Variable, ...],
+    factors: list[Factor],
+    children: tuple[_Bucket, ...],
+    domains: dict[Variable, tuple[Value, ...]],
+    fixed: dict[Variable, Value],
+    metrics: SolverMetrics,
+) -> _Bucket:
+    rows = {}
+    counts = {}
+    for key in product(*(domains[other] for other in separator)):
+        env = dict(zip(separator, key))
+        accepted = []
+        count = 0
+        for value in domains[variable]:
+            metrics.table_rows_examined += 1
+            env[variable] = value
+            for factor in factors:
+                metrics.factor_checks += 1
+                local = {name: (env[name] if name in env else fixed[name],) for name in factor.scope}
+                if not factor.supports(local):
+                    break
+            else:
+                weight = 1
+                for child in children:
+                    metrics.message_reads += 1
+                    address = tuple(env[name] for name in child.separator)
+                    weight *= child.counts.get(address, 0)
+                    if weight == 0:
+                        break
+                if weight > 0:
+                    accepted.append(value)
+                    count += weight
+        if accepted:
+            rows[key] = tuple(accepted)
+            counts[key] = count
+            metrics.table_rows_stored += len(accepted)
+    metrics.separator_entries += len(counts)
+    return _Bucket(variable, separator, rows, counts, children)
+
+
+def solve(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor] = ()) -> Solution:
+    current = {variable: tuple(dict.fromkeys(values)) for variable, values in domains.items()}
+    factors = tuple(factors)
+    for factor in factors:
+        if len(set(factor.scope)) != len(factor.scope):
+            raise ValueError("Factor scope repeats a variable")
+        if not current.keys() >= set(factor.scope):
+            raise ValueError("Factor scope references an unknown variable")
+
+    metrics = SolverMetrics()
+    if any(not values for values in current.values()):
+        return Solution(0, metrics, {}, ())
+    satisfiable, metrics.support_checks = propagate(current, factors)
+    if not satisfiable:
+        return Solution(0, metrics, {}, ())
+
+    fixed = {variable: values[0] for variable, values in current.items() if len(values) == 1}
+    graph = {variable: set() for variable in current if variable not in fixed}
+    active_factors = []
+    for factor in factors:
+        scope = tuple(variable for variable in factor.scope if variable in graph)
+        if scope:
+            active_factors.append((factor, scope))
+            for left, right in combinations(scope, 2):
+                graph[left].add(right)
+                graph[right].add(left)
+
+    order = _elimination_order(graph, metrics)
+    position = {variable: index for index, variable in enumerate(order)}
+    assigned_factors = defaultdict(list)
+    for factor, scope in active_factors:
+        assigned_factors[min(scope, key=position.__getitem__)].append(factor)
+
+    pending_messages = defaultdict(list)
+    buckets = []
+    count = 1
+    for variable in order:
+        assigned = assigned_factors[variable]
+        children = tuple(pending_messages.pop(variable, ()))
+        boundary = {other for factor in assigned for other in factor.scope if other not in fixed}
+        boundary.update(other for child in children for other in child.separator)
+        boundary.discard(variable)
+        separator = tuple(sorted(boundary, key=position.__getitem__))
+        bucket = _build_bucket(variable, separator, assigned, children, current, fixed, metrics)
+        if not bucket.counts:
+            return Solution(0, metrics, {}, ())
+        buckets.append(bucket)
+        if separator:
+            pending_messages[separator[0]].append(bucket)
+        else:
+            count *= bucket.counts[()]
+
+    return Solution(count, metrics, fixed, tuple(buckets))
