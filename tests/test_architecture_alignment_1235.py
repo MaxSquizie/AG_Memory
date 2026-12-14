@@ -1,87 +1,37 @@
-from __future__ import annotations
-
-from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
-from ah.config import LLMRoleSettings
-from ah.model import ActantRole
-from ah.perception import PredicateCandidate
-from ah.perception.adaptive_parser import AdaptivePerceptionParser, AdaptiveSettings
+from ah.core import AHCore
 from ah.diagnostics.hidden_valency_diagnostic import _choices_for, _semantic_label
-
-from test_acceptance_regressions_1218 import AcceptanceMorphology
-
-
-class NoCallBackend:
-    """Any LLM call is a contract violation for the production template path."""
-
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def generate(self, prompt, *, system="", override=None, role="generic"):
-        self.calls += 1
-        raise AssertionError(f"production template path must not call the LLM (role={role})")
-
-
-PROJECT = Path(__file__).resolve().parents[1]
-
-
-def parser(backend: NoCallBackend) -> AdaptivePerceptionParser:
-    return AdaptivePerceptionParser(
-        backend,
-        AdaptiveSettings(
-            prompt_dir=PROJECT / "prompts/perception",
-            generation=LLMRoleSettings(max_new_tokens=12, temperature=0.0),
-            retry_attempts=0,
-            morphology_backend="none",
-        ),
-        morphology=AcceptanceMorphology(),
-    )
+from ah.formalizer.runtime_adapter import FormalizerAdapter
+from ah.integration.template_resolver import TemplateResolver
+from ah.model import ActantRole
 
 
 class ArchitectureAlignment1235Tests(unittest.TestCase):
-    """v0.12.39 contract: production template creation never predicts hidden roles.
-
-    ``propose_template_candidate`` returns only the explicit semantic roles already
-    extracted by Perception and makes zero LLM calls; one-shot hidden-valency
-    generation was removed from the canonical schema path and lives only in the
-    standalone capability diagnostic (order-swap, AH-unchanged).
-    """
-
-    def test_propose_template_candidate_makes_no_llm_call(self):
-        backend = NoCallBackend()
-        result = parser(backend).propose_template_candidate(
-            "Иван подарил книгу.",
-            PredicateCandidate("подарил", "подарить"),
-            (ActantRole.SUBJECT, ActantRole.OBJECT),
-            ((ActantRole.SUBJECT, "Иван"), (ActantRole.OBJECT, "книга")),
-        )
-        self.assertEqual(backend.calls, 0)
-        self.assertEqual(result.candidate.roles, (ActantRole.SUBJECT, ActantRole.OBJECT))
-
-    def test_only_explicit_roles_are_returned_in_canonical_order(self):
-        backend = NoCallBackend()
-        result = parser(backend).propose_template_candidate(
-            "Иван подарил Марии книгу.",
-            PredicateCandidate("подарил", "подарить"),
-            (ActantRole.OBJECT, ActantRole.RECIPIENT, ActantRole.SUBJECT),
-        )
-        self.assertEqual(backend.calls, 0)
-        # Roles are re-emitted in the canonical ActantRole declaration order.
-        self.assertEqual(
-            result.candidate.roles,
-            (ActantRole.SUBJECT, ActantRole.OBJECT, ActantRole.RECIPIENT),
-        )
-
-    def test_no_explicit_roles_yields_empty_candidate(self):
-        backend = NoCallBackend()
-        result = parser(backend).propose_template_candidate(
-            "Иван читает.",
-            PredicateCandidate("читает", "читать"),
+    def test_only_explicit_roles_reach_the_canonical_template_without_selection(self):
+        selector = Mock()
+        adapter = FormalizerAdapter(selector)
+        frame = SimpleNamespace(semantic={}, predicate_token_ref=None, anchor_span="подарил")
+        verb = SimpleNamespace(pos="VERB", lemma="подарить", origin="MORPH")
+        evidence = SimpleNamespace(span=frame.anchor_span, token_id="v", variants=(verb,))
+        state = SimpleNamespace(evidence=(evidence,))
+        for roles in (
+            (),
             (ActantRole.SUBJECT,),
-        )
-        self.assertEqual(backend.calls, 0)
-        self.assertEqual(result.candidate.roles, (ActantRole.SUBJECT,))
+            (ActantRole.OBJECT, ActantRole.SUBJECT),
+            (ActantRole.OBJECT, ActantRole.RECIPIENT, ActantRole.SUBJECT),
+        ):
+            with self.subTest(roles=roles):
+                predicate = adapter._build_predicate(frame, state, "verb", roles)
+                if roles:
+                    self.assertEqual(predicate.template_candidate.roles, roles)
+                    result = TemplateResolver(AHCore()).resolve(predicate, roles)
+                    self.assertEqual(result.template.roles, tuple(r for r in ActantRole if r in roles))
+                else:
+                    self.assertIsNone(predicate.template_candidate)
+                self.assertEqual(selector.mock_calls, [])
 
     def test_diagnostic_choices_are_role_specific_and_closed(self):
         self.assertEqual(
@@ -98,7 +48,6 @@ class ArchitectureAlignment1235Tests(unittest.TestCase):
     def test_diagnostic_semantic_label_is_exact_or_recovers_only_orphan_think_close(self):
         choices = ("HAS_RECIPIENT_SLOT", "NO_RECIPIENT_SLOT")
         self.assertEqual(_semantic_label("HAS_RECIPIENT_SLOT", choices), ("HAS_RECIPIENT_SLOT", "EXACT"))
-        # A trailing orphan Qwen think-close wrapper is the only tolerated recovery.
         self.assertEqual(
             _semantic_label("NO_RECIPIENT_SLOT\n</think>", choices),
             ("NO_RECIPIENT_SLOT", "RECOVERED_ORPHAN_THINK_CLOSE"),
