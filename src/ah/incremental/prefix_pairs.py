@@ -32,6 +32,8 @@ def finite(reading: Morph) -> bool:
 
 def relations(head: Morph, dependent: Morph):
     if finite(head):
+        if dependent.pos == "PRCL" and dependent.lemma == "не":
+            yield "neg", "predicate_negation"
         if dependent.pos == "ADVB":
             yield "advmod", "adverbial"
         if dependent.pos in NOMINAL:
@@ -72,6 +74,7 @@ def evaluate_pair(left: int, right: int, left_readings: tuple[Morph, ...],
         )
         for head_form, dependent_form in product(heads, dependents)
         for label, rule in relations(head_form, dependent_form)
+        if (label != "neg" or dependent + 1 == head)
         if (label != "case" or dependent < head) and (rule != "genitive" or head < dependent)
     )
 

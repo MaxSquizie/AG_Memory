@@ -247,7 +247,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
 
         if not forms:
             diagnostics.append(Diagnostic("NO_DATA", index))
-        elif not any(form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP"} for form in forms):
+        elif not any((form.pos == "PRCL" and form.lemma == "не") or form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP"} for form in forms):
             diagnostics.append(Diagnostic("SCOPE_NOT_COVERED", index))
         elif not domain:
             diagnostics.append(Diagnostic("NO_ALTERNATIVE", index))

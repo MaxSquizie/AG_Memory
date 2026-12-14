@@ -1,0 +1,78 @@
+from dataclasses import dataclass, replace
+
+from ah.model import ActantRole
+from ah.perception.contracts import ActantCandidate, PredicateCandidate, QueryCandidate, QueryMode
+
+from .compiler import Attachment
+from .constraints import TableFactor
+
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    source: str
+    speaker: str | None = None
+    addressee: str | None = None
+    scope: str = "default"
+    reply_to: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class QuestionExpectation:
+    turn: Turn
+    query: QueryCandidate
+    span: tuple[int, int]
+    state: str = "OPEN"
+    answers: tuple[tuple[str, int, int], ...] = ()
+    blocks_frontier: bool = False
+
+
+def question_constraints(compiled):
+    factors = list(compiled.factors)
+    for i in range(len(compiled.versions)):
+        key = "head", i
+        choices = [v for v in compiled.domains[key] if isinstance(v, Attachment)
+                   and v.arc.dependent_reading.lemma in {"что", "кто"}
+                   and v.arc.dependent_reading.pos == "NPRO" and v.arc.label in {"nsubj", "obj"}]
+        if choices:
+            factors.append(TableFactor((key,), ((v,) for v in choices)))
+    return replace(compiled, factors=tuple(factors))
+
+
+def question(turn, tokens, reading):
+    root, = reading.roots
+    roles = {"nsubj": ActantRole.SUBJECT, "obj": ActantRole.OBJECT}
+    gaps = []
+    filled = []
+    for arc in reading.arcs:
+        if arc.label not in roles or arc.head != root:
+            return None
+        form = arc.dependent_reading
+        if form.pos == "NPRO" and form.lemma in {"что", "кто"}:
+            gaps.append(roles[arc.label])
+        else:
+            filled.append(ActantCandidate(roles[arc.label], tokens[arc.dependent].surface, form.lemma))
+    if len(gaps) != 1:
+        return None
+    query = QueryCandidate(PredicateCandidate(tokens[root].surface, reading.morphology[root].lemma),
+                           tuple(filled), requested_roles=tuple(gaps), query_mode=QueryMode.FILL_ROLE)
+    return QuestionExpectation(turn, query, (tokens[0].start, tokens[-1].end))
+
+
+def match_answer(turn, prefix, questions):
+    if len(prefix.tokens) != 1 or not turn.speaker or not turn.addressee:
+        return ()
+    result = []
+    for item in questions:
+        target = item.turn
+        if turn.reply_to is not None and turn.reply_to != target.source:
+            continue
+        if item.state != "OPEN" and not turn.reply_to:
+            continue
+        if (target.speaker, target.addressee, target.scope) != (turn.addressee, turn.speaker, turn.scope):
+            continue
+        role, = item.query.requested_roles
+        case = "accs" if role == ActantRole.OBJECT else "nomn"
+        for form in prefix.domains[0]:
+            if form.pos == "NOUN" and form.case == case:
+                result.append((item, form))
+    return tuple(result)

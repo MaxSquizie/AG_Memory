@@ -1,0 +1,106 @@
+from dataclasses import dataclass, replace
+
+from .compiler import Reading, compile_prefix
+from .morphology import Morph
+from .constraints import TableFactor
+from .diagnostics import Issue, issue
+from .dialogue import QuestionExpectation, match_answer, question, question_constraints
+from .expectations import Expectation, constrain, pending, requirements
+from .probes import Probe, ask, attachment_site
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    source: tuple[str, int, int]
+    continuable: bool
+    complete: bool
+    readings: int
+    expectations: tuple[Expectation, ...]
+    issues: tuple[Issue, ...]
+    probes: tuple[Probe, ...] = ()
+    reading: Reading | None = None
+    query: QuestionExpectation | None = None
+    answer: tuple[QuestionExpectation, Morph] | None = None
+
+    @property
+    def admissible(self):
+        return (self.complete and not self.query and (self.reading is not None or self.answer is not None)
+                and not any(i.blocks_frontier for i in self.issues)
+                and not any(e.blocks_frontier for e in self.expectations))
+
+
+def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, boundary=None):
+    tokens = prefix.tokens
+    source = turn.source, tokens[0].start, tokens[-1].end
+    opened = compile_prefix(prefix).solve(engine)
+    issues = []
+    probes = []
+    terminal = boundary is not None
+
+    def report(reason, *grounds, index=None, defer=False):
+        span = source if index is None else (turn.source, tokens[index].start, tokens[index].end)
+        issues.append(issue(reason, span, *grounds, terminal=terminal, defer=defer))
+
+    try:
+        keys, version = requirements()
+    except (OSError, ValueError) as error:
+        keys, version = (), ""
+        report("FRAME_MISSING" if isinstance(error, OSError) else "SLOT_UNDECIDED", str(error), defer=True)
+    waits = tuple(pending(prefix, opened.supports(), keys, version))
+    compiled = constrain(compile_prefix(prefix, closed=True), keys, version)
+    if boundary == "?":
+        compiled = question_constraints(compiled)
+    result = compiled.solve(closed_engine)
+    if terminal and not result.exists and boundary != "?":
+        candidates = match_answer(turn, prefix, questions)
+        if len(candidates) == 1 and turn.reply_to and not issues:
+            return Decision(source, opened.exists, True, 1, (), (), answer=candidates[0])
+        if candidates and selector and not issues:
+            options = tuple(f"{item.query.predicate.surface} / {item.query.requested_roles[0].value} "
+                            f"[{item.turn.source}:{item.span[0]},{item.span[1]}) / {form.lemma}"
+                            for item, form in candidates)
+            if len(set(options)) == len(options):
+                probe, answer = ask(selector, turn.source, source[1:], text[source[1]:source[2]],
+                                    "Which question does this reply answer?", options)
+                probes.append(probe)
+                if answer not in (None, "0", "?"):
+                    return Decision(source, opened.exists, True, 1, (), (), tuple(probes),
+                                    answer=candidates[int(answer)-1])
+                report({None: "PROBE_NO_ANSWER", "0": "NO_RELATION", "?": "AMBIGUOUS"}[answer], probe)
+        if candidates and not issues:
+            report("AMBIGUOUS" if len(candidates) > 1 else "NO_RELATION", "reply_to")
+    if not result.exists:
+        for wait in waits:
+            report("PENDING_CONTROL", wait, index=wait.token)
+        for diagnostic in compiled.diagnostics:
+            if diagnostic.code != "NO_ALTERNATIVE" or (terminal and not waits):
+                report(diagnostic.code, "compiler", index=diagnostic.token,
+                       defer=diagnostic.code in {"RULE_GAP", "SCOPE_NOT_COVERED"})
+        if not issues:
+            report("NO_PARSE_VERIFIED" if terminal else "PENDING_CONTROL", "closed")
+    while terminal and selector and result.count > 1:
+        site = attachment_site(tokens, result.supports())
+        if not site:
+            break
+        key, token, heads, options = site
+        probe, answer = ask(selector, turn.source, (token.start, token.end), text[source[1]:source[2]],
+                            f"Which word governs {token.surface} [{token.start},{token.end})?", options)
+        probes.append(probe)
+        if answer in (None, "0", "?"):
+            report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe)
+            break
+        head = heads[int(answer)-1]
+        rows = [(v,) for v in result.supports()[key] if v.arc.head == head]
+        compiled = replace(compiled, factors=(*compiled.factors, TableFactor((key,), rows)))
+        result = compiled.solve(closed_engine)
+    reading = query = None
+    if terminal and result.count > 1 and not issues:
+        report("AMBIGUOUS", result.count)
+    if terminal and result.count == 1 and not issues:
+        reading = compiled.reading({key: next(iter(values)) for key, values in result.supports().items()})
+        if boundary == "?":
+            query = question(turn, tokens, reading)
+            if query is None:
+                report("SCOPE_NOT_COVERED", "query", defer=True)
+    return Decision(source, opened.exists, result.exists, result.count, waits, tuple(issues),
+                    tuple(probes), reading, query)
