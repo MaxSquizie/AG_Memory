@@ -1,0 +1,75 @@
+from copy import deepcopy
+
+import pytest
+
+from ah.formalizer.canonical_ledger import digest
+from ah.formalizer.coreference import freeze_context
+from ah.incremental.driver import Driver, Turn
+from ah.incremental.ir_compiler import commit_frontier
+from ah.incremental.reference import WorkingSet, merged_into
+from ah.config import IgnitionSettings, PlasticitySettings, WorkspaceSettings
+from ah.ignition import IgnitionEngine
+from tools.formalizer_v7_test_support import NativeSelector, native_fixture, sign_test_release
+
+
+def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_path):
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    manifest = deepcopy(release.manifest)
+    policy = {"window_size": 128, "hard_features": ["gender", "number"], "ranking_criteria": ["EXPLICIT_REF"],
+              "tie_policy": "KEEP_ALL", "event_anaphora_rules": []}
+    manifest["entries"].append({"kind": "CorefPolicy", "version": "test-v1", "schema_version": "v7",
+                                "dependency_versions": {}, "entries": [policy]})
+    manifest["dependency_versions"]["CorefPolicy"] = "test-v1"
+    manifest["coverage_report"]["units_by_kind"]["CorefPolicy"] = 1
+    manifest["coverage_report"]["resource_content_sha256"] = digest({k: manifest[k] for k in
+        ("kind", "version", "schema_version", "entries", "dependency_versions")})
+    release, _ = sign_test_release(manifest)
+    source = "Иван спит."
+    step = Driver().process(source, Turn("old"))[-1]
+    _, report = commit_frontier(step, source, store, binding, release, NativeSelector())
+    entity = store.ledger.data["nodes"][report.node_refs[0]]["actants"]["SUBJECT"]
+    tags = [[f"other:{i}", 1] for i in range(128)]
+    for tag in tags:
+        assert binding.acquire(tag[0], *tag, snapshot_data={"text": "open"})
+    tags.append([report.observation_id, 1])
+    with pytest.raises(ValueError, match="COREF_WINDOW_LIMIT"):
+        freeze_context(store, release, tags)
+    ignition = IgnitionEngine(store._core, IgnitionSettings(event_transfer=0, plasticity=PlasticitySettings(enabled=False)), WorkspaceSettings(.02))
+    ignition.seed(store._core.ref(entity), .8)
+    text = "Он читает."
+    target = Driver().process(text, Turn("target"))[-1]
+    parent = WorkingSet(store, release, ignition, "attention", tags)
+    origin = parent.reader
+    parent.reader = origin.fork("reading")
+    candidates, receipts = parent.candidates(target, text, 0)
+    assert [c.target for c in candidates] == [entity] and receipts
+    parent.reader = origin.fork("reading")
+    assert parent.candidates(target, text, 0) == (candidates, receipts)
+    parent.reader = origin.fork("unbound")
+    assert parent.resolve(target, text, 0, None)[0] == ()
+
+
+def test_x_revision_preserves_history_and_loses_projection_on_retraction(tmp_path):
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    text = "Он купил книгу."
+    step = Driver().process(text, Turn("x"))[-1]
+    _, original = commit_frontier(step, text, store, binding, release, NativeSelector())
+    root, = original.node_refs
+    x = store.ledger.data["nodes"][root]["actants"]["SUBJECT"]
+    assert merged_into(store, x) is None
+    for version, person in enumerate(("Иван", "Пётр"), 2):
+        claim = person + " спит."
+        subject = Driver().process(claim, Turn(person))[-1]
+        _, identified = commit_frontier(subject, claim, store, binding, release, NativeSelector())
+        uid, = identified.node_refs
+        identity = store.ledger.data["nodes"][uid]["actants"]["SUBJECT"]
+        grounds = tuple(s for s in store.ledger.paths() if store.ledger.data["supports"][s]["conclusion_ref"] == uid)
+        _, revised = commit_frontier(step, text, store, binding, release, NativeSelector(), version=version,
+                                     references=((0, identity, grounds),), trigger=f"correction:{version}")
+        assert revised.applied and merged_into(store, x) == identity
+        assert root not in store.ledger.f_visible()
+        assert store.ledger.data["nodes"][root]["actants"]["SUBJECT"] == x
+        root_current, = revised.node_refs
+        assert store.ledger.data["nodes"][root_current]["actants"]["OBJECT"] == store.ledger.data["nodes"][root]["actants"]["OBJECT"]
+    store.retract_observation(identified.observation_id, 1, trigger_ref="withdraw")
+    assert merged_into(store, x) is None and root_current not in store.ledger.f_visible()

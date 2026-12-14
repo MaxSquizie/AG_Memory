@@ -759,6 +759,8 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
     else:
         region_mode=observation.get('structural_contract')=='region_probes'
         state.frames=_grammar_frames(state,release,selector if region_mode else None,grammar)
+        if grammar is not None:
+            grammar.bind_mentions(state, release)
         for frame in state.frames:
             if grammar is not None and observation['frontier_evidence'].get('event_point') is not None:
                 frame.semantic['explicit_region'] = {'kind': 'POINT', 'point': observation['frontier_evidence']['event_point']}

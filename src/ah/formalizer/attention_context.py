@@ -201,7 +201,8 @@ class AttentionContextReader:
                             state.observation.get('coreference_sources', []))
                     else:
                         rows = freeze_context(store, self.release, state.observation.get('coreference_sources', []),
-                                              active_refs=active)
+                                              active_refs=active,
+                                              incremental=state.observation.get("structural_contract") == "incremental")
                 except ValueError as exc:
                     code=str(exc).split(':',1)[0]
                     if code not in {'RESOURCE_MISSING','COREF_WINDOW_LIMIT','COREF_CANDIDATE_LIMIT'}:

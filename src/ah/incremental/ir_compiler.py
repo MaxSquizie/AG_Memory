@@ -34,6 +34,24 @@ class FrontierGrammar:
             "probes": [asdict(p) for p in decision.probes],
         }
 
+    def bind_mentions(self, state, release):
+        for token, form in zip(state.evidence, self.step.decision.reading.morphology):
+            if form.pos != "NPRO" or form.person not in {"3per", None} or form.lemma not in {"он", "она", "оно", "они"}:
+                continue
+            if token.token_id in state.observation.get("entity_bindings", {}):
+                continue
+            for frame in state.frames:
+                if token.token_id not in frame.argument_token_refs:
+                    continue
+                unit = frame.semantic["lexical_units"][token.token_id]
+                unit["reference_constraint"] = {
+                    "raw": token.span, "source_range": [token.start, token.end],
+                    "head_ref": token.token_id, "anchor_refs": [token.token_id],
+                    "identity_constraint": "CONTEXTUAL", "decision_ref": token.token_id + "|reference",
+                    "rule_ids": ["ADR1_UNRESOLVED_PRONOUN"], "resource_sha256": release.sha256,
+                }
+                state.diag("NO_ANTECEDENT", token.token_id)
+
     def __call__(self, state, release, request):
         evidence = self.evidence()
         if digest(evidence) != digest(state.observation["frontier_evidence"]):
@@ -106,7 +124,7 @@ class FrontierGrammar:
         return valid, {hid: provenance}, {hid: bindings}
 
 
-def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=()):
+def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=(), trigger=None, reads=()):
     grammar = FrontierGrammar(step)
     source, start, end = grammar.evidence()["source"]
     if any(text[t.start:t.end] != t.surface for t in step.tokens):
@@ -114,14 +132,25 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
     if release is None:
         raise ValueError("RESOURCE_MISSING")
     release.validate_store(store._store)
-    bindings = {}
-    grounds = {}
+    revision = {}
+    if version != 1:
+        if not trigger or not references or version < 2:
+            raise ValueError("DECLARED_TRIGGER_REQUIRED")
+        oid = "observation:" + digest([source, [start, end]])
+        previous = binding.input_snapshot(oid, version-1)
+        if not previous or previous["frontier_evidence"] != grammar.evidence():
+            if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
+                raise ValueError("SOURCE_CHANGED")
+        revision = {"supersedes_version": version-1, "trigger_ref": trigger}
+    bindings = dict(previous.get("entity_bindings", {})) if revision else {}
+    grounds = dict(previous.get("entity_binding_grounds", {})) if revision else {}
+    assigned = set()
     for index, entity, supports in references:
         if index < 0 or index >= len(step.tokens) or not supports or not set(supports) <= store.ledger.paths():
             raise ValueError("REFERENCE_UNKNOWN")
         token = step.tokens[index]
         ref = f"tok:{token.start-start}:{token.end-start}"
-        if ref in bindings or not any(a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs):
+        if ref in assigned or not any(a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs):
             raise ValueError("INVALID_MENTION")
         if not store.has_uid(entity) or store._store.kind_of(entity).value != "M":
             raise ValueError("INVALID_ENTITY")
@@ -129,11 +158,13 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
             support = store.ledger.data["supports"][sid]
             if not any(store.ledger.data["bindings"][bid]["target_ref"] == entity for bid in support.get("binding_refs", ())):
                 raise ValueError("UNRELATED_GROUND")
+        assigned.add(ref)
         bindings[ref] = entity
         grounds[ref] = list(supports)
     return interpret_full(text[start:end], load_decision_schema(), selector, store, binding, release=release,
                           morph=morph, version=version, grammar=grammar,
                           raw_input={"source_id": source, "range": [start, end],
+                                     **revision, "context_receipts": list(reads),
                                      "discourse_scope": step.discourse_scope,
                                      "entity_bindings": bindings, "entity_binding_grounds": grounds})
 

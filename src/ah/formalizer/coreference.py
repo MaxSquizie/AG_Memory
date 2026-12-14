@@ -15,11 +15,11 @@ from .selector_wire import build_selector_prompt, validate_selector_reply
 from .provider_adapter import BudgetExceeded, IntegrityError
 
 
-def freeze_context(store, release, source_tags, *, active_refs=None):
+def freeze_context(store, release, source_tags, *, active_refs=None, incremental=False):
     policy=release.resources.get('CorefPolicy',{}).get('entries',())
     if not source_tags and active_refs is None: return []
     if len(policy)!=1: raise ValueError('RESOURCE_MISSING: CorefPolicy required for declared reference reads')
-    if len(source_tags)>policy[0]['window_size']: raise ValueError('COREF_WINDOW_LIMIT')
+    if not incremental and len(source_tags)>policy[0]['window_size']: raise ValueError('COREF_WINDOW_LIMIT')
     tags={tuple(t) for t in source_tags}
     with store._journal.atomic(), store._store._lock:
         store._refresh(); ledger=store.ledger; paths=ledger.paths(); rows=[]
@@ -48,7 +48,7 @@ def freeze_context(store, release, source_tags, *, active_refs=None):
                     'source_tag':binding['source_tag'],'premise_support_refs':supports,
                     'features':[{'number':'plur'}],'member_refs':members,
                     'label':'Previously established whole group: '+' + '.join(member_labels)})
-                if len(rows)>256:raise ValueError('COREF_CANDIDATE_LIMIT')
+                if not incremental and len(rows)>256:raise ValueError('COREF_CANDIDATE_LIMIT')
                 continue
             if entity.meta.get('relative_place') is not None:
                 continue  # Typed places are not untyped actor/person candidates.
@@ -56,7 +56,7 @@ def freeze_context(store, release, source_tags, *, active_refs=None):
             rows.append({'entity_ref':uid,'binding_ref':bid,'source_tag':binding['source_tag'],
                          'premise_support_refs':supports,'features':deepcopy(binding.get('mention_features',[])),
                          'label':str(name.value) if name is not None else uid})
-            if len(rows)>256: raise ValueError('COREF_CANDIDATE_LIMIT')
+            if not incremental and len(rows)>256: raise ValueError('COREF_CANDIDATE_LIMIT')
         if policy[0]['event_anaphora_rules']:
             if active_refs is not None and not tags:
                 tags={tuple(s['source_tag']) for sid,s in ledger.data['supports'].items()
@@ -81,7 +81,7 @@ def freeze_context(store, release, source_tags, *, active_refs=None):
                         'premise_support_refs':[sid],'features':[],
                         'template_ref':node['template_ref'],'temporal_mode':node['temporal_mode'],
                         'label':texts.get((oid,version),'событие из объявленного наблюдения')})
-                    if len(rows)>256: raise ValueError('COREF_CANDIDATE_LIMIT')
+                    if not incremental and len(rows)>256: raise ValueError('COREF_CANDIDATE_LIMIT')
         # Attach evidence at the frozen-read boundary for every consumer,
         # including ordinary pronoun references and direct declared windows.
         from .reference_source_context import attach
@@ -132,6 +132,10 @@ def prepare_references(state, release):
                     state.observation.get('coreference_context',[]))
         event_mention=bool(policy and any(re.fullmatch(r['pattern'],ev.span,re.I) for r in policy['event_anaphora_rules']))
         if tid in explicit or not any(v.pos=='NPRO' for v in ev.variants) and not event_mention: continue
+        if state.observation.get('structural_contract') == 'incremental' and any(
+                f.semantic.get('lexical_units', {}).get(tid, {}).get('reference_constraint')
+                for f in state.frames):
+            continue
         candidates={}; rejected=[]
         persons={v.person for v in ev.variants if v.pos=='NPRO'}
         contextual='user_ref' if persons=={'1st'} else 'self_ref' if persons=={'2nd'} else None

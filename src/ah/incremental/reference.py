@@ -1,0 +1,94 @@
+from dataclasses import dataclass
+
+from ah.formalizer.attention_context import AttentionContextReader, freeze_attention_base
+from ah.formalizer.canonical_ledger import digest
+from ah.formalizer.pipeline import t0, t1
+
+from .probes import ask
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceChoice:
+    index: int
+    target: str
+    supports: tuple[str, ...]
+    label: str
+    soft_mismatch: bool
+
+
+def compatible(form, features):
+    return all(not getattr(form, name) or not features.get(name) or getattr(form, name) == features[name]
+               for name in ("gender", "number"))
+
+
+class WorkingSet:
+    def __init__(self, store, release, ignition, run_id, sources):
+        self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
+        if any(len(tag) != 2 or not isinstance(tag[0], str) or not tag[0]
+               or type(tag[1]) is not int or tag[1] < 1 for tag in self.sources):
+            raise ValueError("COREF_SOURCE_INVALID")
+        self.base = freeze_attention_base(store, ignition)
+        self.reader = AttentionContextReader(store, release, ignition, run_id, self.base)
+
+    def candidates(self, step, text, index):
+        start, end = step.decision.source[1:]
+        state = t0(text[start:end])
+        t1(state, preserve_variants=True, shared_form_expansion=False)
+        state.observation = {"structural_contract": "incremental", "coreference_sources": self.sources}
+        token = state.evidence[index]
+        form = step.decision.reading.morphology[index]
+        request = {"kind": "REFERENCE", "decision_ref": token.token_id + "|reference",
+                   "region_ref": "root", "source_range": (0, len(state.text)),
+                   "cue_token_refs": [token.token_id], "proof_goals": [], "source_tags": self.sources,
+                   "source_digest": digest([text, step.decision.source, step.discourse_scope])}
+        result = self.reader.read(state, request)
+        choices = []
+        for row in result["rows"]:
+            if row.get("reference_kind") in {"EVENT", "GROUP"} or row.get("referential_placeholder"):
+                continue
+            if self.sources and tuple(row["source_tag"]) not in self.sources:
+                continue
+            supports = tuple(row["premise_support_refs"])
+            ledger = self.reader.store.ledger
+            if not supports or any(ledger.data["supports"][s].get("discourse_scope", "default")
+                                   != step.discourse_scope for s in supports):
+                continue
+            variants = [f for f in row["features"] or [{}] if compatible(form, f)]
+            if not variants:
+                continue
+            soft = bool(form.animacy and all(f.get("animacy") and f["animacy"] != form.animacy for f in variants))
+            choices.append(ReferenceChoice(index, row["entity_ref"], supports, row["label"], soft))
+        return tuple(choices), tuple(state.context_reads)
+
+    def resolve(self, step, text, index, selector):
+        choices, receipts = self.candidates(step, text, index)
+        if not choices or selector is None:
+            return (), receipts, None
+        token = step.tokens[index]
+        labels = tuple(c.label + (" (animacy mismatch)" if c.soft_mismatch else "") for c in choices)
+        if len(set(labels)) != len(labels):
+            return (), receipts, None
+        probe, answer = ask(selector, step.decision.source[0], (token.start, token.end), text,
+                            f"Which mention is explicitly identified by {token.surface} at {token.start}?", labels)
+        if answer in (None, "0", "?"):
+            return (), receipts, probe
+        if self.reader.validate_context_receipts(receipts)["status"] != "CURRENT":
+            raise ValueError("STALE_CONTEXT")
+        choice = choices[int(answer)-1]
+        return ((index, choice.target, choice.supports),), receipts, probe
+
+
+def merged_into(store, placeholder):
+    entity = store._store.get_element_any_domain(placeholder)
+    origin = entity.meta.get("referential_placeholder")
+    if not origin:
+        return None
+    ledger = store.ledger
+    live = ledger.paths()
+    targets = {b["target_ref"] for bid, b in ledger.data["bindings"].items()
+               if b.get("source_tag", [None])[0] == origin["source_tag"][0]
+               and b.get("mention_ref") == origin["mention_ref"] and ledger.binding_live(bid, live)
+               and any(bid in ledger.data["supports"][s].get("binding_refs", ()) for s in live)}
+    if len(targets) != 1 or placeholder in targets:
+        return None
+    return next(iter(targets))
