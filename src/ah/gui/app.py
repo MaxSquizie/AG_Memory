@@ -24,6 +24,7 @@ def parse_args() -> argparse.Namespace:
     env_config = os.environ.get("AH_CONFIG", "").strip()
     if env_config:
         default = Path(env_config).expanduser()
+    p.add_argument("--legacy", action="store_true")
     p.add_argument("--config", default=str(default))
     p.add_argument("--chat-mode", choices=("v7", "grammar"), default="v7")
     return p.parse_args()
@@ -72,16 +73,17 @@ def main() -> None:
     from ah.bootstrap import RuntimeServices
     from ah.config import load_config
     from ah.diagnostics.session_log import start_session
-    from ah.gui.merged_main_window import MainWindow
     from ah.gui.theme import apply_theme
 
     args = parse_args()
     config_path = Path(args.config).expanduser().resolve()
-    provisioned = _auto_provision_formalizer_config(config_path) if args.chat_mode == "v7" else None
+    legacy = args.legacy or args.chat_mode == "grammar"
+    fixture = None if legacy else Path(__file__).resolve().parents[3] / "artifacts" / "incremental"
+    provisioned = _auto_provision_formalizer_config(config_path, fixture_root=fixture) if args.chat_mode == "v7" else None
     if provisioned is not None and str(provisioned.resolve()) != str(config_path):
         # Re-exec against the isolated fixture so formalization is available; the second
         # pass finds resources present in that data_dir and proceeds without re-provisioning.
-        os.execv(sys.executable, [sys.executable, "-m", "ah.gui.app", "--config", str(provisioned)])
+        os.execv(sys.executable, [sys.executable, "-m", "ah.gui.app", "--config", str(provisioned), *(["--legacy"] if legacy else [])])
     config = load_config(config_path)
     start_session(config.paths.logs_dir, extra={
         "entry": "gui", "config": str(config_path),
@@ -96,8 +98,13 @@ def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("AH Agent")
     apply_theme(app)
-    window = MainWindow(services, config_path)
-    window.chat_mode.setCurrentIndex(window.chat_mode.findData(args.chat_mode))
+    if legacy:
+        from ah.gui.merged_main_window import MainWindow
+        window = MainWindow(services, config_path)
+        window.chat_mode.setCurrentIndex(window.chat_mode.findData(args.chat_mode))
+    else:
+        from ah.gui.incremental_window import IncrementalWindow
+        window = IncrementalWindow(services)
     window.show()
     raise SystemExit(app.exec())
 

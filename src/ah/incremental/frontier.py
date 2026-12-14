@@ -26,6 +26,7 @@ class Decision:
 
     scope: Scope | None = None
     recovery: Recovery | None = None
+    exclusions: tuple = ()
 
     @property
     def admissible(self):
@@ -90,6 +91,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                        defer=diagnostic.code in {"RULE_GAP", "SCOPE_NOT_COVERED"})
         if not issues:
             report("NO_PARSE_VERIFIED" if terminal else "PENDING_CONTROL", "closed")
+    before = result.supports()
     while terminal and selector and result.count > 1:
         site = attachment_site(tokens, result.supports())
         supports = result.supports()
@@ -127,5 +129,15 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             query = question(turn, tokens, reading)
             if query is None:
                 report("SCOPE_NOT_COVERED", "query", defer=True)
+    supported = result.supports() if probes else before
+    exclusions = []
+    for key, domain in compiled.domains.items():
+        if key[0] not in {"head", "morph"}:
+            continue
+        for value in domain:
+            if value in supported.get(key, ()):
+                continue
+            reason = "PROBE" if value in before.get(key, ()) else "NO_CLOSED_EXTENSION"
+            exclusions.append((key, value, reason))
     return Decision(source, opened.exists, result.exists, result.count, waits, tuple(issues),
-                    tuple(probes), reading, query)
+                    tuple(probes), reading, query, exclusions=tuple(exclusions))

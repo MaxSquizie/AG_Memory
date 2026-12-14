@@ -138,7 +138,7 @@ class FrontierGrammar:
         return valid, {hid: provenance}, {hid: bindings}
 
 
-def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=(), trigger=None, reads=()):
+def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=(), trigger=None, reads=(), reference_probes=()):
     grammar = FrontierGrammar(step)
     source, start, end = grammar.evidence()["source"]
     if any(text[t.start:t.end] != t.surface for t in step.tokens):
@@ -177,7 +177,7 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
     return interpret_full(text[start:end], load_decision_schema(), selector, store, binding, release=release,
                           morph=morph, version=version, grammar=grammar,
                           raw_input={"source_id": source, "range": [start, end],
-                                     **revision, "context_receipts": list(reads),
+                                     **revision, "context_receipts": list(reads), "reference_probes": list(reference_probes),
                                      "discourse_scope": step.discourse_scope,
                                      "entity_bindings": bindings, "entity_binding_grounds": grounds})
 

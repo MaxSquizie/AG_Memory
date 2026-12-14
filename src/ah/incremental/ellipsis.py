@@ -98,5 +98,6 @@ def recover(prefix, decision, turn, text, history, selector):
         expectations=(),
         issues=(),
         probes=tuple(probes),
+        exclusions=(),
         recovery=candidates[chosen][1],
     )

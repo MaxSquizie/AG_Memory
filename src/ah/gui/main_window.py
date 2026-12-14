@@ -1106,7 +1106,7 @@ class MainWindow(QMainWindow):
             pass
         QProcess.startDetached(
             sys.executable,
-            ["-m", "ah.gui.app", "--config", str(self.config_path), "--chat-mode", self.chat_mode.currentData()],
+            ["-m", "ah.gui.app", "--legacy", "--config", str(self.config_path), "--chat-mode", self.chat_mode.currentData()],
         )
         self.close()
 

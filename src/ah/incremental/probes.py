@@ -17,7 +17,8 @@ def ask(selector, source, span, text, question, options):
              "0. None of these", "?. Unclear", "Reply with one option number or ?."]
     responses = []
     for _ in range(2):
-        response = selector.select("\n".join(lines))
+        choose = getattr(type(selector), "select_options", None)
+        response = choose(selector, text, question, options) if choose else selector.select("\n".join(lines))
         answer = response.strip() if isinstance(response, str) else ""
         responses.append(answer)
         if answer in {"?", "0", *map(str, range(1, len(options) + 1))}:

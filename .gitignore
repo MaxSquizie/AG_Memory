@@ -39,3 +39,5 @@ docs/_fv5_p*.md
 *.patch
 .kripl/
 tmp_main_audit/
+
+/artifacts/incremental/
