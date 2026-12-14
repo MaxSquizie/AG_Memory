@@ -279,6 +279,11 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         factors.extend(_case_constraints(index, domain, closed=closed))
         factors.extend(_nominal_group_constraints(index, domain))
 
+    if closed:
+        forced_roots = [i for i in range(count) if domains["head", i] == (Anchor.ROOT,)]
+        if len(forced_roots) > 1:
+            diagnostics.extend(Diagnostic("RULE_GAP", i) for i in forced_roots)
+
     for slot, candidates in slots.items():
         for left, right in combinations(sorted(candidates), 2):
             factors.append(_Constraint(

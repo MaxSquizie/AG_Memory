@@ -94,6 +94,19 @@ def test_closed_compiler_matches_tree_enumeration_across_readings_and_order():
         assert solution.count == len(expected) == 2
 
 
+def test_missing_interpredicate_rule_requires_multiple_forced_roots():
+    verb = Morph(lemma="предикат", pos="VERB", mood="indc")
+    modifier = Morph(lemma="наречие", pos="ADVB")
+    prefix = build("токен токен", [(verb,), (verb,)])
+    assert compile_prefix(prefix).solve().exists
+    closed = compile_prefix(prefix, closed=True)
+    assert not closed.solve().exists
+    assert {(d.code, d.token) for d in closed.diagnostics} == {("RULE_GAP", 0), ("RULE_GAP", 1)}
+    prefix.replace_readings(1, (verb, modifier))
+    closed = compile_prefix(prefix, closed=True)
+    assert closed.solve().count == 1 and not closed.diagnostics
+
+
 def test_compiler_excludes_disconnected_cycles_even_with_local_support(monkeypatch):
     verb = Morph(lemma="предикат", pos="VERB", mood="indc")
 
