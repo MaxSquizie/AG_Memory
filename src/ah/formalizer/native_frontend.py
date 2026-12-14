@@ -760,6 +760,8 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
         region_mode=observation.get('structural_contract')=='region_probes'
         state.frames=_grammar_frames(state,release,selector if region_mode else None,grammar)
         for frame in state.frames:
+            if grammar is not None and observation['frontier_evidence'].get('event_point') is not None:
+                frame.semantic['explicit_region'] = {'kind': 'POINT', 'point': observation['frontier_evidence']['event_point']}
             if any(a<frame.source_range[1] and frame.source_range[0]<b for a,b in
                    (scope['header_range'] for scope in state.document_scopes)):
                 frame.semantic['structural_rejection']='DOCUMENT_HEADER_NOT_EVENT'

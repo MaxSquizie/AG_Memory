@@ -26,6 +26,7 @@ class FrontierGrammar:
             raise ValueError("SCOPE_NOT_COVERED")
         return {
             "source": list(decision.source),
+            "event_point": self.step.event_point,
             "scope": asdict(decision.scope) if decision.scope else None,
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
             "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],

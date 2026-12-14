@@ -15,6 +15,7 @@ class Step:
     tokens: tuple[Occurrence, ...]
     boundary: str | None
     decision: Decision
+    event_point: int | None = None
 
 
 class Driver:
@@ -39,7 +40,7 @@ class Driver:
         def advance(boundary):
             decision = evaluate(prefix, opened, closed, turn, text, questions.values(),
                                 self.selector, boundary=boundary)
-            steps.append(Step(prefix.tokens, boundary, decision))
+            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point))
             if decision.query:
                 questions[decision.source] = decision.query
             if decision.answer and decision.admissible:

@@ -4,7 +4,7 @@ from ah.russian_grammar.rules import attribute_agrees
 
 from .compiler import Reading, compile_prefix
 from .expectations import constrain
-from .prefix_pairs import PrefixPairs, finite
+from .prefix_pairs import Arc, PrefixPairs, finite
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +37,12 @@ def clause(prefix, indices, keys, version):
 
 def compose(prefix, keys, version):
     domains = prefix.domains
+    if len(domains) == 3 and prefix.tokens[1].surface in {"—", "–", "-"}:
+        left, right = ([v for v in domains[i] if v.pos == "NOUN" and v.case == "nomn"] for i in (0, 2))
+        if (len(left) == len(right) == len(domains[1]) == 1 and "Name" in left[0].grammemes
+                and "Name" not in right[0].grammemes and left[0].number == right[0].number):
+            edge = Arc(2, 0, "nsubj", right[0], left[0], "nominal_predication")
+            return Reading((left[0], domains[1][0], right[0]), (edge,), (2,), ()), Scope("ATOM", (1,), (2,))
     forms = {}
     start = 0
     binder = subject = negation = None

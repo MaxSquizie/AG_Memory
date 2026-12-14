@@ -14,6 +14,11 @@ class Turn:
     addressee: str | None = None
     scope: str = "default"
     reply_to: str | None = None
+    event_point: int | None = None
+
+    def __post_init__(self):
+        if self.event_point is not None and type(self.event_point) is not int:
+            raise ValueError("Invalid event point")
 
 
 @dataclass(frozen=True, slots=True)

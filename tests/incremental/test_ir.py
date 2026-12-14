@@ -54,3 +54,34 @@ def test_invalid_or_failed_frontier_never_partially_commits(tmp_path):
     assert not store.ledger.data["nodes"] and not store.ledger.data["supports"]
     store.recover_from_head()
     assert len(store.ledger.f_visible()) == 1
+
+
+def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
+    from ah.core import AHCore
+    from ah.core.journal import JournalChannel
+    from ah.formalizer.ah_adapter import AHStoreAdapter
+    from ah.formalizer.goal_queries import prove_instances
+    from ah.formalizer.run_binding import InterpretationRunBinding
+    from tools.formalizer_v7_test_support import role, test_release
+
+    for index, (event, membership, allowed) in enumerate(((None, None, True), (10, 10, True), (10, 11, False))):
+        core = AHCore()
+        release = test_release(core, [
+            ("STUDENT", "студент", "NOUN", [role("SUBJECT")]),
+            ("READ", "читать", "VERB", [role("SUBJECT")]),
+        ])
+        journal = JournalChannel(tmp_path / str(index))
+        store = AHStoreAdapter(core.store, journal, core)
+        binding = InterpretationRunBinding(journal)
+        for source, text, point in (("rule", "Каждый студент читает.", event),
+                                    ("member", "Иван — студент.", membership)):
+            step = Driver().process(text, Turn(source, event_point=point))[-1]
+            _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+            assert report.applied
+        before = store.ledger.f_visible()
+        prove_instances(store, "fixture:T:READ", {}, point=event)
+        derived = store.ledger.f_visible() - before
+        assert len(derived) == int(allowed)
+        if allowed:
+            person = store.ledger.data["nodes"][report.node_refs[0]]["actants"]["SUBJECT"]
+            assert store.ledger.data["nodes"][next(iter(derived))]["actants"] == {"SUBJECT": person}
