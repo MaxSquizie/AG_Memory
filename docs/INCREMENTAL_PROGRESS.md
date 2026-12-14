@@ -8,23 +8,30 @@
 | P02 | CSP, точный счёт, корреляции. 9 цепочек до 1024, 7 сеток до 6×6, независимость, звезда, конфликт Холла. | `1312539`, `f1e5188` |
 | P03 | Морфология, PrefixPairs, компилятор. Несколько вынужденных корней → RULE_GAP. Сложные области вне профиля. | `228bdb1`, `fb85be8` |
 | P04 | Адресное обновление, повторное использование сообщений и порядка. GO по P04.6. | `719cd85`, `75b8ec8`, `d81e7ad`, `758466b` |
+| P05 | Простой профиль. Два CSP, ожидания, отрицание, адресные пробы, вопросы и однословные ответы. | `5b1e9b7` |
+| P06 | V7 TP → T5/T6. Один корень NOT/FORALL/IMPLIES/AND. Время членства, откат, replay. | `f1875a1`, `9d4e181`, `fb88038` |
+| P07 | D05. Маска конфликтов, независимые опоры, дополнение роли через SUPERSEDED. | `e631a56` |
+| P08 | D01. 129-й источник, два X, ревизии и отзыв, эллипсис, датированная клауза. | `bcace2f`, `66f6a7b`, `232bc67` |
+| P09 | [Замеры](evidence/incremental/P09.md). 25/25, GSD 2/50 однозначных. Не held-out. | `7c7d087` |
+| P10 | Чат, граф, диагностика. Выбор опоры, конфликт, переход к упоминанию. | `26a497e`, `a60c85a` |
 
 SHA-256 принятых файлов в `f823352`
 
 - [ADR-1](ADR-1.md) — `e6fa057191caec8d2a75759d11670221426336505feed18ac50f246650a6a91a`
 - [Контракты](INCREMENTAL_CONTRACTS.md) — `216ddc2cebf6e124033f8eb2ab67a1adcca10efbb17b7346b9e137abc8227333`
 
-| P05 | Простой профиль. Два CSP, ожидания, отрицание, адресные пробы, вопросы и однословные ответы. | `5b1e9b7` |
+## Приёмка прототипа · 15.12.2026
 
-`python -m pytest -q tests/incremental tests/test_architecture_alignment_1235.py tests/test_russian_grammar*.py` — 437 passed. На «на» допуск снимается; две привязки требуют основания. Относительная клауза — P08. Допуск драйвера ещё не запись T6.
+`python -m ah.gui.app` — новый профиль. `--legacy` — пакетный. Qt offscreen, TEST_ONLY, ручные пробы. Внешняя модель и OpenGL legacy не проверены. D01/D05 согласованы только для эксперимента.
 
-P06 · `f1875a1`, `9d4e181`, `fb88038`. V7 TP → T5/T6. Один корень NOT/FORALL/IMPLIES/AND, откат до WAL, восстановление и повтор, ответ с двумя адресами. Позднее членство допускается для общего правила, для события — по времени факта (явный event_point). `python -m pytest -q tests/incremental` — 18 passed. Сравнение pipeline/T6/store/GUI diagnostics/integration/journal — одинаковые 68 passed, 8 failed. Подписанный набор из тестов. Штатные formalizer_release.json и formalizer_reviews.json отсутствуют. Пользователь подтвердил D05 и D01 для эксперимента.
+Перенос проверен на базе temp. Повтор совпал на всех 140 шагах 25 сценариев. Сбор 5824. Проверки ниже — 661 passed, 4 subtests. Восстановлены фикстуры V7, T5, T6b. Ожидание очереди и отказ при конфликте проверены раздельно.
 
-P07 · `e631a56`. Адресное дополнение одного аргумента через SUPERSEDED. D05 — маска путей при конфликте, без смены статусов опор. Проверены S1/S2/S3, зависимый и независимый пути, время, recovery и закрытие в пользу принятого факта. `pytest tests/incremental` — 20 passed. Регрессия P06 + goal_executor — 82 passed, те же 8 failed.
+```sh
+export PYTHONPATH=src:. PYTHONHASHSEED=0 QT_QPA_PLATFORM=offscreen
+python -m pytest -q --tb=line tests/incremental tests/test_architecture_alignment_1235.py tests/test_russian_grammar*.py tests/test*gui*.py tests/test_formalizer_v7_pipeline.py tests/test_formalizer_t6*.py tests/test_formalizer_store_p0.py tests/test_integration.py tests/test_core_journal.py tests/test_formalizer_goal_executor.py
+```
 
-P08 · `bcace2f`, `66f6a7b`. D01 — 129-й источник и replay. Два X, ревизии и отзыв. Эллипсис без копирования участников. Ответ с датированной относительной клаузой. «Тоже» с неясными ролями — DEFER.
-
-P09 · . [Замеры](evidence/incremental/P09.md). 25/25, GSD 2/50 однозначных. Не held-out.
+DEFER · Неясные унаследованные роли, сложные различия X, предложные обороты без обоснованной семантической роли. Допуск синтаксиса сам по себе не разрешает запись.
 
 ## Регрессия
 
@@ -41,7 +48,7 @@ Python 3.12.16, pytest 9.2.0, pymorphy3 2.0.6, словарь 2.4.417150.4580142
 | test_formalizer_t6*.py, test_formalizer_store_p0.py | 23 | 4 |
 | test_gui_foundation.py, test_formalizer_gui_resource_startup.py, test_formalizer_v7_gui_diagnostics.py | 31 | 3 |
 
-Общий прогон с исключением сломанного файла на базе совпал на первых 616 общих тестах, включая 111 падений и 4 skip. Оба задержались на test_scope_budget_blocks_instead_of_selecting_local_default. Полная регрессия не подтверждена.
+Общий прогон с исключением сломанного файла на базе совпал на первых 616 общих тестах, включая 111 падений и 4 skip. Оба остановились на test_scope_budget_blocks_instead_of_selecting_local_default. Базовый процесс завершён с кодом 137. Полная регрессия не подтверждена.
 
 Прототип `4ef5055`, `AG_LEGACY_ROOT=<temp> python -m pytest -q experiments/constraint_composition_v1` — 158 passed, 1 xfailed.
 
