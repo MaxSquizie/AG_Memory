@@ -1,0 +1,66 @@
+oracle cases=150 steps=450
+pairs-128 steps=16 width=1 factors=+79/-15 rows=6144/444 supports=5120/395 checks=4096/316 buckets=143/1905 equal=15 decomp=128 plans=15 time_ms=44.6/15.8 peak_kib=449.4/443.0
+chain-128 steps=16 width=1 factors=+142/-15 rows=8160/570 supports=10160/710 checks=8128/568 buckets=143/1905 equal=15 decomp=128 plans=15 time_ms=72.7/26.6 peak_kib=492.2/559.2
+chain-first-128 steps=16 width=1 factors=+142/-15 rows=8160/570 supports=10160/710 checks=8128/568 buckets=143/1905 equal=15 decomp=128 plans=15 time_ms=71.0/27.8 peak_kib=492.2/559.0
+pairs-256 steps=16 width=1 factors=+143/-15 rows=12288/828 supports=10240/715 checks=8192/572 buckets=271/3825 equal=15 decomp=256 plans=15 time_ms=98.6/30.9 peak_kib=687.6/769.2
+chain-256 steps=16 width=1 factors=+270/-15 rows=16352/1082 supports=20400/1350 checks=16320/1080 buckets=271/3825 equal=15 decomp=256 plans=15 time_ms=141.7/62.5 peak_kib=770.6/890.0
+chain-first-256 steps=16 width=1 factors=+270/-15 rows=16352/1082 supports=20400/1350 checks=16320/1080 buckets=271/3825 equal=15 decomp=256 plans=15 time_ms=139.4/56.0 peak_kib=770.6/889.8
+pairs-512 steps=16 width=1 factors=+271/-15 rows=24576/1596 supports=20480/1355 checks=16384/1084 buckets=527/7665 equal=15 decomp=512 plans=15 time_ms=189.1/59.8 peak_kib=1171.8/1394.7
+chain-512 steps=16 width=1 factors=+526/-15 rows=32736/2106 supports=40880/2630 checks=32704/2104 buckets=527/7665 equal=15 decomp=512 plans=15 time_ms=305.6/123.2 peak_kib=1333.6/1591.4
+chain-first-512 steps=16 width=1 factors=+526/-15 rows=32736/2106 supports=40880/2630 checks=32704/2104 buckets=527/7665 equal=15 decomp=512 plans=15 time_ms=500.3/127.1 peak_kib=1333.6/1590.8
+join-split-128 steps=16 width=1 factors=+134/-7 rows=8144/614 supports=10120/670 checks=8096/596 buckets=158/1890 equal=15 decomp=2048 plans=0 time_ms=147.1/34.8 peak_kib=491.9/565.9
+grid-2x2 steps=8 width=2 factors=+11/-7 rows=176/176 supports=160/55 checks=208/208 buckets=32/0 equal=0 decomp=4 plans=7 time_ms=1.2/1.7 peak_kib=63.7/69.7
+grid-4x4 steps=8 width=4 factors=+31/-7 rows=2032/1640 supports=960/155 checks=2800/2114 buckets=93/35 equal=0 decomp=16 plans=7 time_ms=12.2/9.7 peak_kib=332.1/361.6
+grid-6x6 steps=8 width=6 factors=+67/-7 rows=10992/6344 supports=2400/335 checks=12944/4292 buckets=134/154 equal=0 decomp=36 plans=7 time_ms=60.9/34.3 peak_kib=1043.9/1015.5
+pipeline mode pairs reading_pairs rows supports checks median_ms peak_kib
+Иван увидел человека с дорогим биноклем. steps=7 width=2 factors=+41/-10 rows=315/265 supports=649/503 checks=597/511 buckets=25/17 equal=0 decomp=29 plans=0 time_ms=5.0/5.8 peak_kib=132.4/139.5
+batch 35 180 315 649 597 7.207 153.2
+pairs 15 80 315 649 597 6.204 152.79
+incremental 15 80 265 503 511 5.529 173.12
+Мать любит дочь. steps=4 width=1 factors=+16/-4 rows=69/61 supports=146/118 checks=120/110 buckets=14/2 equal=0 decomp=16 plans=0 time_ms=1.2/1.3 peak_kib=41.4/53.4
+batch 4 20 69 146 120 1.713 54.49
+pairs 3 16 69 146 120 3.849 54.02
+incremental 3 16 61 118 110 1.892 68.06
+Книгу Марии передал Иван. steps=5 width=2 factors=+23/-6 rows=176/103 supports=272/196 checks=318/185 buckets=14/6 equal=0 decomp=20 plans=0 time_ms=2.1/2.4 peak_kib=71.5/72.5
+batch 10 56 176 272 318 3.647 89.88
+pairs 6 30 176 272 318 3.378 88.33
+incremental 6 30 103 196 185 3.512 91.94
+Зелёный карандаш художник положил на высокую полку. steps=8 width=4 factors=+53/-14 rows=1475/1088 supports=1178/859 checks=2755/2112 buckets=36/22 equal=0 decomp=39 plans=0 time_ms=15.9/13.9 peak_kib=287.7/292.8
+batch 56 352 1475 1178 2755 17.942 325.32
+pairs 21 160 1475 1178 2755 19.454 324.48
+incremental 21 160 1088 859 2112 17.291 341.92
+К хорошему врачу пришёл пациент. steps=6 width=2 factors=+30/-9 rows=142/80 supports=301/195 checks=292/166 buckets=15/9 equal=0 decomp=24 plans=0 time_ms=3.1/2.6 peak_kib=75.0/78.7
+batch 20 60 142 301 292 3.519 91.25
+pairs 10 28 142 301 292 4.987 90.02
+incremental 10 28 80 195 166 3.614 96.89
+Рабочий открыл тяжёлую дверь ключом. steps=6 width=2 factors=+25/-7 rows=133/57 supports=252/137 checks=187/83 buckets=12/17 equal=0 decomp=25 plans=0 time_ms=2.1/1.8 peak_kib=63.6/65.3
+batch 20 102 133 252 187 3.12 85.12
+pairs 10 48 133 252 187 4.42 78.96
+incremental 10 48 57 137 83 2.643 86.59
+Маленькая девочка быстро открыла окно. steps=6 width=2 factors=+30/-9 rows=142/78 supports=309/206 checks=252/134 buckets=17/12 equal=0 decomp=26 plans=0 time_ms=4.1/2.9 peak_kib=72.6/77.1
+batch 20 96 142 309 252 3.817 90.25
+pairs 10 50 142 309 252 2.933 88.12
+incremental 10 50 78 206 134 3.007 99.11
+Старый учитель читал интересную книгу. steps=6 width=2 factors=+26/-8 rows=126/62 supports=251/155 checks=194/102 buckets=13/13 equal=0 decomp=20 plans=0 time_ms=1.8/1.8 peak_kib=63.3/64.7
+batch 20 60 126 251 194 4.237 77.46
+pairs 10 28 126 251 194 7.446 76.55
+incremental 10 28 62 155 102 2.844 83.62
+На столе лежала красная папка. steps=6 width=2 factors=+32/-9 rows=169/95 supports=360/241 checks=313/179 buckets=17/13 equal=0 decomp=30 plans=0 time_ms=5.3/2.6 peak_kib=80.6/82.9
+batch 20 102 169 360 313 5.206 97.23
+pairs 10 48 169 360 313 4.213 95.79
+incremental 10 48 95 241 179 3.567 101.55
+Сестра подарила брату новый велосипед. steps=6 width=2 factors=+25/-7 rows=102/66 supports=255/157 checks=164/92 buckets=12/13 equal=0 decomp=20 plans=0 time_ms=3.6/2.1 peak_kib=60.1/64.2
+batch 20 64 102 255 164 3.371 77.83
+pairs 10 38 102 255 164 2.513 75.85
+incremental 10 38 66 157 92 2.493 87.88
+Вчера охотник заметил следы волка. steps=6 width=2 factors=+32/-7 rows=225/201 supports=539/443 checks=407/355 buckets=18/8 equal=0 decomp=26 plans=0 time_ms=5.2/4.5 peak_kib=102.3/114.8
+batch 20 74 225 539 407 4.597 122.64
+pairs 10 48 225 539 407 5.568 122.35
+incremental 10 48 201 443 355 6.504 141.84
+Летом дети часто играли в саду. steps=7 width=2 factors=+42/-11 rows=244/194 supports=597/451 checks=395/329 buckets=26/12 equal=0 decomp=27 plans=0 time_ms=4.1/4.9 peak_kib=106.8/115.5
+batch 35 190 244 597 395 6.752 126.95
+pairs 15 80 244 597 395 6.232 126.48
+incremental 15 80 194 451 329 6.865 146.66
+retained_kib 128 168.5 188.8 188.8 188.8
+retained_kib 256 342.5 382.7 382.7 382.7
+retained_kib 512 700.6 780.7 810.0 810.0
