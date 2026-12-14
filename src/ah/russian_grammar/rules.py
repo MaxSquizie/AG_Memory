@@ -107,6 +107,13 @@ def preposition_reading(lemma: str, role: str) -> Reading:
     return Reading(lemma, role, None, None, None, None, None, False)
 
 
+def prepositional_form(preposition, pos, case, number, animacy, person, grammemes):
+    if preposition == 'в' and case == 'nomn' and (number != 'plur' or (pos == 'NOUN' and animacy != 'anim')):
+        return False
+    return not (pos == 'NPRO' and person == '3per' and 'Af-p' not in grammemes
+                and (case != 'datv' or preposition in {'к', 'по'}))
+
+
 @lru_cache(maxsize=4096)
 def readings(surface: str, preposition: str | None = None) -> tuple[Reading, ...]:
     result = []
@@ -120,17 +127,12 @@ def readings(surface: str, preposition: str | None = None) -> tuple[Reading, ...
         if preposition is not None:
             if tag.case not in (GOVERNMENT.get(preposition) or CASE_NAMES):
                 continue
-            # The nominative-shaped complement of в (идти в гости) is animate plural.
-            if preposition == 'в' and tag.case == 'nomn' and (
-                    tag.number != 'plur' or (tag.POS == 'NOUN' and tag.animacy != 'anim')):
+            if not prepositional_form(preposition, tag.POS, tag.case, tag.number,
+                                      tag.animacy, tag.person, tag.grammemes):
                 continue
             if tag.POS == 'ADJF' and 'Apro' not in tag:
                 role = 'group_attribute'
             elif tag.POS in {'NOUN', 'NPRO'}:
-                # Dative derivative prepositions can take the plain pronoun (благодаря ему).
-                if (tag.POS == 'NPRO' and tag.person == '3per' and 'Af-p' not in tag
-                        and (tag.case != 'datv' or preposition in {'к', 'по'})):
-                    continue
                 role = 'governed'
             else:
                 continue
