@@ -31,7 +31,7 @@ class TestObservationRetraction(unittest.TestCase):
         self.assertEqual(res["superseded_nodes"], ["p"])
         self.assertEqual(res["retracted_assertions"], ["A1"])
         self.assertEqual(res["closed_reports"], ["R"])
-        self.assertEqual(led.observations["O1"].status, "RETRACTED")
+        self.assertEqual(led.observations["O1", 0].status, "RETRACTED")
         self.assertEqual(led.assertions["A1"].status, "RETRACTED")
         self.assertEqual(r.closed_by, "RETRACTION")
 
@@ -40,7 +40,7 @@ class TestObservationRetraction(unittest.TestCase):
         led = _ledger(Node("p", "N", True), Node("m", "G", True))
         g = led.graph
         g.add_root_support("p", "O", tag=("O3", 0), record_id="sp")          # p grounded by O3
-        rd = g.add_derived_support("m", "AND_ELIMINATION", ["p"], ("O2", 0), "rd1")  # m derived from p, tagged O2
+        rd = g.add_derived_support("m", "AND_ELIMINATION", ["sp"], ("O2", 0), "rd1")  # m derived from p, tagged O2
         led.register_observation("O3")
         led.register_observation("O2")
         led.add_assertion("A2", ("O2", 0), "m", rd.record_id)
@@ -51,7 +51,7 @@ class TestObservationRetraction(unittest.TestCase):
 
         self.assertEqual(res["retracted_assertions"], [])  # A2 is grounded by O2, not retracted
         self.assertEqual(led.assertions["A2"].status, "LIVE")   # two-level: no RETRACTED write on path death
-        self.assertEqual(led.observations["O3"].status, "RETRACTED")
+        self.assertEqual(led.observations["O3", 0].status, "RETRACTED")
         self.assertFalse(led.effective_visibility("A2"))  # but the path is dead -> not effectively visible
         self.assertEqual(r.closed_by, "RETRACTION")
 
@@ -116,7 +116,7 @@ class TestSupersede(unittest.TestCase):
 
         closed = led.supersede_observation("O5")
 
-        self.assertEqual(led.observations["O5"].status, "SUPERSEDED")   # distinct from RETRACTED
+        self.assertEqual(led.observations["O5", 0].status, "SUPERSEDED")   # distinct from RETRACTED
         self.assertEqual(led.assertions["A1"].status, "SUPERSEDED")
         self.assertEqual(closed, ["R"])
 

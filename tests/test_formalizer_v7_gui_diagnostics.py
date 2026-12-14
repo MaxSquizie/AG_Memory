@@ -78,6 +78,11 @@ class BoundedFixtureBackend:
     selection_reply_format = 'JSON_V1'
 
     def generate(self, prompt, **kwargs):
+        if "closed set):\n" in prompt:
+            options = prompt.split("closed set):\n", 1)[1].split("\nTask:", 1)[0].splitlines()
+            matches = [line.partition(". ")[0] for line in options if line.startswith(("ASSERTION. ", "SLEEP:"))]
+            assert len(matches) == 1
+            return json.dumps({"outcome": "ONE_SELECTED", "selected": matches})
         data = json.loads(prompt)
         anchors = {t['text']: t['id'] for t in data['tokens']}
         return json.dumps({'hypotheses': [{'local_id': 'native-gui-fixture',

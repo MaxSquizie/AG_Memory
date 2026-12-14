@@ -30,13 +30,15 @@ def test_unresolved_is_resolution_only(native):
 
 def test_synthetic_state_without_observation_cannot_invent_o(native):
     state,_=invoke(native)
-    for d in state.decisions.values():
-        if d.candidates:
-            d.selected=d.candidates[:1];d.outcome='RESOLVED'
-    state.observation={};state.source_uid='synthetic'
-    rep=run_from_state(state,native[0],native[1],release=native[2],run_id='synthetic',version=1)
+    state.observation.pop('text')
+    rep=run_from_state(state,native[0],native[1],release=native[2],observation_id='synthetic',run_id='synthetic',version=1)
     assert not rep.applied and not rep.committed_fragments
     assert any('COND_5' in d for d in rep.diagnostics)
+    state.observation={}
+    state.source_uid='no-evidence'
+    rep=run_from_state(state,native[0],native[1],release=native[2],run_id='no-evidence',version=1)
+    assert not rep.applied and not rep.committed_fragments
+    assert any('MORPHOLOGY_USE_UNGROUNDED' in d for d in rep.diagnostics)
 
 def test_foreign_owner_blocks(native):
     from ah.formalizer.v7_pipeline import _observation

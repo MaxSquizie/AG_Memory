@@ -117,10 +117,10 @@ class TestTerminalOutcome(unittest.TestCase):
     def test_applied(self):
         self.assertIs(select_terminal_outcome(admitted_at_head=True, superseded=False), TerminalOutcome.APPLIED)
 
-    def test_conflict_admission(self):
+    def test_non_head_batch_waits_for_admission(self):
         self.assertIs(
             select_terminal_outcome(admitted_at_head=False, superseded=False),
-            TerminalOutcome.REJECTED_CONFLICT_ADMISSION,
+            TerminalOutcome.PENDING_ADMISSION_ORDER,
         )
 
     def test_stale_superseded(self):
