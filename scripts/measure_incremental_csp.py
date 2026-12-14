@@ -13,8 +13,16 @@ from ah.incremental.prefix_pairs import PrefixPairs
 from ah.incremental.separators import solve
 
 
+def relation(solution):
+    return solution._fixed, {
+        bucket.variable: (bucket.separator, bucket.rows, bucket.message.counts)
+        for bucket in solution._buckets
+    }
+
+
 def verify(left, right, *, enumerate_limit=100):
     assert (left.exists, left.count, left.supports()) == (right.exists, right.count, right.supports())
+    assert relation(left) == relation(right)
     if left.count <= enumerate_limit:
         assert {frozenset(row.items()) for row in left.enumerate()} == {
             frozenset(row.items()) for row in right.enumerate()
@@ -132,6 +140,7 @@ def series(size, connected, *, near_start=False):
 
 
 def language():
+    print("pipeline mode pairs reading_pairs rows supports checks median_ms peak_kib", flush=True)
     texts = (
         "Иван увидел человека с дорогим биноклем.",
         "Мать любит дочь.",
@@ -139,17 +148,77 @@ def language():
         "Зелёный карандаш художник положил на высокую полку.",
         "К хорошему врачу пришёл пациент.",
         "Рабочий открыл тяжёлую дверь ключом.",
+        "Маленькая девочка быстро открыла окно.",
+        "Старый учитель читал интересную книгу.",
+        "На столе лежала красная папка.",
+        "Сестра подарила брату новый велосипед.",
+        "Вчера охотник заметил следы волка.",
+        "Летом дети часто играли в саду.",
     )
     for text in texts:
-        steps = []
-        prefix = PrefixPairs()
-        for token in occurrences(text):
-            prefix.append(token)
-            compiled = compile_prefix(prefix)
-            steps.append((compiled.domains, compiled.factors))
-        compiled = compile_prefix(prefix, closed=True)
-        steps.append((compiled.domains, compiled.factors))
-        report(f"{text} pairs={prefix.pair_checks} reading_pairs={prefix.reading_checks}", steps)
+        tokens = occurrences(text)
+        cold = list(stream(tokens, False))
+        warm = list(stream(tokens, True))
+        for (d1, f1), (d2, f2) in zip(cold, warm, strict=True):
+            assert d1 == d2 and list(map(factor_key, f1)) == list(map(factor_key, f2))
+        report(text, warm)
+        for mode in ("batch", "pairs", "incremental"):
+            times = []
+            peaks = []
+            for _ in range(5):
+                start = perf_counter()
+                totals = pipeline(tokens, mode)
+                times.append(perf_counter() - start)
+            for _ in range(3):
+                collect()
+                tracemalloc.start()
+                try:
+                    assert totals == pipeline(tokens, mode)
+                    peaks.append(tracemalloc.get_traced_memory()[1])
+                finally:
+                    tracemalloc.stop()
+            print(mode, *totals, round(median(times)*1000, 3), round(median(peaks)/1024, 2), flush=True)
+
+
+def stream(tokens, reuse, stats=None):
+    prefix = PrefixPairs()
+    for end, token in enumerate(tokens, 1):
+        if not reuse:
+            prefix = PrefixPairs()
+            for previous in tokens[:end-1]:
+                prefix.append(previous)
+        prefix.append(token)
+        if stats is not None and (not reuse or end == len(tokens)):
+            stats[0] += prefix.pair_checks
+            stats[1] += prefix.reading_checks
+        compiled = compile_prefix(prefix)
+        yield compiled.domains, compiled.factors
+    compiled = compile_prefix(prefix, closed=True)
+    yield compiled.domains, compiled.factors
+
+
+def pipeline(tokens, mode):
+    stats = [0, 0]
+    solver = incremental_solver() if mode == "incremental" else solve
+    totals = run(stream(tokens, mode != "batch", stats), solver)
+    return *stats, totals["rows"], totals["supports"], totals["checks"]
+
+
+def retention():
+    for size in (128, 256, 512):
+        engine = IncrementalSolver()
+        steps = series(size, True, near_start=True)
+        samples = []
+        tracemalloc.start()
+        try:
+            for index in range(129):
+                engine.solve(*steps[index % len(steps)])
+                if index in (0, 16, 64, 128):
+                    collect()
+                    samples.append(round(tracemalloc.get_traced_memory()[0]/1024, 1))
+            print("retained_kib", size, *samples, flush=True)
+        finally:
+            tracemalloc.stop()
 
 
 def topology_series():
@@ -190,6 +259,7 @@ def main():
     for size in (2, 4, 6):
         width_series(size)
     language()
+    retention()
 
 
 if __name__ == "__main__":
