@@ -47,6 +47,18 @@ def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_
     assert parent.candidates(target, text, 0) == (candidates, receipts)
     parent.reader = origin.fork("unbound")
     assert parent.resolve(target, text, 0, None)[0] == ()
+    from ah.formalizer.v7_pipeline import _observation, interpret_full
+    from ah.formalizer.selection_protocol import load_decision_schema
+    from ah.incremental.ir_compiler import FrontierGrammar
+    raw = {"coreference_sources":tags,"source_id":"target"}
+    with pytest.raises(ValueError,match="COREF_SOURCE_INVALID"):
+        _observation(text,version=1,raw_input=raw)
+    _, result = interpret_full(text[:-1],load_decision_schema(),NativeSelector(),store,binding,
+                               release=release,grammar=FrontierGrammar(target),raw_input=raw)
+    snapshot = binding.input_snapshot(result.observation_id,1)
+    assert result.applied and snapshot["coreference_sources"]==tags
+    assert entity in {row["entity_ref"] for row in snapshot["coreference_context"]}
+    assert store.ledger.data["nodes"][result.node_refs[0]]["actants"]["SUBJECT"]!=entity
 
 
 def test_x_revision_preserves_history_and_loses_projection_on_retraction(tmp_path):

@@ -23,7 +23,7 @@ class InterpretationReport:
     node_refs: tuple[str,...]=()
 
 
-def _observation(text,*,version,observation_id=None,raw_input=None,context_facts=()):
+def _observation(text,*,version,observation_id=None,raw_input=None,context_facts=(),incremental=False):
     raw=dict(raw_input or {})
     if raw.get('clarification_channel','AVAILABLE') not in {'AVAILABLE','UNAVAILABLE'}:
         raise ValueError('CLARIFICATION_CHANNEL_INVALID')
@@ -76,7 +76,7 @@ def _observation(text,*,version,observation_id=None,raw_input=None,context_facts
     if not isinstance(source_scope,list) or len(source_scope)>16 or any(not isinstance(s,str) or not s for s in source_scope): raise ValueError('QUERY_SOURCE_SCOPE_INVALID')
     if 'goal_request' in raw and not isinstance(raw['goal_request'],dict): raise ValueError('QUERY_REQUEST_INVALID')
     sources=raw.get('coreference_sources',[])
-    if (not isinstance(sources,list) or len(sources)>128
+    if (not isinstance(sources,list) or (not incremental and len(sources)>128)
             or any(not isinstance(t,list) or len(t)!=2 or not isinstance(t[0],str) or not t[0] or type(t[1]) is not int or t[1]<1 for t in sources)
             or len({tuple(t) for t in sources})!=len(sources)):
         raise ValueError('COREF_SOURCE_INVALID')
@@ -128,7 +128,7 @@ def run_from_state(state,store,binding,*,schema=None,run_id=None,version=1,obser
 
 def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts=(),run_id=None,version=1,observation_id=None,template_map=None,registry=None,policy=None,release=None,raw_input=None,ignition=None,structure_mode='region_probes',grammar=None):
     if release is not None: release.assert_integrity()
-    observation=_observation(text,version=version,observation_id=observation_id,raw_input=raw_input,context_facts=context_facts)
+    observation=_observation(text,version=version,observation_id=observation_id,raw_input=raw_input,context_facts=context_facts,incremental=grammar is not None)
     if structure_mode not in {'region_probes','legacy_proposal'}: raise ValueError('STRUCTURAL_CONTRACT_INVALID')
     if grammar is not None:
         observation['frontier_evidence'] = grammar.evidence()
@@ -194,7 +194,7 @@ def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts
             observation['attention_context_base']=freeze_attention_base(store,ignition)
         elif observation.get('coreference_sources'):
             from .coreference import freeze_context
-            observation['coreference_context']=freeze_context(store,release,observation['coreference_sources'])
+            observation['coreference_context']=freeze_context(store,release,observation['coreference_sources'],incremental=grammar is not None)
     snapshot=digest([observation,{'snapshot_id':release.sha256,'release_version':release.manifest['version']} if release else {}])
     from .run_binding import InputConflict
     try: acquired=binding.acquire(run_id,obs,version,snapshot_hash=snapshot,snapshot_data=observation)

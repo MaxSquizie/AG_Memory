@@ -168,11 +168,12 @@ def prepare_references(state, release):
             event_rules=[r for r in policy['event_anaphora_rules'] if re.fullmatch(r['pattern'],ev.span,re.I)]
             roles={f.semantic.get('proposed_roles',{}).get(tid) for f in state.frames if tid in f.argument_token_refs}
             event_rules=[r for r in event_rules if set(r['role_ids']) & roles]
+            window=len(state.evidence) if state.observation.get('structural_contract')=='incremental' else policy['window_size']
             local=[]
             for antecedent in sorted(arguments,key=lambda t:evidence[t].start):
                 a=evidence[antecedent]
                 if a.token_id==tid or not any(v.pos=='NOUN' for v in a.variants) or any(v.pos=='NPRO' for v in a.variants): continue
-                if sum(1 for x in state.evidence if min(a.start,ev.start)<=x.start<max(a.start,ev.start))>policy['window_size']: continue
+                if sum(1 for x in state.evidence if min(a.start,ev.start)<=x.start<max(a.start,ev.start))>window: continue
                 units=[f.semantic.get('lexical_units',{}).get(antecedent,{}) for f in state.frames if antecedent in f.argument_token_refs]
                 unit=units[0] if units else {}
                 mention=unit.get('mention_ref',antecedent)
@@ -185,7 +186,7 @@ def prepare_references(state, release):
                     'local_anchor_ref':antecedent})
             from .bound_references import candidates as bound_candidates
             from .group_references import candidates as group_candidates
-            for candidate in [*context,*local,*bound_candidates(state,tid),*group_candidates(state,tid,policy['window_size'])]:
+            for candidate in [*context,*local,*bound_candidates(state,tid),*group_candidates(state,tid,window)]:
                 if candidate.get('reference_kind')=='EVENT':
                     if event_rules and not any((not r.get('template_refs') or candidate['template_ref'] in r['template_refs'])
                                and (not r.get('temporal_modes') or candidate['temporal_mode'] in r['temporal_modes']) for r in event_rules):

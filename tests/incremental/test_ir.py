@@ -131,6 +131,10 @@ def test_relative_event_time_is_local_to_answer(tmp_path):
     release, _ = sign_test_release(m)
     d = Driver()
     d.process("Что ты читал?", Turn("q", "A", "B"))
+    unanchored = d.process("Книгу, которую Иван вчера купил.", Turn("u","B","A",reply_to="q"))[-1]
+    state, rejected = commit_answer(d,unanchored,store,binding,release,NativeSelector())
+    assert not rejected.applied and not store.ledger.f_visible()
+    assert any(i.code=="INTERVAL_BOUNDARY_UNKNOWN" for i in state.diagnostics)
     step = d.process(
         "Книгу, которую Иван вчера купил.",
         Turn("r", "B", "A", reply_to="q", time_anchor="2026-12-14T12:00:00+03:00"),
