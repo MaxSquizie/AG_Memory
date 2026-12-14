@@ -37,6 +37,13 @@ def clause(prefix, indices, keys, version):
 
 def compose(prefix, keys, version):
     domains = prefix.domains
+    conjunction = marker(domains[0], "а", "CONJ")
+    if conjunction and any(any(finite(v) for v in group) for group in domains[1:]):
+        part = clause(prefix, list(range(1, len(domains))), keys, version)
+        if part:
+            local, edges, root = part
+            if any(a.label == "nsubj" for a in edges):
+                return Reading((conjunction, *local.values()), edges, (root,), ()), Scope("ATOM", (0,), (root,))
     if len(domains) == 3 and prefix.tokens[1].surface in {"—", "–", "-"}:
         left, right = ([v for v in domains[i] if v.pos == "NOUN" and v.case == "nomn"] for i in (0, 2))
         if (len(left) == len(right) == len(domains[1]) == 1 and "Name" in left[0].grammemes

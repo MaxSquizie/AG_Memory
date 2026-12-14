@@ -1,0 +1,1712 @@
+{
+  "legacy_sha": "e8a8f2c28b7366cf0af011ded5ba749f89bcc548",
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "versions": {
+    "pymorphy3": "2.0.6",
+    "pymorphy3-dicts-ru": "2.4.417150.4580142"
+  },
+  "command": [
+    "/workspace/scratch/aa2625b45f22/p03-venv/bin/python",
+    "../prototype/experiments/constraint_composition_v1/pairwise_contract/compare_morphology.py",
+    "--legacy-root",
+    "../baseline",
+    "--output",
+    "docs/evidence/incremental/regressions.json"
+  ],
+  "limits": {
+    "product": 200000,
+    "legacy_seconds": 3
+  },
+  "data_sha256": {
+    "regressions.tsv": "d36a56b4af524925726632ef77473563ec08dd34fd656514daadbc4c55b8d403",
+    "bare_government.tsv": "7a5cb648b0c3c74723c54def57b0bf9933236b0d790d3253b234792f1450a8ed",
+    "bare_roles.tsv": "768c539ae96f054bfc4862c6f703cc3fd7b6fbf3d6e0d2d77d09eb8dff6c85c4",
+    "compare_morphology.py": "5f59dc7b9f0b3026350702dcbe01036f1dbaf9ca69b42bfdb3500c98be9a2421",
+    "pair_smoke.py": "f6225533745b57760d25d44e263a03106deba37ed5c456ce58e5a9b9694a3539",
+    "comparison_support.py": "4c8169b67da3c4c680bc9e0cb596595c9f6b107344f35f890b9f890a9a59e551",
+    "evaluation_contract.py": "bc253bcd2c6f8d38dfa786632fbe6fada4330d081f98e0ce21c534e25ee61cdb"
+  },
+  "selection": "fixed_dev_regressions",
+  "summary": {
+    "total": 9,
+    "outcomes": {
+      "BOTH_EMPTY": 2,
+      "MATCH_NONEMPTY": 7
+    },
+    "comparable_nonempty_union": 7,
+    "agreement_nonempty": 1.0,
+    "agreement_nonempty_over_all": 0.7777777777777778,
+    "both_empty": 2,
+    "incomparable": 0,
+    "agreement_nonempty_wilson95": [
+      0.6456695649333126,
+      1.0
+    ],
+    "agreement_nonempty_over_all_wilson95": [
+      0.45258896910698887,
+      0.9367748928821533
+    ]
+  },
+  "before_summary": {
+    "total": 9,
+    "outcomes": {
+      "BOTH_EMPTY": 2,
+      "INCOMPARABLE": 2,
+      "MATCH_NONEMPTY": 5
+    },
+    "comparable_nonempty_union": 5,
+    "agreement_nonempty": 1.0,
+    "agreement_nonempty_over_all": 0.5555555555555556,
+    "both_empty": 2,
+    "incomparable": 2,
+    "agreement_nonempty_wilson95": [
+      0.5655175352168251,
+      1.0
+    ],
+    "agreement_nonempty_over_all_wilson95": [
+      0.26665129349549305,
+      0.8112214789023355
+    ]
+  },
+  "before_after": [
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "text": "Иван читает новую книгу",
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "text": "Новую книгу читает Иван",
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "text": "Иван читает книгу новую",
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "text": "Иван читает новую книгу?",
+      "before_outcome": "INCOMPARABLE",
+      "before_projection_reason": "TREE_ALIGNMENT",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "text": "Книгу новую Иван читает.",
+      "before_outcome": "INCOMPARABLE",
+      "before_projection_reason": "TREE_ALIGNMENT",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_two_cases_two_subjects_and_repeated_surface",
+      "text": "Мать любит дочь",
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_two_cases_two_subjects_and_repeated_surface",
+      "text": "Мать любит мать",
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_outside_fragment_never_returns_a_partial_tree",
+      "text": "Иван читает новое книгу",
+      "before_outcome": "BOTH_EMPTY",
+      "before_projection_reason": "",
+      "outcome": "BOTH_EMPTY",
+      "projection_reason": ""
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_outside_fragment_never_returns_a_partial_tree",
+      "text": "Иван пришли",
+      "before_outcome": "BOTH_EMPTY",
+      "before_projection_reason": "",
+      "outcome": "BOTH_EMPTY",
+      "projection_reason": ""
+    }
+  ],
+  "by_class_before": {
+    "regression": {
+      "total": 9,
+      "outcomes": {
+        "BOTH_EMPTY": 2,
+        "INCOMPARABLE": 2,
+        "MATCH_NONEMPTY": 5
+      },
+      "comparable_nonempty_union": 5,
+      "agreement_nonempty": 1.0,
+      "agreement_nonempty_over_all": 0.5555555555555556,
+      "both_empty": 2,
+      "incomparable": 2,
+      "agreement_nonempty_wilson95": [
+        0.5655175352168251,
+        1.0
+      ],
+      "agreement_nonempty_over_all_wilson95": [
+        0.26665129349549305,
+        0.8112214789023355
+      ]
+    }
+  },
+  "by_class": {
+    "regression": {
+      "total": 9,
+      "outcomes": {
+        "BOTH_EMPTY": 2,
+        "MATCH_NONEMPTY": 7
+      },
+      "comparable_nonempty_union": 7,
+      "agreement_nonempty": 1.0,
+      "agreement_nonempty_over_all": 0.7777777777777778,
+      "both_empty": 2,
+      "incomparable": 0,
+      "agreement_nonempty_wilson95": [
+        0.6456695649333126,
+        1.0
+      ],
+      "agreement_nonempty_over_all_wilson95": [
+        0.45258896910698887,
+        0.9367748928821533
+      ]
+    }
+  },
+  "records": [
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "classes": [
+        "regression"
+      ],
+      "text": "Иван читает новую книгу",
+      "words": [
+        "Иван",
+        "читает",
+        "новую",
+        "книгу"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual femn,sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 6,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 12,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            3,
+            "amod"
+          ],
+          [
+            3,
+            1,
+            "obj"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            3,
+            "amod"
+          ],
+          [
+            3,
+            1,
+            "obj"
+          ]
+        ]
+      ],
+      "legacy_status": "PARSED_FRAGMENT",
+      "legacy_reason": "SIMPLE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Иван",
+        "читает",
+        "новую",
+        "книгу"
+      ],
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "classes": [
+        "regression"
+      ],
+      "text": "Новую книгу читает Иван",
+      "words": [
+        "Новую",
+        "книгу",
+        "читает",
+        "Иван"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual femn,sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 6,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 12,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "amod"
+          ],
+          [
+            1,
+            2,
+            "obj"
+          ],
+          [
+            2,
+            -1,
+            "root"
+          ],
+          [
+            3,
+            2,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "amod"
+          ],
+          [
+            1,
+            2,
+            "obj"
+          ],
+          [
+            2,
+            -1,
+            "root"
+          ],
+          [
+            3,
+            2,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy_status": "PARSED_FRAGMENT",
+      "legacy_reason": "SIMPLE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Новую",
+        "книгу",
+        "читает",
+        "Иван"
+      ],
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "classes": [
+        "regression"
+      ],
+      "text": "Иван читает книгу новую",
+      "words": [
+        "Иван",
+        "читает",
+        "книгу",
+        "новую"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual femn,sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 6,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 12,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ],
+          [
+            3,
+            2,
+            "amod"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ],
+          [
+            3,
+            2,
+            "amod"
+          ]
+        ]
+      ],
+      "legacy_status": "PARSED_FRAGMENT",
+      "legacy_reason": "SIMPLE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Иван",
+        "читает",
+        "книгу",
+        "новую"
+      ],
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "classes": [
+        "regression"
+      ],
+      "text": "Иван читает новую книгу?",
+      "words": [
+        "Иван",
+        "читает",
+        "новую",
+        "книгу"
+      ],
+      "terminal_ignored_for_syntax": "?",
+      "domains": [
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual femn,sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 6,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 12,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            3,
+            "amod"
+          ],
+          [
+            3,
+            1,
+            "obj"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            3,
+            "amod"
+          ],
+          [
+            3,
+            1,
+            "obj"
+          ]
+        ]
+      ],
+      "legacy_status": "PARSED_FRAGMENT",
+      "legacy_reason": "SIMPLE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Иван",
+        "читает",
+        "новую",
+        "книгу"
+      ],
+      "before_outcome": "INCOMPARABLE",
+      "before_projection_reason": "TREE_ALIGNMENT",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_source_order_preserves_links",
+      "classes": [
+        "regression"
+      ],
+      "text": "Книгу новую Иван читает.",
+      "words": [
+        "Книгу",
+        "новую",
+        "Иван",
+        "читает"
+      ],
+      "terminal_ignored_for_syntax": ".",
+      "domains": [
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual femn,sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 6,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 12,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            3,
+            "obj"
+          ],
+          [
+            1,
+            0,
+            "amod"
+          ],
+          [
+            2,
+            3,
+            "nsubj"
+          ],
+          [
+            3,
+            -1,
+            "root"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            3,
+            "obj"
+          ],
+          [
+            1,
+            0,
+            "amod"
+          ],
+          [
+            2,
+            3,
+            "nsubj"
+          ],
+          [
+            3,
+            -1,
+            "root"
+          ]
+        ]
+      ],
+      "legacy_status": "PARSED_FRAGMENT",
+      "legacy_reason": "SIMPLE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Книгу",
+        "новую",
+        "Иван",
+        "читает"
+      ],
+      "before_outcome": "INCOMPARABLE",
+      "before_projection_reason": "TREE_ALIGNMENT",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_two_cases_two_subjects_and_repeated_surface",
+      "classes": [
+        "regression"
+      ],
+      "text": "Мать любит дочь",
+      "words": [
+        "Мать",
+        "любит",
+        "дочь"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,nomn",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "любить",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "дочь",
+            "pos": "NOUN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,nomn",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "дочь",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 4,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 16,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 2,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ]
+        ],
+        [
+          [
+            0,
+            1,
+            "obj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ]
+        ],
+        [
+          [
+            0,
+            1,
+            "obj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy_status": "AMBIGUOUS",
+      "legacy_reason": "OPEN_CHOICE",
+      "legacy_probes": 1,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Мать",
+        "любит",
+        "дочь"
+      ],
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_two_cases_two_subjects_and_repeated_surface",
+      "classes": [
+        "regression"
+      ],
+      "text": "Мать любит мать",
+      "words": [
+        "Мать",
+        "любит",
+        "мать"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,nomn",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,accs",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "любить",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,nomn",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "мать",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,femn sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 4,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 16,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 2,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ]
+        ],
+        [
+          [
+            0,
+            1,
+            "obj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy": [
+        [
+          [
+            0,
+            1,
+            "nsubj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "obj"
+          ]
+        ],
+        [
+          [
+            0,
+            1,
+            "obj"
+          ],
+          [
+            1,
+            -1,
+            "root"
+          ],
+          [
+            2,
+            1,
+            "nsubj"
+          ]
+        ]
+      ],
+      "legacy_status": "AMBIGUOUS",
+      "legacy_reason": "OPEN_CHOICE",
+      "legacy_probes": 1,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Мать",
+        "любит",
+        "мать"
+      ],
+      "before_outcome": "MATCH_NONEMPTY",
+      "before_projection_reason": "",
+      "outcome": "MATCH_NONEMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_outside_fragment_never_returns_a_partial_tree",
+      "classes": [
+        "regression"
+      ],
+      "text": "Иван читает новое книгу",
+      "words": [
+        "Иван",
+        "читает",
+        "новое",
+        "книгу"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "читать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "3",
+            "transitivity": "tran",
+            "raw_tag": "VERB,impf,tran sing,3per,pres,indc",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Neut",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual neut,sing,accs",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "новый",
+            "pos": "ADJ",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Neut",
+            "person": "",
+            "transitivity": "",
+            "raw_tag": "ADJF,Qual neut,sing,nomn",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "новое",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Neut",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,neut sing,accs",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "новое",
+            "pos": "NOUN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Neut",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,neut sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "книга",
+            "pos": "NOUN",
+            "case": "Acc",
+            "number": "Sing",
+            "gender": "Fem",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,inan,femn sing,accs",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 2,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 3,
+          "arc_equal": true,
+          "pairs": 3,
+          "reading_checks": 18,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 1,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 4,
+          "arc_equal": true,
+          "pairs": 6,
+          "reading_checks": 30,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [],
+      "legacy": [],
+      "legacy_status": "UNRESOLVED",
+      "legacy_reason": "NO_COMPLETE_CLAUSE",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Иван",
+        "читает",
+        "новое",
+        "книгу"
+      ],
+      "before_outcome": "BOTH_EMPTY",
+      "before_projection_reason": "",
+      "outcome": "BOTH_EMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "nodeid": "tests/test_russian_grammar.py::test_outside_fragment_never_returns_a_partial_tree",
+      "classes": [
+        "regression"
+      ],
+      "text": "Иван пришли",
+      "words": [
+        "Иван",
+        "пришли"
+      ],
+      "terminal_ignored_for_syntax": "",
+      "domains": [
+        [
+          {
+            "lemma": "иван",
+            "pos": "PROPN",
+            "case": "Nom",
+            "number": "Sing",
+            "gender": "Masc",
+            "person": "3",
+            "transitivity": "",
+            "raw_tag": "NOUN,anim,masc,Name sing,nomn",
+            "source": "dictionary"
+          }
+        ],
+        [
+          {
+            "lemma": "прислать",
+            "pos": "VERB",
+            "case": "",
+            "number": "Sing",
+            "gender": "",
+            "person": "",
+            "transitivity": "tran",
+            "raw_tag": "VERB,perf,tran sing,impr,excl",
+            "source": "dictionary"
+          },
+          {
+            "lemma": "прийти",
+            "pos": "VERB",
+            "case": "",
+            "number": "Plur",
+            "gender": "",
+            "person": "",
+            "transitivity": "intr",
+            "raw_tag": "VERB,perf,intr plur,past,indc",
+            "source": "dictionary"
+          }
+        ]
+      ],
+      "stages": [
+        {
+          "prefix": 1,
+          "arc_equal": true,
+          "pairs": 0,
+          "reading_checks": 0,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        },
+        {
+          "prefix": 2,
+          "arc_equal": true,
+          "pairs": 1,
+          "reading_checks": 4,
+          "status": "COMPLETE",
+          "assignment_equal": true,
+          "assignments": 0,
+          "oracle_equal": true
+        }
+      ],
+      "candidate": [],
+      "legacy": [],
+      "legacy_status": "UNRESOLVED",
+      "legacy_reason": "NO_PREFIX @5",
+      "legacy_probes": 0,
+      "projection_reason": "",
+      "candidate_reason": "",
+      "grammar_words": [
+        "Иван",
+        "пришли"
+      ],
+      "before_outcome": "BOTH_EMPTY",
+      "before_projection_reason": "",
+      "outcome": "BOTH_EMPTY",
+      "equal": true,
+      "missing": [],
+      "extra": []
+    }
+  ]
+}
