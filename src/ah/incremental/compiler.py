@@ -1,10 +1,11 @@
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import combinations, product
 
 from .constraints import Domains, Factor, TableFactor, Value, Variable
+from .incremental_solver import IncrementalSolver
 from .morphology import Morph
 from .prefix_pairs import Arc, PrefixPairs, finite
 from .separators import Solution, solve
@@ -45,8 +46,9 @@ class Compiled:
     versions: tuple[int, ...]
     diagnostics: tuple[Diagnostic, ...]
 
-    def solve(self) -> Solution:
-        return solve(self.domains, self.factors)
+    def solve(self, incremental: IncrementalSolver | None = None) -> Solution:
+        backend = solve if incremental is None else incremental.solve
+        return backend(self.domains, self.factors)
 
     def diagnose(self, solution: Solution) -> tuple[Diagnostic, ...]:
         if not solution.exists and not self.diagnostics:
@@ -68,9 +70,14 @@ class Compiled:
 class _Constraint:
     scope: tuple[Variable, ...]
     allows: Callable[..., bool]
+    parameters: tuple = ()
+
+    @property
+    def immutable_key(self) -> tuple:
+        return self.allows, self.parameters
 
     def supports(self, domains: Domains) -> bool:
-        return any(self.allows(*row) for row in product(*(domains[key] for key in self.scope)))
+        return any(self.allows(*row, *self.parameters) for row in product(*(domains[key] for key in self.scope)))
 
 
 def _head_index(value: Head) -> int | None:
@@ -87,6 +94,54 @@ def _slot(value: Head) -> tuple | None:
         if arc.rule == "bare_government":
             return arc.head, arc.rule, arc.dependent_reading.case
     return None
+
+
+def _has_depth(choice, depth):
+    return isinstance(choice, Attachment) == (depth > 0)
+
+
+def _head_reading_agrees(choice, form, head):
+    return _head_index(choice) != head or choice.arc.head_reading == form
+
+
+def _head_depth_agrees(choice, depth, parent_depth, head):
+    return _head_index(choice) != head or depth == parent_depth + 1
+
+
+def _different_slots(first, second, slot):
+    return _slot(first) != slot or _slot(second) != slot
+
+
+def _case_has_host(case, host, selected, closed):
+    if case not in selected:
+        return True
+    if host is Anchor.PENDING:
+        return not closed
+    return isinstance(host, Attachment) and host.marker == case.arc
+
+
+def _host_has_case(host, case, selected):
+    return host not in selected or case == Attachment(host.marker)
+
+
+def _modifier_matches(case, modifier, selected):
+    return case not in selected or (
+        isinstance(modifier, Attachment)
+        and modifier.arc.label == "amod"
+        and modifier.arc.head == case.arc.head
+    )
+
+
+def _member_in_group(choice, member, governed, dependent):
+    if choice not in governed:
+        return True
+    arc = choice.arc
+    group_end = choice.marker.dependent - 1 if choice.marker else dependent
+    return (
+        isinstance(member, Attachment)
+        and member.arc.label in {"nmod", "amod", "case"}
+        and arc.head <= member.arc.head <= group_end
+    )
 
 
 def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
@@ -107,6 +162,27 @@ def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
     return incoming
 
 
+def _depth_limits(incoming: list[list[Attachment]]) -> list[int]:
+    count = len(incoming)
+    remaining = []
+    children = [[] for _ in incoming]
+    limits = [0] * count
+    for dependent, options in enumerate(incoming):
+        parents = {choice.arc.head for choice in options}
+        remaining.append(len(parents))
+        for parent in parents:
+            children[parent].append(dependent)
+    ready = deque(index for index, parents in enumerate(remaining) if parents == 0)
+    while ready:
+        parent = ready.popleft()
+        for child in children[parent]:
+            limits[child] = max(limits[child], limits[parent] + 1)
+            remaining[child] -= 1
+            if remaining[child] == 0:
+                ready.append(child)
+    return [count - 1 if parents else limit for parents, limit in zip(remaining, limits)]
+
+
 def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool):
     dependent_key = ("head", dependent)
     by_nominal = defaultdict(set)
@@ -123,28 +199,11 @@ def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool
         if choice.marker:
             by_marker[choice.marker.dependent].add(choice)
     for nominal, selected in by_nominal.items():
-        def case_has_host(case, host, selected=frozenset(selected)):
-            if case not in selected:
-                return True
-            if host is Anchor.PENDING:
-                return not closed
-            return isinstance(host, Attachment) and host.marker == case.arc
-
-        yield _Constraint((dependent_key, ("head", nominal)), case_has_host)
+        yield _Constraint((dependent_key, ("head", nominal)), _case_has_host, (frozenset(selected), closed))
     for marker, selected in by_marker.items():
-        def host_has_case(host, case, selected=frozenset(selected)):
-            return host not in selected or case == Attachment(host.marker)
-
-        yield _Constraint((dependent_key, ("head", marker)), host_has_case)
+        yield _Constraint((dependent_key, ("head", marker)), _host_has_case, (frozenset(selected),))
     for modifier, selected in by_modifier.items():
-        def modifier_matches(case, modifier, selected=frozenset(selected)):
-            return case not in selected or (
-                isinstance(modifier, Attachment)
-                and modifier.arc.label == "amod"
-                and modifier.arc.head == case.arc.head
-            )
-
-        yield _Constraint((dependent_key, ("head", modifier)), modifier_matches)
+        yield _Constraint((dependent_key, ("head", modifier)), _modifier_matches, (frozenset(selected),))
 
 
 def _nominal_group_constraints(dependent: int, choices: tuple[Head, ...]):
@@ -157,19 +216,10 @@ def _nominal_group_constraints(dependent: int, choices: tuple[Head, ...]):
         for index in range(arc.head + 1, group_end + 1):
             if index != dependent:
                 intervening[index].add(choice)
-    for index, choices in intervening.items():
-        def in_group(choice, member, governed=frozenset(choices)):
-            if choice not in governed:
-                return True
-            arc = choice.arc
-            group_end = choice.marker.dependent - 1 if choice.marker else dependent
-            return (
-                isinstance(member, Attachment)
-                and member.arc.label in {"nmod", "amod", "case"}
-                and arc.head <= member.arc.head <= group_end
-            )
-
-        yield _Constraint((("head", dependent), ("head", index)), in_group)
+    for index, governed in intervening.items():
+        yield _Constraint(
+            (("head", dependent), ("head", index)), _member_in_group, (frozenset(governed), dependent),
+        )
 
 
 def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
@@ -182,6 +232,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         return Compiled({("source", 0): ()}, (), (), (Diagnostic("NO_DATA", None),))
 
     incoming = _options(prefix.arcs, count)
+    depth_limits = _depth_limits(incoming)
     slots = defaultdict(set)
     for index, forms in enumerate(morphology):
         morph_key, head_key, depth_key = ("morph", index), ("head", index), ("depth", index)
@@ -192,7 +243,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         if not closed:
             choices.append(Anchor.PENDING)
         domain = domains[head_key] = tuple(choices)
-        domains[depth_key] = tuple(range(count))
+        domains[depth_key] = tuple(range(depth_limits[index] + 1))
 
         if not forms:
             diagnostics.append(Diagnostic("NO_DATA", index))
@@ -215,18 +266,15 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
             if (slot := _slot(choice)) is not None:
                 slots[slot].add(index)
         factors.append(TableFactor((head_key, morph_key), rows))
-        factors.append(_Constraint(
-            (head_key, depth_key), lambda choice, depth: isinstance(choice, Attachment) == (depth > 0),
-        ))
+        factors.append(_Constraint((head_key, depth_key), _has_depth))
         for head in sorted(heads):
             factors.append(_Constraint(
                 (head_key, ("morph", head)),
-                lambda choice, form, head=head: _head_index(choice) != head or choice.arc.head_reading == form,
+                _head_reading_agrees, (head,),
             ))
             factors.append(_Constraint(
                 (head_key, depth_key, ("depth", head)),
-                lambda choice, depth, parent_depth, head=head:
-                    _head_index(choice) != head or depth == parent_depth + 1,
+                _head_depth_agrees, (head,),
             ))
         factors.extend(_case_constraints(index, domain, closed=closed))
         factors.extend(_nominal_group_constraints(index, domain))
@@ -235,6 +283,6 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         for left, right in combinations(sorted(candidates), 2):
             factors.append(_Constraint(
                 (("head", left), ("head", right)),
-                lambda first, second, slot=slot: _slot(first) != slot or _slot(second) != slot,
+                _different_slots, (slot,),
             ))
     return Compiled(domains, tuple(factors), prefix.versions, tuple(diagnostics))

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from heapq import heapify, heappop, heappush
 from itertools import combinations, product
 
-from .constraints import Factor, Row, Value, Variable
+from .constraints import Factor, Row, Value, Variable, factor_key
 from .propagation import propagate
 
 
@@ -17,6 +17,9 @@ class _Bucket:
     children: tuple["_Bucket", ...]
 
 
+type BucketCache = dict[Variable, tuple[tuple, _Bucket]]
+
+
 @dataclass(slots=True)
 class SolverMetrics:
     induced_width: int = 0
@@ -26,6 +29,10 @@ class SolverMetrics:
     table_rows_examined: int = 0
     table_rows_stored: int = 0
     separator_entries: int = 0
+    components_solved: int = 0
+    components_reused: int = 0
+    buckets_built: int = 0
+    buckets_reused: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,7 +152,7 @@ def _build_bucket(
     return _Bucket(variable, separator, rows, counts, children)
 
 
-def solve(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor] = ()) -> Solution:
+def _validated_inputs(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor]):
     current = {variable: tuple(dict.fromkeys(values)) for variable, values in domains.items()}
     factors = tuple(factors)
     for factor in factors:
@@ -153,11 +160,37 @@ def solve(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor]
             raise ValueError("Factor scope repeats a variable")
         if not current.keys() >= set(factor.scope):
             raise ValueError("Factor scope references an unknown variable")
+    return current, factors
 
+
+def _bucket_signature(variable, separator, factors, children, domains, fixed):
+    keys = tuple(factor_key(factor) for factor in factors)
+    if None in keys:
+        return None
+    constants = tuple((name, fixed[name]) for factor in factors for name in factor.scope if name in fixed)
+    return (
+        separator,
+        tuple(domains[name] for name in (variable, *separator)),
+        keys,
+        constants,
+        tuple(id(child) for child in children),
+    )
+
+
+def solve(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor] = ()) -> Solution:
+    current, factors = _validated_inputs(domains, factors)
+    return _solve(current, factors)
+
+
+def _solve(
+    current: dict[Variable, tuple[Value, ...]], factors: tuple[Factor, ...],
+    *, previous: BucketCache | None = None, updated: BucketCache | None = None,
+    propagation_seeds: Iterable[int] | None = None,
+) -> Solution:
     metrics = SolverMetrics()
     if any(not values for values in current.values()):
         return Solution(0, metrics, {}, ())
-    satisfiable, metrics.support_checks = propagate(current, factors)
+    satisfiable, metrics.support_checks = propagate(current, factors, seeds=propagation_seeds)
     if not satisfiable:
         return Solution(0, metrics, {}, ())
 
@@ -188,7 +221,19 @@ def solve(domains: Mapping[Variable, Iterable[Value]], factors: Iterable[Factor]
         boundary.update(other for child in children for other in child.separator)
         boundary.discard(variable)
         separator = tuple(sorted(boundary, key=position.__getitem__))
-        bucket = _build_bucket(variable, separator, assigned, children, current, fixed, metrics)
+        bucket = None
+        signature = None
+        if previous is not None:
+            signature = _bucket_signature(variable, separator, assigned, children, current, fixed)
+            cached = previous.get(variable)
+            if cached is not None and cached[0] == signature:
+                bucket = cached[1]
+                metrics.buckets_reused += 1
+        if bucket is None:
+            bucket = _build_bucket(variable, separator, assigned, children, current, fixed, metrics)
+            metrics.buckets_built += 1
+        if updated is not None and signature is not None:
+            updated[variable] = signature, bucket
         if not bucket.counts:
             return Solution(0, metrics, {}, ())
         buckets.append(bucket)

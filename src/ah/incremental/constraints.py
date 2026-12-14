@@ -14,6 +14,13 @@ class Factor(Protocol):
     def supports(self, domains: Domains) -> bool: ...
 
 
+def factor_key(factor: Factor) -> tuple | None:
+    key = getattr(factor, "immutable_key", None)
+    if key is not None:
+        return type(factor), factor.scope, key
+    return None
+
+
 class TableFactor:
     def __init__(self, scope: Iterable[Variable], rows: Iterable[Iterable[Value]]):
         self._scope = tuple(scope)
@@ -24,6 +31,12 @@ class TableFactor:
     @property
     def scope(self) -> tuple[Variable, ...]:
         return self._scope
+
+    @property
+    def immutable_key(self) -> frozenset[Row] | None:
+        if type(self) is TableFactor:
+            return self._rows
+        return None
 
     def supports(self, domains: Domains) -> bool:
         choices = tuple(domains[variable] for variable in self.scope)

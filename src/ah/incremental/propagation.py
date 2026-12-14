@@ -1,15 +1,19 @@
 from collections import defaultdict, deque
+from collections.abc import Iterable
 
 from .constraints import Factor, Value, Variable
 
 
-def propagate(domains: dict[Variable, tuple[Value, ...]], factors: tuple[Factor, ...]) -> tuple[bool, int]:
+def propagate(
+    domains: dict[Variable, tuple[Value, ...]], factors: tuple[Factor, ...],
+    *, seeds: Iterable[int] | None = None,
+) -> tuple[bool, int]:
     incident = defaultdict(list)
     for index, factor in enumerate(factors):
         for variable in factor.scope:
             incident[variable].append(index)
 
-    pending = deque(range(len(factors)))
+    pending = deque(range(len(factors)) if seeds is None else seeds)
     queued = set(pending)
     checks = 0
 
