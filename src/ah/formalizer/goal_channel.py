@@ -214,7 +214,8 @@ def execute(store,req,interleave=None):
             return dict(decision)
         draft=store._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
         key=digest([req.rule_id,sorted(req.premise_support_ids),req.conclusion_signature,sorted(req.temporal_premise_assertion_refs)])
-        reason,target,W=validate_goal(ledger,req,store._core)
+        view = store.inference_view(ledger) if hasattr(store, 'inference_view') else ledger
+        reason,target,W=validate_goal(view,req,store._core)
         legacy_key=key
         if not reason:
             from .goal_forms import formula,canonical,equivalent

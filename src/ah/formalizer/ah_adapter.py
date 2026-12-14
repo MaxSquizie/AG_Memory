@@ -176,6 +176,8 @@ class AHStoreAdapter(Store):
                 if rule is None: continue
                 for sid,s in ledger.data['supports'].items():
                     if s['conclusion_ref']!=node or sid not in paths: continue
+                    if hasattr(self, 'inference_view') and f.get('discourse_scope', 'default') != s.get('discourse_scope', 'default'):
+                        continue
                     aa=[a for a in ledger.data['assertions'].values() if a['support_record_id']==sid and ledger.evidence_live({'record_id':a['assertion_id']})]
                     if not aa and not f.get('region'):
                         conflicts.append((f,None,{'kind':'COMMITTED','record_id':sid},node,rule))
@@ -397,7 +399,8 @@ class AHStoreAdapter(Store):
             if pending[0]['seq']!=match['seq']:
                 return CommitResult(match['seq'],(),TerminalOutcome.PENDING_ADMISSION_ORDER)
             draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
-            stale=any(o.op_type=='SET_IDENTITY_BINDING' and any(p not in ledger.paths() for p in o.payload.get('premise_support_refs',())) for o in plan_ops)
+            admission = self.inference_view(ledger) if hasattr(self, 'inference_view') else ledger
+            stale=any(o.op_type=='SET_IDENTITY_BINDING' and any(p not in admission.paths() for p in o.payload.get('premise_support_refs',())) for o in plan_ops)
             stale |= any(o.op_type=='ENSURE_ENTITY' and o.payload.get('reference_existing') and not self.has_uid(o.payload['uid']) for o in plan_ops)
             stale |= any(o.op_type=='ADD_ROOT_SUPPORT' and ledger.data['observations'].get(digest(o.payload['source_tag']),{}).get('status','LIVE')!='LIVE' for o in plan_ops)
             if decision.outcome==TerminalOutcome.STALE_SUPERSEDED or stale:

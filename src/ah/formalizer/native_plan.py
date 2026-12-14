@@ -14,6 +14,10 @@ def build_plan(state,release,store):
     nominal_links=[]
     tag=[state.source_uid,state.interpretation_version]
     def emit(kind,payload,frag):
+        if state.observation.get("structural_contract") == "incremental" and kind in {
+            "DECLARE_FRAGMENT", "ADD_ROOT_SUPPORT", "ADD_DERIVED_SUPPORT"
+        }:
+            payload = {**payload, "discourse_scope": state.observation.get("discourse_scope", "default")}
         oid=payload.get('op_id') or kind+':'+str(payload.get('uid',payload.get('record_id',payload.get('assertion_id',digest(payload)))))
         payload={**payload,'op_id':oid}
         if oid in op_by_id:

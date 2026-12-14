@@ -106,7 +106,7 @@ class FrontierGrammar:
         return valid, {hid: provenance}, {hid: bindings}
 
 
-def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None):
+def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=()):
     grammar = FrontierGrammar(step)
     source, start, end = grammar.evidence()["source"]
     if any(text[t.start:t.end] != t.surface for t in step.tokens):
@@ -114,9 +114,28 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
     if release is None:
         raise ValueError("RESOURCE_MISSING")
     release.validate_store(store._store)
+    bindings = {}
+    grounds = {}
+    for index, entity, supports in references:
+        if index < 0 or index >= len(step.tokens) or not supports or not set(supports) <= store.ledger.paths():
+            raise ValueError("REFERENCE_UNKNOWN")
+        token = step.tokens[index]
+        ref = f"tok:{token.start-start}:{token.end-start}"
+        if ref in bindings or not any(a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs):
+            raise ValueError("INVALID_MENTION")
+        if not store.has_uid(entity) or store._store.kind_of(entity).value != "M":
+            raise ValueError("INVALID_ENTITY")
+        for sid in supports:
+            support = store.ledger.data["supports"][sid]
+            if not any(store.ledger.data["bindings"][bid]["target_ref"] == entity for bid in support.get("binding_refs", ())):
+                raise ValueError("UNRELATED_GROUND")
+        bindings[ref] = entity
+        grounds[ref] = list(supports)
     return interpret_full(text[start:end], load_decision_schema(), selector, store, binding, release=release,
                           morph=morph, version=version, grammar=grammar,
-                          raw_input={"source_id": source, "range": [start, end]})
+                          raw_input={"source_id": source, "range": [start, end],
+                                     "discourse_scope": step.discourse_scope,
+                                     "entity_bindings": bindings, "entity_binding_grounds": grounds})
 
 
 def commit_answer(driver, step, store, binding, release, selector):

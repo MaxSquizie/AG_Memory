@@ -16,6 +16,7 @@ class Step:
     boundary: str | None
     decision: Decision
     event_point: int | None = None
+    discourse_scope: str = "default"
 
 
 class Driver:
@@ -40,7 +41,7 @@ class Driver:
         def advance(boundary):
             decision = evaluate(prefix, opened, closed, turn, text, questions.values(),
                                 self.selector, boundary=boundary)
-            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point))
+            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point, turn.scope))
             if decision.query:
                 questions[decision.source] = decision.query
             if decision.answer and decision.admissible:
