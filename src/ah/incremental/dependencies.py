@@ -1,0 +1,349 @@
+from dataclasses import dataclass
+
+from ah.russian_grammar.rules import attribute_agrees
+from .morphology import lexical_readings
+from .prefix_pairs import NOMINAL, PROPER_NAME, finite, relations
+
+
+@dataclass(frozen=True, slots=True)
+class Link:
+    head: int
+    dependent: int
+    label: str
+    rule: str
+    requires: str = ""
+
+
+def nominal(form):
+    return form.pos in NOMINAL or form.pos == "ADJF" and "Subx" in form.grammemes
+
+
+def name(form, word):
+    return (
+        bool(form.grammemes & PROPER_NAME) or word[:1].isupper() and form.pos == "NOUN"
+    )
+
+
+def matching(a, b):
+    return all(
+        not x or not y or x == y for x, y in ((a.number, b.number), (a.case, b.case))
+    )
+
+
+def local(tokens, h, d, a, b):
+    left = tokens[h].surface
+    right = tokens[d].surface
+    for label, rule in relations(a, b):
+        if label == "neg":
+            if d + 1 == h:
+                yield "advmod", rule, ""
+        elif label == "case":
+            if d < h:
+                yield label, rule, ""
+        elif label == "nummod":
+            if d + 1 == h:
+                yield "nummod:gov" if a.case == "gent" else label, rule, ""
+        elif label == "flat":
+            if h + 1 == d:
+                yield "flat:name", rule, ""
+        elif rule == "genitive":
+            if h < d:
+                yield label, rule, "bare"
+        elif rule == "pp":
+            yield label, rule, "case"
+        elif label == "compound":
+            if d + 1 == h:
+                yield label, rule, ""
+        else:
+            yield label, rule, "bare" if nominal(b) else ""
+    if nominal(a):
+        if b.pos in {"ADJF", "PRTF"} and attribute_agrees(b, a):
+            if "Apro" in b.grammemes and "Subx" not in b.grammemes:
+                yield "det", "pronominal_attribute", ""
+            if b.pos == "PRTF":
+                yield "amod", "participle_agreement", "simple"
+        if h < d and nominal(b):
+            if (
+                d == h + 2
+                and tokens[h + 1].surface in {"-", "‑", "‐"}
+                and name(a, left)
+                and name(b, right)
+            ):
+                yield "nmod", "hyphenated_name", "hyphen"
+            if name(b, right) and (
+                a.case == b.case or not b.case or b.case == "nomn" or b.opaque
+            ):
+                if name(a, left) and matching(a, b):
+                    yield "flat:name", "name_sequence", "bare"
+                else:
+                    yield "appos", "nominal_designation", "bare"
+            elif matching(a, b) and any(
+                t.surface in {",", "(", "—", "--"} for t in tokens[h + 1 : d]
+            ):
+                yield "appos", "detached_nominal", "bare"
+        if d + 1 == h and ("NUMB" in b.grammemes or b.pos == "NUMR"):
+            if a.case not in {"nomn", "accs", "gent"}:
+                yield "nummod", "oblique_count", ""
+            if right.isdecimal() and len(right) == 4 and a.number == "sing":
+                yield "amod", "numeric_attribute", ""
+        if b.pos == "PRCL" and d + 1 == h and b.lemma != "не":
+            yield "advmod", "focus", ""
+    if finite(a) and nominal(b):
+        if b.case in {"datv", "ablt"} and a.transitivity == "intr":
+            yield "obj", "indirect_government", "bare"
+        if a.transitivity == "tran" and b.case == "gent":
+            yield "obj", "counted_object", "count"
+            if h and tokens[h - 1].surface.casefold() == "не":
+                yield "obj", "negative_genitive", "bare"
+        if b.case == "gent":
+            yield "obl", "quantity", "count"
+        if b.case in {"loct", "loc2"}:
+            yield "obl:tmod", "dated_oblique", "date"
+    if a.pos in {"ADJF", "PRTF", "ADJS", "ADVB"} and b.pos == "ADVB" and d + 1 == h:
+        yield "advmod", "degree", ""
+    if finite(a) and b.pos == "PRCL" and b.lemma != "не":
+        yield "advmod", "particle", ""
+
+
+def coordination(tokens, h, d, a, b, coordinators):
+    word = tokens[d].surface
+    if "NUMB" in a.grammemes:
+        if d + 1 == h and d in coordinators and b.pos == "CONJ":
+            yield "cc", "numeric_coordinator", ""
+        if h < d and "NUMB" in b.grammemes:
+            if d - 1 in coordinators:
+                yield "conj", "numeric_series", "cc"
+            elif h + 2 == d and tokens[h + 1].surface == ",":
+                yield "conj", "numeric_series", ""
+        if d + 1 == h and word == ",":
+            yield "punct", "numeric_separator", ""
+        return
+    if nominal(a) and a.number == "plur" and "NUMB" in b.grammemes and d + 2 < h:
+        if tokens[h - 1].surface.isdecimal() and any(d < j < h for j in coordinators):
+            yield "amod", "ordinal_series", "series"
+    if a.pos not in {
+        "NOUN",
+        "NPRO",
+        "ADJF",
+        "ADJS",
+        "ADVB",
+        "VERB",
+        "INFN",
+        "PRTF",
+        "PRTS",
+        "GRND",
+        "NUMR",
+        "PRED",
+    }:
+        return
+    if d in coordinators and (b.pos == "CONJ" or word == "+") and d < h:
+        if not any(
+            j in coordinators or tokens[j].surface in {",", ";", ":"}
+            for j in range(d + 1, h)
+        ):
+            yield "cc", "coordinator", ""
+    if (
+        b.pos is None
+        and not any(ch.isalnum() for ch in word)
+        and word not in {"+", "%"}
+        or word in {"&#39;&#39;", "&apos;&apos;"}
+    ):
+        between = tokens[min(h, d) + 1 : max(h, d)]
+        if any(t.surface in {",", ";", ":", "--", "—"} for t in between):
+            return
+        if word in {",", ";", ":"}:
+            if h > d or a.pos in {"VERB", "NOUN", "ADJS", "PRTS", "PRTF"}:
+                yield "punct", "clause_boundary", ""
+        elif (
+            word in {"(", "[", "{"}
+            and d + 1 < len(tokens)
+            and tokens[d + 1].surface in {")", "]", "}"}
+        ):
+            if h == d - 1:
+                yield "punct", "empty_pair", ""
+        elif word in {"-", "‑", "‐"} and abs(h - d) != 1:
+            return
+        elif word in {"«", "„", "(", "["} and h < d:
+            return
+        elif (
+            word in {"»", ")", "]"}
+            and h > d
+            and d
+            and tokens[d - 1].surface not in {"(", "["}
+        ):
+            return
+        else:
+            yield "punct", "group_boundary", ""
+    if h >= d:
+        return
+    if nominal(a) and nominal(b):
+        match = a.case == b.case or not a.case or not b.case
+    elif a.pos == "ADJF" and b.pos == "ADJF":
+        match = matching(a, b)
+    else:
+        match = a.pos == b.pos or {a.pos, b.pos} <= {"ADJF", "PRTF", "ADJS", "PRTS"}
+    if not match:
+        return
+    if any(h < j < d for j in coordinators):
+        yield "conj", "coordinated", "cc"
+    if any(t.surface in {",", ";"} for t in tokens[h + 1 : d]):
+        yield "conj", "enumeration", ""
+
+
+def concord(a, b):
+    return (not a.number or not b.number or a.number == b.number) and (
+        a.number == "plur" or not a.gender or not b.gender or a.gender == b.gender
+    )
+
+
+def predication(tokens, h, d, a, b, coordinators, has_predicate):
+    short = a.pos in {"ADJS", "PRTS"}
+    secondary = a.pos in {"GRND", "PRTF", "INFN"}
+    verbal = finite(a) or short or secondary or a.pos == "PRED"
+    between = tokens[min(h, d) + 1 : max(h, d)]
+    separated = any(t.surface in {",", ":", ";"} for t in between)
+    if nominal(a) and b.pos == "PRTF" and attribute_agrees(b, a):
+        yield "acl", "participial_modifier", ""
+    if (
+        nominal(a)
+        and finite(b)
+        and h < d
+        and separated
+        and any(
+            any(
+                f.lemma == "который" and concord(a, f) or "Ques" in f.grammemes
+                for f in lexical_readings(t)
+                if not f.correction
+            )
+            for t in between
+        )
+    ):
+        yield "acl:relcl", "relative_clause", ""
+    if not has_predicate and (
+        a.pos == "NOUN" and a.case == "nomn" or a.pos == "ADJF" and a.case == "nomn"
+    ):
+        if nominal(b) and b.case == "nomn" and d < h:
+            if (
+                a.pos == "NOUN"
+                and any(t.surface in {"—", "–", "--", ":", "-"} for t in between)
+                or a.pos == "ADJF"
+                and concord(a, b)
+            ):
+                yield "nsubj", "zero_copula", "bare"
+    if not verbal:
+        return
+    if short and finite(b) and b.lemma == "быть" and concord(a, b):
+        yield ("aux:pass" if a.pos == "PRTS" else "cop"), "auxiliary", "leaf"
+    if (
+        (short or secondary or a.pos == "PRED")
+        and b.pos in {"ADVB", "PRCL"}
+        and (b.lemma != "не" or d + 1 == h)
+        and d not in coordinators
+    ):
+        yield "advmod", "predicate_modifier", ""
+    if nominal(b):
+        if short and (b.case == "nomn" or b.open_nominal) and concord(a, b):
+            yield (
+                ("nsubj:pass" if a.pos == "PRTS" else "nsubj"),
+                "short_subject",
+                "bare",
+            )
+        if (
+            secondary
+            and a.transitivity == "tran"
+            and (b.case == "accs" or b.open_nominal)
+        ):
+            yield "obj", "dependent_object", "bare"
+        if short or secondary:
+            if b.case in {"ablt", "datv"}:
+                yield "obl", "dependent_oblique", "bare"
+            if b.case == "ablt" and a.pos == "PRTS":
+                yield "obl:agent", "passive_agent", "bare"
+            if b.case:
+                yield "obl", "governed_modifier", "case"
+                if b.case in {"loct", "loc2"}:
+                    yield "obl:tmod", "dated_modifier", "date"
+        if b.case == "ablt" and (finite(a) or a.pos == "PRTS"):
+            yield "xcomp", "instrumental_predicate", "bare"
+    if b.pos == "INFN" and (finite(a) or short or a.pos == "PRED"):
+        yield "xcomp", "infinitive_complement", ""
+    if b.pos == "GRND" and separated and (finite(a) or short or a.pos == "INFN"):
+        yield "advcl", "converb", ""
+    if b.pos == "CONJ" and d not in coordinators and d < h:
+        yield "mark", "subordinator", ""
+    if finite(b) and separated:
+        yield "advcl", "subordinate_clause", "marked"
+        if h < d:
+            yield "ccomp", "content_clause", "marked"
+
+
+def compile_links(tokens, previous=None):
+    forms = []
+    by_word = []
+    for i, token in enumerate(tokens):
+        readings = lexical_readings(token)
+        domain = []
+        for f in readings:
+            if f.correction:
+                continue
+            domain.append(len(forms))
+            forms.append((i, f))
+        by_word.append(domain)
+    coordinators = {
+        i
+        for i, f in forms
+        if (
+            f.pos == "CONJ"
+            and f.lemma in {"и", "или", "либо", "да", "но", "а", "ни", "зато", "однако"}
+        )
+        or tokens[i].surface == "+"
+    }
+    has_predicate = any(
+        finite(f) or f.pos in {"ADJS", "PRTS", "PRED"} for i, f in forms
+    )
+    links = set()
+    reuse = 0
+    if previous is not None and previous.has_predicate == has_predicate:
+        for old, new in zip(previous.tokens, tokens):
+            if old != new:
+                break
+            reuse += 1
+        if reuse and tokens[reuse - 1].surface in {"(", "[", "{"}:
+            reuse -= 1
+        limit = sum(len(words) for words in by_word[:reuse])
+        if forms[:limit] != previous.forms[:limit]:
+            reuse = 0
+        else:
+            links.update(
+                link
+                for link in previous.links
+                if max(link.head, link.dependent) < limit
+            )
+    checks = 0
+    roots = set()
+    for head, (h, a) in enumerate(forms):
+        if (
+            finite(a)
+            or a.pos in {"ADJS", "PRTS", "PRED"}
+            or not has_predicate
+            and (
+                a.pos == "NOUN"
+                or a.pos == "ADJF"
+                and a.case == "nomn"
+                or a.pos == "INFN"
+            )
+        ):
+            roots.add(head)
+        for dependent, (d, b) in enumerate(forms):
+            if h == d or max(h, d) < reuse:
+                continue
+            checks += 1
+            for label, rule, requires in local(tokens, h, d, a, b):
+                links.add(Link(head, dependent, label, rule, requires))
+            for label, rule, requires in coordination(tokens, h, d, a, b, coordinators):
+                links.add(Link(head, dependent, label, rule, requires))
+            for label, rule, requires in predication(
+                tokens, h, d, a, b, coordinators, has_predicate
+            ):
+                links.add(Link(head, dependent, label, rule, requires))
+    return forms, by_word, links, roots, has_predicate, checks

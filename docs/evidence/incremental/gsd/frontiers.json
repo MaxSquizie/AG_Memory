@@ -1,0 +1,3330 @@
+{
+ "no_selector": {
+  "dev-s100": [
+   {
+    "span": [
+     0,
+     45
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s109": [
+   {
+    "span": [
+     0,
+     61
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s110": [
+   {
+    "span": [
+     0,
+     90
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s117": [
+   {
+    "span": [
+     0,
+     39
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s118": [
+   {
+    "span": [
+     0,
+     66
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s123": [
+   {
+    "span": [
+     0,
+     98
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s161": [
+   {
+    "span": [
+     0,
+     52
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s167": [
+   {
+    "span": [
+     0,
+     65
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "command"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s176": [
+   {
+    "span": [
+     0,
+     87
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s190": [
+   {
+    "span": [
+     0,
+     60
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s195": [
+   {
+    "span": [
+     0,
+     40
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s201": [
+   {
+    "span": [
+     0,
+     37
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "AMBIGUOUS",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s22": [
+   {
+    "span": [
+     0,
+     88
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "indirect_question"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s243": [
+   {
+    "span": [
+     0,
+     72
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s25": [
+   {
+    "span": [
+     0,
+     117
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle",
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s256": [
+   {
+    "span": [
+     0,
+     43
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "NO_PARSE_VERIFIED",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s270": [
+   {
+    "span": [
+     0,
+     39
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "AMBIGUOUS",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s275": [
+   {
+    "span": [
+     0,
+     40
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "NO_PARSE_VERIFIED",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s314": [
+   {
+    "span": [
+     0,
+     105
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "relative",
+     "comparison"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s320": [
+   {
+    "span": [
+     0,
+     78
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle",
+     "comparison"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s363": [
+   {
+    "span": [
+     0,
+     64
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "series"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s365": [
+   {
+    "span": [
+     0,
+     90
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s372": [
+   {
+    "span": [
+     0,
+     69
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s373": [
+   {
+    "span": [
+     0,
+     80
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s383": [
+   {
+    "span": [
+     0,
+     97
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s401": [
+   {
+    "span": [
+     0,
+     30
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "AMBIGUOUS",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s402": [
+   {
+    "span": [
+     0,
+     43
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s412": [
+   {
+    "span": [
+     0,
+     36
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s413": [
+   {
+    "span": [
+     0,
+     68
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s418": [
+   {
+    "span": [
+     0,
+     47
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s455": [
+   {
+    "span": [
+     0,
+     97
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s462": [
+   {
+    "span": [
+     0,
+     71
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s469": [
+   {
+    "span": [
+     0,
+     51
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s473": [
+   {
+    "span": [
+     0,
+     44
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s474": [
+   {
+    "span": [
+     0,
+     92
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "converb",
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s476": [
+   {
+    "span": [
+     0,
+     29
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SLOT_UNDECIDED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s478": [
+   {
+    "span": [
+     0,
+     29
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s486": [
+   {
+    "span": [
+     0,
+     80
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s498": [
+   {
+    "span": [
+     0,
+     51
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s5": [
+   {
+    "span": [
+     0,
+     57
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s514": [
+   {
+    "span": [
+     0,
+     76
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s515": [
+   {
+    "span": [
+     0,
+     32
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s519": [
+   {
+    "span": [
+     0,
+     71
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ],
+     [
+      "RULE_GAP",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s561": [
+   {
+    "span": [
+     0,
+     93
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [
+     "participle"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s575": [
+   {
+    "span": [
+     0,
+     68
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "AMBIGUOUS",
+      null
+     ]
+    ],
+    "regions": [
+     "converb"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s60": [
+   {
+    "span": [
+     0,
+     101
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s66": [
+   {
+    "span": [
+     0,
+     80
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "AMBIGUOUS",
+      null
+     ]
+    ],
+    "regions": [
+     "command"
+    ],
+    "probes": 0
+   }
+  ],
+  "dev-s73": [
+   {
+    "span": [
+     0,
+     66
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s76": [
+   {
+    "span": [
+     0,
+     78
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "SLOT_UNDECIDED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ],
+  "dev-s95": [
+   {
+    "span": [
+     0,
+     53
+    ],
+    "admitted": false,
+    "issues": [
+     [
+      "END_OF_TEXT",
+      null
+     ],
+     [
+      "SCOPE_NOT_COVERED",
+      "DEFER"
+     ]
+    ],
+    "regions": [],
+    "probes": 0
+   }
+  ]
+ },
+ "controlled": [
+  {
+   "text": "Иван спит.",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:0bf450978878539e7b047f9f0565b24f39aa77057207f1fe34d1cade0d7b68db",
+    "roles": {
+     "SUBJECT": "M:b6798a21c884e45a2ec22a1f8a392ff3da8dbd2776e172c7f65c5d9f0793eb44"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "спать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "intr",
+        "pres",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "0",
+      0,
+      9
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "спит",
+       5,
+       9
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван не пришёл.",
+   "expected": "NEG",
+   "observed": "NEG",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "G:19cfd9874bfbb10a1735f0fcdcab55924405338e88ab8403db8f4a6541ce033b",
+    "roles": {},
+    "polarity": false,
+    "evidence": {
+     "arcs": [
+      [
+       2,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       2,
+       "neg",
+       1,
+       "predicate_negation"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "не",
+       "PRCL",
+       [
+        "PRCL"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "прийти",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "intr",
+        "masc",
+        "past",
+        "perf",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "1",
+      0,
+      14
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "не",
+       5,
+       7
+      ],
+      [
+       "пришёл",
+       8,
+       14
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван читает книгу.",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:b9561373e3e240d2bec8a3852d72dc7bd44b103a3e3afecb9477848bb3220798",
+    "roles": {
+     "SUBJECT": "M:e42f1f0c3844e6ae98efbdcb2274d25118fb123fee6857fd17d8854dfcdeb34d",
+     "OBJECT": "M:c5aa4b3dbc5e5c60398a3c03b676dd55118f4fca492af884297d9a2769cc162e"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "читать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "pres",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "2",
+      0,
+      17
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "читает",
+       5,
+       11
+      ],
+      [
+       "книгу",
+       12,
+       17
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Книгу читает Иван.",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:16cf5f03468535741aa92a3fcfed17eedd03e831eb2b4b98ffd70ddeb140c05d",
+    "roles": {
+     "OBJECT": "M:720c8ffcf184286f81939a23f1c2127c3c4e0aed7930ee70a59891376ad13197",
+     "SUBJECT": "M:826eb7ede8ba1f1198c980e8d75aec26cc04e21d3be4394acb2ed1ad8d0947a4"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "obj",
+       0,
+       "direct_object"
+      ],
+      [
+       1,
+       "nsubj",
+       2,
+       "subject_agreement"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "читать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "pres",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "3",
+      0,
+      17
+     ],
+     "tokens": [
+      [
+       "Книгу",
+       0,
+       5
+      ],
+      [
+       "читает",
+       6,
+       12
+      ],
+      [
+       "Иван",
+       13,
+       17
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван положил",
+   "expected": "DEFER",
+   "observed": "DEFER",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Иван положил книгу",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:3d61a7c0a470470fa8408c1ea52188e20cb123ee9b29c53e2c60da2282128898",
+    "roles": {
+     "SUBJECT": "M:9d81302a6a1a7d665acae4db1386352156a8a496dc297f84ebe835c008df7b3d",
+     "OBJECT": "M:17ee18bd2608802d919365de7775587f29bca1141cb6e8ad436a91f8a444f87a"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "положить",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "5",
+      0,
+      18
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "положил",
+       5,
+       12
+      ],
+      [
+       "книгу",
+       13,
+       18
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван положил книгу на",
+   "expected": "END_OF_TEXT",
+   "observed": "END_OF_TEXT",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {}
+  },
+  {
+   "text": "Иван положил книгу на стол.",
+   "expected": "AMBIGUOUS",
+   "observed": "AMBIGUOUS",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Иван положил книгу на стол.",
+   "expected": "NO_ALTERNATIVE",
+   "observed": "NO_ALTERNATIVE",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Иван положил книгу на стол.",
+   "expected": "PROBE_NO_ANSWER",
+   "observed": "PROBE_NO_ANSWER",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 2,
+   "result": {}
+  },
+  {
+   "text": "Иван положил книгу на стол.",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 2,
+   "result": {
+    "root": "N:bf93bbcee51763363d87968a78cab59d69b6f1e5e7840c777d1c2315804c3e8c",
+    "roles": {
+     "SUBJECT": "M:c295d102253121617307ebbbedb5a74d41f5c7cc8711c55c178635855b564063",
+     "OBJECT": "M:387abfe1f94c3749a4ec442789d606244f0fa69dd6511aa5a7805d38b7051739",
+     "LOCATION": "M:93748c7fcf84cb1952328c67ce850786c52cbf8d1bf7249c686e1f37d269ec35"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ],
+      [
+       4,
+       "case",
+       3,
+       "preposition_government"
+      ],
+      [
+       1,
+       "obl",
+       4,
+       "pp"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "положить",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "на",
+       "PREP",
+       [
+        "PREP"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "стол",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "inan",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [
+      {
+       "context": [
+        0,
+        26
+       ],
+       "effect": "2 → 1",
+       "grounds": [
+        "closed_csp",
+        "supported_readings=2"
+       ],
+       "options": [
+        "положил [5,12)",
+        "книгу [13,18)"
+       ],
+       "question": "Which word governs стол [22,26)?",
+       "responses": [
+        "1"
+       ],
+       "slot": "attachment",
+       "source": "10",
+       "span": [
+        22,
+        26
+       ],
+       "version": 1
+      },
+      {
+       "context": [
+        0,
+        26
+       ],
+       "effect": "selected=5",
+       "grounds": [
+        "pp",
+        "obl",
+        "predicate=5"
+       ],
+       "options": [
+        "EXPERIENCER",
+        "RECIPIENT",
+        "SOURCE",
+        "ABSENTEE",
+        "LOCATION",
+        "STATE",
+        "TIME",
+        "DURATION",
+        "CAUSE",
+        "PURPOSE",
+        "TOOL",
+        "MATERIAL",
+        "AMOUNT",
+        "HOW-TO"
+       ],
+       "question": "Which role does «на стол» play for «положил» (положить) [5,12)? Reject invalid government or incompatible case with 0.",
+       "responses": [
+        "5"
+       ],
+       "slot": "role",
+       "source": "10",
+       "span": [
+        19,
+        26
+       ],
+       "version": 1
+      }
+     ],
+     "roles": [
+      [
+       4,
+       "LOCATION"
+      ]
+     ],
+     "scope": null,
+     "source": [
+      "10",
+      0,
+      26
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "положил",
+       5,
+       12
+      ],
+      [
+       "книгу",
+       13,
+       18
+      ],
+      [
+       "на",
+       19,
+       21
+      ],
+      [
+       "стол",
+       22,
+       26
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван положил книгу на стол.",
+   "expected": "NOMINAL_GROUP",
+   "observed": "NOMINAL_GROUP",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {
+    "root": "N:22db8d0ef155c96f84351f2de92ffb6aaae79491a21967e88070e9ee7c1aea94",
+    "roles": {
+     "SUBJECT": "M:56db8f163d4f959c8f0c2668f26ecac7edbbd56008ef3573a7cf243055e4ac85",
+     "OBJECT": "M:9f655b8102021ff37831fd9edd561b32d20b194bd03ad2899c12003d04f50c29"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ],
+      [
+       4,
+       "case",
+       3,
+       "preposition_government"
+      ],
+      [
+       2,
+       "nmod",
+       4,
+       "pp"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "положить",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "на",
+       "PREP",
+       [
+        "PREP"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "стол",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "inan",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "mention_ranges": {
+      "mention:d163bc64df154c5470478f5303fbbd579bd29bf1653d0efb75ab3ae37921f5a2": [
+       13,
+       26
+      ]
+     },
+     "probes": [
+      {
+       "context": [
+        0,
+        26
+       ],
+       "effect": "2 → 1",
+       "grounds": [
+        "closed_csp",
+        "supported_readings=2"
+       ],
+       "options": [
+        "положил [5,12)",
+        "книгу [13,18)"
+       ],
+       "question": "Which word governs стол [22,26)?",
+       "responses": [
+        "2"
+       ],
+       "slot": "attachment",
+       "source": "11",
+       "span": [
+        22,
+        26
+       ],
+       "version": 1
+      }
+     ],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "11",
+      0,
+      26
+     ],
+     "tokens": [
+      [
+       "Иван",
+       0,
+       4
+      ],
+      [
+       "положил",
+       5,
+       12
+      ],
+      [
+       "книгу",
+       13,
+       18
+      ],
+      [
+       "на",
+       19,
+       21
+      ],
+      [
+       "стол",
+       22,
+       26
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван читает книгу. А Мария — журнал.",
+   "expected": "ELLIPSIS",
+   "observed": "ELLIPSIS",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:e6c4644e27bc4df1fe8bbe619d0f652020476ee2cc5d9ddd59ffd563fae999d7",
+    "roles": {
+     "SUBJECT": "M:b2299af22272d5b5563a3ed2ea5fed110548cfc7c64ccac894dc59cb03a387c9",
+     "OBJECT": "M:9417a38599032788eb4f98117dd0d204078207197d94d5f564ec670c526ecc3c"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "мария",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "femn",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "читать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "pres",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "журнал",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "inan",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "12",
+      0,
+      19
+     ],
+     "tokens": [
+      [
+       "Мария",
+       0,
+       5
+      ],
+      [
+       "читает",
+       6,
+       12
+      ],
+      [
+       "журнал",
+       13,
+       19
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван читает. А Мария пишет.",
+   "expected": "FULL",
+   "observed": "FULL",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 2,
+   "result": {
+    "root": "N:7fec9fb3f8ecf29964dfd20ed9e3dc06ad0259bde0ae4b44181831a9663de754",
+    "roles": {
+     "SUBJECT": "M:8cf8c13bf3e79153246480193c331b883789204c858a9125a6b06e26a733c369"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       2,
+       "nsubj",
+       1,
+       "subject_agreement"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "а",
+       "CONJ",
+       [
+        "CONJ"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "мария",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "femn",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "писать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "pres",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [
+      {
+       "context": [
+        13,
+        26
+       ],
+       "effect": "selected=1",
+       "grounds": [
+        "transitivity",
+        "no_object"
+       ],
+       "options": [
+        "Complete without an explicit object",
+        "Missing required object"
+       ],
+       "question": "Which argument structure is expressed by «пишет» [21,26)?",
+       "responses": [
+        "1"
+       ],
+       "slot": "completeness",
+       "source": "13",
+       "span": [
+        21,
+        26
+       ],
+       "version": 1
+      }
+     ],
+     "roles": [],
+     "scope": {
+      "binder": null,
+      "clauses": [
+       2
+      ],
+      "markers": [
+       0
+      ],
+      "negation": null,
+      "operator": "ATOM",
+      "subject": null,
+      "tree": null
+     },
+     "source": [
+      "13",
+      13,
+      26
+     ],
+     "tokens": [
+      [
+       "А",
+       13,
+       14
+      ],
+      [
+       "Мария",
+       15,
+       20
+      ],
+      [
+       "пишет",
+       21,
+       26
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Иван любит свою мать. Мария — тоже.",
+   "expected": "DEFER",
+   "observed": "DEFER",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Если Иван придёт, Мария обрадуется. А Пётр — тоже.",
+   "expected": "DEFER",
+   "observed": "DEFER",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Что ты читал?",
+   "expected": "QUERY",
+   "observed": "QUERY",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {}
+  },
+  {
+   "text": "Книгу.",
+   "expected": "END_OF_TEXT",
+   "observed": "END_OF_TEXT",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {}
+  },
+  {
+   "text": "Если Иван придёт, Мария обрадуется.",
+   "expected": "IMPLIES",
+   "observed": "IMPLIES",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "G:567829251dee3e3c707caa38121e6a7e9485be98f0cc406319e94f003942a6ad",
+    "roles": {},
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       2,
+       "nsubj",
+       1,
+       "subject_agreement"
+      ],
+      [
+       5,
+       "nsubj",
+       4,
+       "subject_agreement"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "если",
+       "CONJ",
+       [
+        "CONJ"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "иван",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "прийти",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "futr",
+        "indc",
+        "intr",
+        "perf",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       ",",
+       null,
+       [
+        "PNCT"
+       ],
+       "predicted",
+       null
+      ],
+      [
+       "мария",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "femn",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "обрадоваться",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "futr",
+        "indc",
+        "intr",
+        "perf",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "regions": [
+      {
+       "evidence": [
+        2,
+        5
+       ],
+       "head": 0,
+       "kind": "IMPLIES",
+       "members": [
+        0
+       ],
+       "parent": null
+      }
+     ],
+     "roles": [],
+     "scope": {
+      "binder": null,
+      "clauses": [
+       2,
+       5
+      ],
+      "markers": [
+       0
+      ],
+      "negation": null,
+      "operator": "IMPLIES",
+      "subject": null,
+      "tree": {
+       "anchors": [
+        0
+       ],
+       "children": [
+        {
+         "anchors": [
+          1,
+          2
+         ],
+         "children": [],
+         "operator": "ATOM",
+         "root": 2
+        },
+        {
+         "anchors": [
+          4,
+          5
+         ],
+         "children": [],
+         "operator": "ATOM",
+         "root": 5
+        }
+       ],
+       "operator": "IMPLIES",
+       "root": null
+      }
+     },
+     "source": [
+      "18",
+      0,
+      34
+     ],
+     "tokens": [
+      [
+       "Если",
+       0,
+       4
+      ],
+      [
+       "Иван",
+       5,
+       9
+      ],
+      [
+       "придёт",
+       10,
+       16
+      ],
+      [
+       ",",
+       16,
+       17
+      ],
+      [
+       "Мария",
+       18,
+       23
+      ],
+      [
+       "обрадуется",
+       24,
+       34
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Не каждый студент сдал экзамен и получил диплом.",
+   "expected": "NOT",
+   "observed": "NOT",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "G:5b91eccbd133b48f54e5797e01480fed1090c2ec48cfe62ef44c6b6f7a882475",
+    "roles": {},
+    "polarity": false,
+    "evidence": {
+     "arcs": [
+      [
+       3,
+       "nsubj",
+       2,
+       "subject_agreement"
+      ],
+      [
+       3,
+       "obj",
+       4,
+       "direct_object"
+      ],
+      [
+       6,
+       "nsubj",
+       2,
+       "subject_agreement"
+      ],
+      [
+       6,
+       "obj",
+       7,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "не",
+       "PRCL",
+       [
+        "PRCL"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "каждый",
+       "ADJF",
+       [
+        "ADJF",
+        "Apro",
+        "Subx",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "студент",
+       "NOUN",
+       [
+        "NOUN",
+        "anim",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "сдать",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "экзамен",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "inan",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "и",
+       "CONJ",
+       [
+        "CONJ"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "получить",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "диплом",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "inan",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": {
+      "binder": 1,
+      "clauses": [
+       3,
+       6
+      ],
+      "markers": [
+       5
+      ],
+      "negation": 0,
+      "operator": "AND",
+      "subject": 2,
+      "tree": null
+     },
+     "source": [
+      "19",
+      0,
+      47
+     ],
+     "tokens": [
+      [
+       "Не",
+       0,
+       2
+      ],
+      [
+       "каждый",
+       3,
+       9
+      ],
+      [
+       "студент",
+       10,
+       17
+      ],
+      [
+       "сдал",
+       18,
+       22
+      ],
+      [
+       "экзамен",
+       23,
+       30
+      ],
+      [
+       "и",
+       31,
+       32
+      ],
+      [
+       "получил",
+       33,
+       40
+      ],
+      [
+       "диплом",
+       41,
+       47
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Он купил книгу.",
+   "expected": "X",
+   "observed": "X",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:94f794ce92b2312d209087c731086469e0e5455687acf709a77e75a4161b6757",
+    "roles": {
+     "SUBJECT": "M:reference:1ac933bf7dc9bca0c54238e7f5a7193002540de5201c83111a598898c89abeb1",
+     "OBJECT": "M:89eeb896bdd61cadc0e304736baff8b84babb111013435c15254e5fe40a60a56"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "он",
+       "NPRO",
+       [
+        "3per",
+        "Anph",
+        "NPRO",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "купить",
+       "VERB",
+       [
+        "VERB",
+        "indc",
+        "masc",
+        "past",
+        "perf",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "20",
+      0,
+      14
+     ],
+     "tokens": [
+      [
+       "Он",
+       0,
+       2
+      ],
+      [
+       "купил",
+       3,
+       8
+      ],
+      [
+       "книгу",
+       9,
+       14
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Он видел его.",
+   "expected": "AMBIGUOUS",
+   "observed": "AMBIGUOUS",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Он видел его.",
+   "expected": "X2",
+   "observed": "X2",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {
+    "root": "N:65fffc1ede668e3d015911c9f563768f81933fa61d9422b6288748f2384f1020",
+    "roles": {
+     "SUBJECT": "M:reference:4c2d3c1423e06d71251e8104b46138843da07ea47abee12d679c4c50647c5526",
+     "OBJECT": "M:reference:021c5938c19f2b0ecd6ae9d1eb57f2d2768423fbdd18f1e13d2314ffe49ec77c"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "он",
+       "NPRO",
+       [
+        "3per",
+        "Anph",
+        "NPRO",
+        "masc",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "видеть",
+       "VERB",
+       [
+        "VERB",
+        "impf",
+        "indc",
+        "masc",
+        "past",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "он",
+       "NPRO",
+       [
+        "3per",
+        "Anph",
+        "NPRO",
+        "accs",
+        "masc",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [
+      {
+       "context": [
+        0,
+        12
+       ],
+       "effect": "2 → 1",
+       "grounds": [
+        "closed_csp",
+        "supported_readings=2"
+       ],
+       "options": [
+        "он (NPRO)",
+        "оно (NPRO)"
+       ],
+       "question": "Which lemma fits «его» [9,12)?",
+       "responses": [
+        "1"
+       ],
+       "slot": "morphology",
+       "source": "22",
+       "span": [
+        9,
+        12
+       ],
+       "version": 1
+      }
+     ],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "22",
+      0,
+      12
+     ],
+     "tokens": [
+      [
+       "Он",
+       0,
+       2
+      ],
+      [
+       "видел",
+       3,
+       8
+      ],
+      [
+       "его",
+       9,
+       12
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "text": "Он смотрел на него.",
+   "expected": "AMBIGUOUS",
+   "observed": "AMBIGUOUS",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 1,
+   "result": {}
+  },
+  {
+   "text": "Иван спит. Мария читает книгу.",
+   "expected": "ATOM",
+   "observed": "ATOM",
+   "match": true,
+   "errors": [],
+   "premature": 0,
+   "probe_calls": 0,
+   "result": {
+    "root": "N:7689f7755d318870a0a67dfba327c0d80a33757c14331ea99a70dd8c03835f4f",
+    "roles": {
+     "SUBJECT": "M:a9b739c61f1a329dbf043cf1babe2c2f0e0b17dd2b38c9d7a80666eedc441cfc",
+     "OBJECT": "M:48c143b096949a1d1909e6550af807c3ffdf91337b9073442a4edf63f8c452b6"
+    },
+    "polarity": true,
+    "evidence": {
+     "arcs": [
+      [
+       1,
+       "nsubj",
+       0,
+       "subject_agreement"
+      ],
+      [
+       1,
+       "obj",
+       2,
+       "direct_object"
+      ]
+     ],
+     "event_point": null,
+     "forms": [
+      [
+       "мария",
+       "NOUN",
+       [
+        "NOUN",
+        "Name",
+        "anim",
+        "femn",
+        "nomn",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "читать",
+       "VERB",
+       [
+        "3per",
+        "VERB",
+        "impf",
+        "indc",
+        "pres",
+        "sing",
+        "tran"
+       ],
+       "dictionary",
+       null
+      ],
+      [
+       "книга",
+       "NOUN",
+       [
+        "NOUN",
+        "accs",
+        "femn",
+        "inan",
+        "sing"
+       ],
+       "dictionary",
+       null
+      ]
+     ],
+     "probes": [],
+     "roles": [],
+     "scope": null,
+     "source": [
+      "24",
+      11,
+      29
+     ],
+     "tokens": [
+      [
+       "Мария",
+       11,
+       16
+      ],
+      [
+       "читает",
+       17,
+       23
+      ],
+      [
+       "книгу",
+       24,
+       29
+      ]
+     ]
+    }
+   }
+  }
+ ]
+}

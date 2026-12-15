@@ -1,0 +1,511 @@
+{
+  "batch": 162846,
+  "incremental": 39720,
+  "prefixes": 496,
+  "open_oracle": 200,
+  "reused_spans": 9231,
+  "states": 26377,
+  "seconds": 4.81874,
+  "records": [
+    {
+      "id": "dev-s100",
+      "batch": 222,
+      "incremental": 80,
+      "prefixes": 6,
+      "open_oracle": 4,
+      "reused_spans": 20,
+      "states": 87,
+      "seconds": 0.19409
+    },
+    {
+      "id": "dev-s109",
+      "batch": 774,
+      "incremental": 244,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 56,
+      "states": 237,
+      "seconds": 0.01322
+    },
+    {
+      "id": "dev-s110",
+      "batch": 3378,
+      "incremental": 1014,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 156,
+      "states": 496,
+      "seconds": 0.86875
+    },
+    {
+      "id": "dev-s117",
+      "batch": 60,
+      "incremental": 28,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 40,
+      "seconds": 0.00372
+    },
+    {
+      "id": "dev-s118",
+      "batch": 6306,
+      "incremental": 2732,
+      "prefixes": 10,
+      "open_oracle": 4,
+      "reused_spans": 120,
+      "states": 660,
+      "seconds": 0.56925
+    },
+    {
+      "id": "dev-s123",
+      "batch": 1792,
+      "incremental": 540,
+      "prefixes": 12,
+      "open_oracle": 4,
+      "reused_spans": 220,
+      "states": 559,
+      "seconds": 0.04408
+    },
+    {
+      "id": "dev-s161",
+      "batch": 402,
+      "incremental": 146,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 84,
+      "states": 155,
+      "seconds": 0.01049
+    },
+    {
+      "id": "dev-s167",
+      "batch": 7752,
+      "incremental": 1622,
+      "prefixes": 12,
+      "open_oracle": 4,
+      "reused_spans": 220,
+      "states": 1088,
+      "seconds": 0.19304
+    },
+    {
+      "id": "dev-s176",
+      "batch": 1378,
+      "incremental": 494,
+      "prefixes": 12,
+      "open_oracle": 4,
+      "reused_spans": 220,
+      "states": 508,
+      "seconds": 0.0116
+    },
+    {
+      "id": "dev-s190",
+      "batch": 1886,
+      "incremental": 534,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 84,
+      "states": 272,
+      "seconds": 0.01417
+    },
+    {
+      "id": "dev-s195",
+      "batch": 2198,
+      "incremental": 670,
+      "prefixes": 7,
+      "open_oracle": 4,
+      "reused_spans": 35,
+      "states": 298,
+      "seconds": 0.04945
+    },
+    {
+      "id": "dev-s201",
+      "batch": 164,
+      "incremental": 90,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 41,
+      "seconds": 0.00412
+    },
+    {
+      "id": "dev-s22",
+      "batch": 12672,
+      "incremental": 3082,
+      "prefixes": 14,
+      "open_oracle": 4,
+      "reused_spans": 496,
+      "states": 2351,
+      "seconds": 0.08001
+    },
+    {
+      "id": "dev-s243",
+      "batch": 19636,
+      "incremental": 4528,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 165,
+      "states": 1434,
+      "seconds": 0.22191
+    },
+    {
+      "id": "dev-s25",
+      "batch": 2936,
+      "incremental": 868,
+      "prefixes": 14,
+      "open_oracle": 4,
+      "reused_spans": 364,
+      "states": 986,
+      "seconds": 0.07765
+    },
+    {
+      "id": "dev-s256",
+      "batch": 40,
+      "incremental": 20,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 49,
+      "seconds": 0.00755
+    },
+    {
+      "id": "dev-s270",
+      "batch": 154,
+      "incremental": 124,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 112,
+      "seconds": 0.03296
+    },
+    {
+      "id": "dev-s275",
+      "batch": 196,
+      "incremental": 132,
+      "prefixes": 7,
+      "open_oracle": 4,
+      "reused_spans": 34,
+      "states": 70,
+      "seconds": 0.0151
+    },
+    {
+      "id": "dev-s314",
+      "batch": 23856,
+      "incremental": 4500,
+      "prefixes": 22,
+      "open_oracle": 4,
+      "reused_spans": 1408,
+      "states": 2123,
+      "seconds": 0.19802
+    },
+    {
+      "id": "dev-s320",
+      "batch": 2666,
+      "incremental": 500,
+      "prefixes": 13,
+      "open_oracle": 4,
+      "reused_spans": 286,
+      "states": 529,
+      "seconds": 0.01584
+    },
+    {
+      "id": "dev-s363",
+      "batch": 1116,
+      "incremental": 358,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 84,
+      "states": 327,
+      "seconds": 0.09729
+    },
+    {
+      "id": "dev-s365",
+      "batch": 1958,
+      "incremental": 480,
+      "prefixes": 14,
+      "open_oracle": 4,
+      "reused_spans": 364,
+      "states": 209,
+      "seconds": 0.02834
+    },
+    {
+      "id": "dev-s372",
+      "batch": 2102,
+      "incremental": 470,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 165,
+      "states": 378,
+      "seconds": 0.01519
+    },
+    {
+      "id": "dev-s373",
+      "batch": 1240,
+      "incremental": 354,
+      "prefixes": 12,
+      "open_oracle": 4,
+      "reused_spans": 220,
+      "states": 330,
+      "seconds": 0.1564
+    },
+    {
+      "id": "dev-s383",
+      "batch": 18874,
+      "incremental": 2428,
+      "prefixes": 15,
+      "open_oracle": 4,
+      "reused_spans": 455,
+      "states": 2537,
+      "seconds": 0.43869
+    },
+    {
+      "id": "dev-s401",
+      "batch": 120,
+      "incremental": 76,
+      "prefixes": 4,
+      "open_oracle": 4,
+      "reused_spans": 4,
+      "states": 36,
+      "seconds": 0.00278
+    },
+    {
+      "id": "dev-s402",
+      "batch": 496,
+      "incremental": 180,
+      "prefixes": 7,
+      "open_oracle": 4,
+      "reused_spans": 35,
+      "states": 213,
+      "seconds": 0.04413
+    },
+    {
+      "id": "dev-s412",
+      "batch": 1118,
+      "incremental": 350,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 56,
+      "states": 211,
+      "seconds": 0.14045
+    },
+    {
+      "id": "dev-s413",
+      "batch": 1162,
+      "incremental": 460,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 84,
+      "states": 250,
+      "seconds": 0.03058
+    },
+    {
+      "id": "dev-s418",
+      "batch": 554,
+      "incremental": 174,
+      "prefixes": 7,
+      "open_oracle": 4,
+      "reused_spans": 35,
+      "states": 172,
+      "seconds": 0.02212
+    },
+    {
+      "id": "dev-s455",
+      "batch": 4848,
+      "incremental": 928,
+      "prefixes": 15,
+      "open_oracle": 4,
+      "reused_spans": 455,
+      "states": 1293,
+      "seconds": 0.13129
+    },
+    {
+      "id": "dev-s462",
+      "batch": 1020,
+      "incremental": 332,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 84,
+      "states": 231,
+      "seconds": 0.03752
+    },
+    {
+      "id": "dev-s469",
+      "batch": 520,
+      "incremental": 170,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 55,
+      "states": 174,
+      "seconds": 0.03179
+    },
+    {
+      "id": "dev-s473",
+      "batch": 1400,
+      "incremental": 566,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 56,
+      "states": 429,
+      "seconds": 0.10391
+    },
+    {
+      "id": "dev-s474",
+      "batch": 2482,
+      "incremental": 442,
+      "prefixes": 14,
+      "open_oracle": 4,
+      "reused_spans": 364,
+      "states": 902,
+      "seconds": 0.03562
+    },
+    {
+      "id": "dev-s476",
+      "batch": 70,
+      "incremental": 42,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 31,
+      "seconds": 0.00327
+    },
+    {
+      "id": "dev-s478",
+      "batch": 144,
+      "incremental": 88,
+      "prefixes": 5,
+      "open_oracle": 4,
+      "reused_spans": 10,
+      "states": 56,
+      "seconds": 0.0028
+    },
+    {
+      "id": "dev-s486",
+      "batch": 1122,
+      "incremental": 264,
+      "prefixes": 13,
+      "open_oracle": 4,
+      "reused_spans": 216,
+      "states": 208,
+      "seconds": 0.00915
+    },
+    {
+      "id": "dev-s498",
+      "batch": 418,
+      "incremental": 218,
+      "prefixes": 7,
+      "open_oracle": 4,
+      "reused_spans": 34,
+      "states": 132,
+      "seconds": 0.00622
+    },
+    {
+      "id": "dev-s5",
+      "batch": 586,
+      "incremental": 236,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 56,
+      "states": 149,
+      "seconds": 0.00644
+    },
+    {
+      "id": "dev-s514",
+      "batch": 1882,
+      "incremental": 398,
+      "prefixes": 13,
+      "open_oracle": 4,
+      "reused_spans": 286,
+      "states": 487,
+      "seconds": 0.03757
+    },
+    {
+      "id": "dev-s515",
+      "batch": 32,
+      "incremental": 28,
+      "prefixes": 4,
+      "open_oracle": 4,
+      "reused_spans": 4,
+      "states": 21,
+      "seconds": 0.00157
+    },
+    {
+      "id": "dev-s519",
+      "batch": 1974,
+      "incremental": 398,
+      "prefixes": 13,
+      "open_oracle": 4,
+      "reused_spans": 286,
+      "states": 487,
+      "seconds": 0.12845
+    },
+    {
+      "id": "dev-s561",
+      "batch": 13998,
+      "incremental": 3056,
+      "prefixes": 17,
+      "open_oracle": 4,
+      "reused_spans": 848,
+      "states": 1990,
+      "seconds": 0.17524
+    },
+    {
+      "id": "dev-s575",
+      "batch": 4004,
+      "incremental": 1798,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 164,
+      "states": 682,
+      "seconds": 0.0395
+    },
+    {
+      "id": "dev-s60",
+      "batch": 2784,
+      "incremental": 640,
+      "prefixes": 14,
+      "open_oracle": 4,
+      "reused_spans": 364,
+      "states": 843,
+      "seconds": 0.34307
+    },
+    {
+      "id": "dev-s66",
+      "batch": 1832,
+      "incremental": 508,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 165,
+      "states": 391,
+      "seconds": 0.05325
+    },
+    {
+      "id": "dev-s73",
+      "batch": 2374,
+      "incremental": 986,
+      "prefixes": 11,
+      "open_oracle": 4,
+      "reused_spans": 129,
+      "states": 475,
+      "seconds": 0.033
+    },
+    {
+      "id": "dev-s76",
+      "batch": 3086,
+      "incremental": 1014,
+      "prefixes": 9,
+      "open_oracle": 4,
+      "reused_spans": 79,
+      "states": 305,
+      "seconds": 0.02572
+    },
+    {
+      "id": "dev-s95",
+      "batch": 1062,
+      "incremental": 330,
+      "prefixes": 8,
+      "open_oracle": 4,
+      "reused_spans": 56,
+      "states": 333,
+      "seconds": 0.01237
+    }
+  ]
+}

@@ -48,6 +48,12 @@ def connected_members(arcs, index):
 
 def delimit(stack, surface):
     pairs = {"«": "»", "(": ")", "[": "]", "{": "}", "„": "“", "“": "”", '"': '"'}
+    if surface == "``" and (not stack or stack[-1]!="``"):
+        stack.append(surface)
+        return
+    if stack and stack[-1]=="``" and surface in {"&#39;&#39;","&apos;&apos;"}:
+        stack.pop()
+        return
     if stack and stack[-1] == surface:
         stack.pop()
     elif surface in pairs:
@@ -207,10 +213,10 @@ def abbreviation(prefix, parse, choose, regions):
         return
     (i,) = pairs
     name = tokens[i + 1].surface
-    if not name.isalpha() or not name.isupper() or not 2 <= len(name) <= i:
+    if not name.isalpha() or not 2 <= len(name) <= i:
         return
     members = tuple(range(i - len(name), i))
-    if "".join(tokens[j].surface[0].upper() for j in members) != name:
+    if "".join(tokens[j].surface[0].casefold() for j in members) != name.casefold():
         return
     indices = (*range(i), *range(i + 3, len(tokens)))
     parsed = parse(indices)

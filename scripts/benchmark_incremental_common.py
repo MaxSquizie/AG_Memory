@@ -173,3 +173,21 @@ if __name__ == "__main__":
                             flush=True,
                         )
                 print(mode, run, flush=True)
+    if len(sys.argv) > 2:
+        import gc
+        import tracemalloc
+
+        peaks = []
+        for mode, provider in (("default", None), ("reuse", morph)):
+            for i in sorted(valid):
+                for n in (0, 1):
+                    gc.collect()
+                    tracemalloc.start()
+                    try:
+                        result = go(i, n, provider)
+                        peak = tracemalloc.get_traced_memory()[1]
+                        assert "sig" in result
+                        peaks.append(dict(mode=mode, i=i, engine=("old", "new")[n], peak_bytes=peak))
+                    finally:
+                        tracemalloc.stop()
+        Path(sys.argv[2]).write_text(json.dumps(peaks, indent=2) + "\n")

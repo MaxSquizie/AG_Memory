@@ -26,6 +26,17 @@
 | P17 | Условия, вложение, область, время. 45 проверок, P09 25/25. | `02be671` |
 | P18 | Речь и вопросы · 47 проверок. P09 25/25. | `9523e50` |
 | P19 | [25/25, перенос, GSD без прироста](evidence/incremental/GRAMMAR.md). Живой сервер недоступен. | `f9bd3db`, `75c2440` |
+| P22–P23, P27 · частично | [Неизвестные аргументы и регистр](INCREMENTAL_GSD_PLAN.md). P09 25/25, GSD без изменений. | `944f1c4`, `1890885` |
+| P20 | 183/380 связей, 5 расхождений сегментации. [База](evidence/incremental/gsd/base.json). | `cdf8516` |
+| P21 | Driver · 4 дерева, 1 верное после проекции отрицания. [Контроль](evidence/incremental/gsd/before.json). | `9ef905a` |
+| P22 | Выравнивание 45 → 50, V7 сохраняет исходные адреса. [Замер](evidence/incremental/gsd/seg.json). | `015d693` |
+| P23 | Группы · 233/380, совместимы 10 деревьев. [Замер](evidence/incremental/gsd/groups.json). | `4b0e4ae` |
+| P24 | Ряды и знаки · 306/380, 16 деревьев. [Замер](evidence/incremental/gsd/coordination.json). | `4a3006d` |
+| P25 | 348/380, 29 деревьев, 2 точных выбора. [Замер](evidence/incremental/gsd/predicates.json). | `3005c25` |
+| P26 | 496 префиксов совпали. [Проверки пар](evidence/incremental/gsd/prefix.json) 162846 → 39720. | `2daf651` |
+| P27 | Пассив, ряды, отрицание, отзыв. [Пробы](evidence/incremental/gsd/probes.json), сервер недоступен. | `479e2e5`, `be4766f`, `63da7a4`, `8e0c1d7` |
+| P28 | Деревья 4 → 32, выбор 1 → 2. [Сравнение](evidence/incremental/gsd/changes.json). | `2be6504` |
+| P29 | Копия temp совпала. 692 теста, P09 25/25. [Отчёт и DEFER](evidence/incremental/GSD.md). | `081d175` |
 
 SHA-256 принятых файлов в `f823352`
 

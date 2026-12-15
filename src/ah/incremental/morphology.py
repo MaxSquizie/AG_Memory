@@ -7,7 +7,7 @@ from pymorphy3 import MorphAnalyzer
 from ah.russian_grammar.dictionary_search import indexed_candidates
 from ah.russian_grammar.morphology import FEATURES, Morphology, from_tag
 from ah.russian_grammar.parser import Occurrence
-from ah.russian_grammar.prepositions import TOKEN
+
 
 
 @lru_cache(maxsize=1)
@@ -23,12 +23,18 @@ class Morph(Morphology):
     correction: str | None = None
 
     @property
+    def open_nominal(self) -> bool:
+        return self.source == "predicted" and self.pos == "NOUN" and not self.case and not self.correction
+
+    @property
     def opaque(self) -> bool:
         return "Fixd" in self.grammemes and "Abbr" in self.grammemes
 
 
 def occurrences(text: str) -> tuple[Occurrence, ...]:
-    tokens = tuple(Occurrence(match[0], match.start(), match.end()) for match in TOKEN.finditer(text))
+    from .segmentation import source_tokens
+
+    tokens = source_tokens(text)
     end = len(tokens)
     while end and tokens[end - 1].surface in {".", "?", "!"}:
         end -= 1
@@ -40,7 +46,8 @@ def _readings(surface):
     engine = analyzer()
     surface = re.sub("[\\u0301\\u0341]", "", surface)
     variants = [(surface, None)]
-    if surface.isalpha() and not engine.word_is_known(surface):
+    unknown = surface.isalpha() and not engine.word_is_known(surface)
+    if unknown:
         variants.extend(
             (word, word) for word in indexed_candidates(engine, surface, max_distance=1, limit=float("inf"))
         )
@@ -55,6 +62,9 @@ def _readings(surface):
                 continue
             form = from_tag(parsed.tag)
             values = {feature: getattr(form, feature) for feature in FEATURES}
+            if not correction and not parsed.is_known and form.pos is None and spelling.isalpha():
+                values["pos"] = "NOUN"
+                values["person"] = "3per"
             if form.pos == "NOUN" or (form.pos == "NPRO" and form.case == "nomn" and not form.person):
                 values["person"] = "3per"
             readings.append(
@@ -66,6 +76,8 @@ def _readings(surface):
                     **values,
                 )
             )
+    if unknown and not any(f.open_nominal for f in readings):
+        readings.append(Morph(lemma=surface.casefold(), pos="NOUN", person="3per", source="predicted"))
     return tuple(dict.fromkeys(readings))
 
 

@@ -1,0 +1,2177 @@
+{
+  "command": [
+    "scripts/measure_incremental_gsd.py",
+    "docs/evidence/incremental/comparison50.json",
+    "../gsd219/ru_gsd-ud-dev.conllu",
+    "../flatbase.json"
+  ],
+  "sha256": {
+    "comparison50.json": "3dfaf6aae96051920f2f8840ba9663922e7c5d18e475358080c38396c5dbcf15",
+    "ru_gsd-ud-dev.conllu": "c83c6910d30e285adc3981693b03b360059367f18377fe0b95734a12b0a4f904"
+  },
+  "statuses": {
+    "REFUSED": 44,
+    "AMBIGUOUS": 3,
+    "ALIGNMENT": 1,
+    "RESOLVED": 2
+  },
+  "gold_present": 3,
+  "prefixes": 496,
+  "tokens": 14,
+  "records": [
+    {
+      "nodeid": "dev-s100",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 6,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 5
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s109",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 4
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 6
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s110",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 11,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s117",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 5,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s118",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 10,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 1101,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": null
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s123",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 12,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s161",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 9,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 2
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s167",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 12,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 8
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s176",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 12,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s190",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 9,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s195",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 7,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 3
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s201",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 5,
+      "count": 2,
+      "metrics": {
+        "induced_width": 1,
+        "support_checks": 162,
+        "factor_checks": 44,
+        "message_reads": 6,
+        "table_rows_examined": 14,
+        "table_rows_stored": 8,
+        "separator_entries": 7,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 4,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 4,
+        "decompositions_reused": 0
+      },
+      "status": "AMBIGUOUS",
+      "gold": true
+    },
+    {
+      "nodeid": "dev-s22",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 14,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 8
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 3
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 12
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s243",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 11,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 4
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 8
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s25",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 14,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 8
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s256",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 5,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 27,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": null
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s270",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 5,
+      "count": 5,
+      "metrics": {
+        "induced_width": 1,
+        "support_checks": 453,
+        "factor_checks": 152,
+        "message_reads": 8,
+        "table_rows_examined": 33,
+        "table_rows_stored": 13,
+        "separator_entries": 9,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 3,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 3,
+        "decompositions_reused": 0
+      },
+      "status": "ALIGNMENT",
+      "gold": null
+    },
+    {
+      "nodeid": "dev-s275",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 7,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 228,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": null
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s314",
+      "classes": [
+        "diagnostic_39",
+        "question"
+      ],
+      "prefixes": 22,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 14
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 15
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 16
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 20
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 21
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 2
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 9
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s320",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 13,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 12
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 1
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 11
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s363",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 9,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s365",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 14,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 7
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 10
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s372",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 11,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 8
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s373",
+      "classes": [
+        "coordination",
+        "diagnostic_39"
+      ],
+      "prefixes": 12,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s383",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 15,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 8
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 11
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 12
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s401",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 4,
+      "count": 2,
+      "metrics": {
+        "induced_width": 1,
+        "support_checks": 88,
+        "factor_checks": 43,
+        "message_reads": 10,
+        "table_rows_examined": 18,
+        "table_rows_stored": 10,
+        "separator_entries": 9,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 5,
+        "buckets_reused": 1,
+        "messages_unchanged": 0,
+        "decomposition_variables": 6,
+        "decompositions_reused": 0
+      },
+      "status": "AMBIGUOUS",
+      "gold": true
+    },
+    {
+      "nodeid": "dev-s402",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 7,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 4
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s412",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 4
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s413",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 9,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s418",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 7,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 5
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s455",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 15,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 0
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 6
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 11
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s462",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 9,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 2
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s469",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s473",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 514,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": null
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s474",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 14,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 1
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 10
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s476",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 5,
+      "count": 1,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 107,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "RESOLVED",
+      "gold": false,
+      "arcs": [
+        [
+          3,
+          "nsubj"
+        ],
+        [
+          3,
+          "neg"
+        ],
+        [
+          0,
+          "root"
+        ],
+        [
+          5,
+          "case"
+        ],
+        [
+          3,
+          "obl"
+        ]
+      ],
+      "uas": 5,
+      "las": 4
+    },
+    {
+      "nodeid": "dev-s478",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 5,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 2
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 4
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s486",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 13,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 9
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 10
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 11
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s498",
+      "classes": [
+        "additional_11"
+      ],
+      "prefixes": 7,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 0
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s5",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s514",
+      "classes": [
+        "coordination",
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 13,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 11
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 12
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s515",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 4,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s519",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 13,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 8
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 1
+        },
+        {
+          "code": "RULE_GAP",
+          "token": 12
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s561",
+      "classes": [
+        "diagnostic_39",
+        "participle"
+      ],
+      "prefixes": 17,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 0
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 2
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 3
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 5
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 6
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 9
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 10
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 11
+        },
+        {
+          "code": "NO_ALTERNATIVE",
+          "token": 15
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s575",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 11,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 0
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 6
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s60",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 14,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 7
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 9
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s66",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 11,
+      "count": 8,
+      "metrics": {
+        "induced_width": 4,
+        "support_checks": 1525,
+        "factor_checks": 1069,
+        "message_reads": 75,
+        "table_rows_examined": 185,
+        "table_rows_stored": 63,
+        "separator_entries": 56,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 10,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 10,
+        "decompositions_reused": 0
+      },
+      "status": "AMBIGUOUS",
+      "gold": true
+    },
+    {
+      "nodeid": "dev-s73",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 11,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        },
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 4
+        }
+      ],
+      "gold": false
+    },
+    {
+      "nodeid": "dev-s76",
+      "classes": [
+        "diagnostic_39",
+        "simple"
+      ],
+      "prefixes": 9,
+      "count": 1,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 793,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 1,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "RESOLVED",
+      "gold": false,
+      "arcs": [
+        [
+          2,
+          "case"
+        ],
+        [
+          5,
+          "obl"
+        ],
+        [
+          4,
+          "amod"
+        ],
+        [
+          5,
+          "nsubj"
+        ],
+        [
+          0,
+          "root"
+        ],
+        [
+          5,
+          "advmod"
+        ],
+        [
+          9,
+          "amod"
+        ],
+        [
+          9,
+          "amod"
+        ],
+        [
+          5,
+          "obl"
+        ]
+      ],
+      "uas": 8,
+      "las": 7
+    },
+    {
+      "nodeid": "dev-s95",
+      "classes": [
+        "diagnostic_39",
+        "fronted_object"
+      ],
+      "prefixes": 8,
+      "count": 0,
+      "metrics": {
+        "induced_width": 0,
+        "support_checks": 0,
+        "factor_checks": 0,
+        "message_reads": 0,
+        "table_rows_examined": 0,
+        "table_rows_stored": 0,
+        "separator_entries": 0,
+        "components_solved": 0,
+        "components_reused": 0,
+        "buckets_built": 0,
+        "buckets_reused": 0,
+        "messages_unchanged": 0,
+        "decomposition_variables": 0,
+        "decompositions_reused": 0
+      },
+      "status": "REFUSED",
+      "reasons": [
+        {
+          "code": "SCOPE_NOT_COVERED",
+          "token": 1
+        }
+      ],
+      "gold": false
+    }
+  ],
+  "uas": 0.9285714285714286,
+  "las": 0.7857142857142857
+}

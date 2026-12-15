@@ -52,6 +52,11 @@ def relations(head: Morph, dependent: Morph):
         if dependent.pos == "ADVB":
             yield "advmod", "adverbial"
         if dependent.pos in NOMINAL:
+            if dependent.open_nominal:
+                if head.person in {None, "3per"}:
+                    yield "nsubj", "open_nominal_subject"
+                if head.transitivity == "tran":
+                    yield "obj", "open_nominal_object"
             if dependent.case == "nomn" and subject_agrees(dependent, head):
                 yield "nsubj", "subject_agreement"
             if dependent.case in {"accs", "acc2"} and head.transitivity == "tran":

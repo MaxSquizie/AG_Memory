@@ -31,7 +31,7 @@ from ah.incremental.ir_compiler import (
     commit_ellipsis,
     commit_frontier,
 )
-from ah.incremental.reference import WorkingSet, merged_into
+from ah.incremental.reference import WorkingSet, merged_into, reference_sites
 from ah.incremental.server import Endpoint
 
 from .incremental_connection import Connection, OnlineSelector
@@ -352,32 +352,14 @@ class IncrementalWindow(QMainWindow):
             sources = [
                 self.store.ledger.data["supports"][s]["source_tag"] for s in sorted(self.store.ledger.paths())
             ]
-            for i, form in enumerate(d.reading.morphology):
-                if (
-                    not sources
-                    or form.person in {"1st", "2nd"}
-                    or form.pos not in {"NPRO", "NOUN"}
-                    or not any(
-                        a.dependent == i and a.label in {"nsubj", "obj", "iobj"} for a in d.reading.arcs
-                    )
-                ):
-                    continue
-                if (
-                    form.pos == "NOUN"
-                    and "Name" not in form.grammemes
-                    and not (
-                        step.tokens[i].surface.isupper()
-                        and len(step.tokens[i].surface) > 1
-                        and not form.correction
-                    )
-                ):
-                    continue
+            for i in reference_sites(d.reading) if sources else ():
                 ws = WorkingSet(
                     self.store,
                     self.adapter._release,
                     self.services.ignition,
                     uuid4().hex,
                     sources,
+                    snapshots=self.adapter._binding,
                 )
                 selected, receipts, probe = ws.resolve(step, text, i, selector)
                 refs.extend(selected)
@@ -498,6 +480,23 @@ class IncrementalWindow(QMainWindow):
             child = detail("Область", local_label(region.kind), asdict(region))
             t = step.tokens[region.head]
             child.setData(0, Qt.UserRole, (text, t.start, t.end))
+        if step.syntax:
+            forest = step.syntax
+            detail(
+                "Синтаксис",
+                forest.count,
+                f"Состояний {forest.states} · повторно использовано интервалов {forest.reused}",
+            )
+            for j, token in enumerate(forest.tokens):
+                if not forest.local[j]:
+                    child = detail("Нет входящей связи", token.surface, "Не найдено допустимой вершины")
+                    child.setData(0, Qt.UserRole, (text, token.start, token.end))
+                    break
+            else:
+                if not forest.count:
+                    detail(
+                        "Совместимость", "Нет общего дерева", "Локальные связи не образуют единого разбора"
+                    )
         for wait in d.expectations:
             detail("Ожидание", local_label(wait.closes_on), wait)
         for probe in d.probes:

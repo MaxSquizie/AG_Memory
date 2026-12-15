@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass, replace
 
 from ah.russian_grammar.parser import Occurrence
-from ah.russian_grammar.prepositions import TOKEN
+from .segmentation import internal_period, source_tokens, syntax_tokens
 
 from .dialogue import Turn
 from .ellipsis import recover
@@ -11,6 +11,8 @@ from .frontier import Decision, evaluate
 from .incremental_solver import IncrementalSolver
 from .prefix_pairs import PrefixPairs
 from .separators import SolverMetrics
+from .syntax import Forest
+from .syntax_selection import short_projection
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +30,8 @@ class Step:
     speaker: str | None = None
     addressee: str | None = None
     time_anchor: str | None = None
+    syntax_tokens: tuple = ()
+    syntax: Forest | None = None
 
 
 class Driver:
@@ -61,7 +65,10 @@ class Driver:
         prefix = PrefixPairs()
         opened, closed = IncrementalSolver(), IncrementalSolver()
 
+        forest = None
+
         def advance(boundary):
+            nonlocal forest
             decision = evaluate(
                 prefix, opened, closed, turn, text, questions.values(), self.selector, boundary=boundary
             )
@@ -73,6 +80,11 @@ class Driver:
             ):
                 previous = [s for _, _, group in self.history.values() for s in group if s.boundary]
                 decision = recover(prefix, decision, turn, text, (*previous, *steps), self.selector)
+            view = syntax_tokens(prefix.tokens)
+            if forest is None or view != forest.tokens:
+                forest = Forest(view, forest)
+            if boundary and boundary != "?" and view == prefix.tokens:
+                decision, forest = short_projection(forest, decision, text, self.selector)
             steps.append(
                 Step(
                     prefix.tokens,
@@ -88,8 +100,12 @@ class Driver:
                     turn.speaker,
                     turn.addressee,
                     turn.time_anchor,
+                    view,
+                    forest,
                 )
             )
+            if boundary:
+                forest = None
             if decision.query:
                 questions[decision.source] = decision.query
             if decision.answer and decision.admissible and not self.require_commit:
@@ -99,24 +115,23 @@ class Driver:
                 )
 
         previous_end = 0
-        stack=[]
-        matches=tuple(TOKEN.finditer(text))
-        for index,match in enumerate(matches):
-            if prefix.tokens and not stack and re.search(r"\n[ \t\r]*\n", text[previous_end : match.start()]):
+        stack = []
+        tokens = source_tokens(text)
+        for index, token in enumerate(tokens):
+            if prefix.tokens and not stack and re.search(r"\n\s*\n", text[previous_end : token.start]):
                 advance("PARAGRAPH")
                 prefix = PrefixPairs()
                 opened, closed = IncrementalSolver(), IncrementalSolver()
-            previous_end = match.end()
-            delimit(stack,match[0])
-            initial=(match[0]=="." and prefix.tokens and len(prefix.tokens[-1].surface)==1 and prefix.tokens[-1].surface.isupper() and index+1<len(matches) and matches[index+1][0][0].isupper() and not re.search(r"\n\s*\n",text[match.end():matches[index+1].start()]))
-            if not stack and not initial and match[0] in {".", "?", "!"}:
+            previous_end = token.end
+            delimit(stack, token.surface)
+            if not stack and token.surface in {".", "?", "!"} and not internal_period(tokens, index, text):
                 if prefix.tokens:
-                    marks = re.match(r"[.?!]+", text[match.start() :])[0]
-                    advance("?" if "?" in marks else match[0])
+                    marks = re.match(r"[.?!]+", text[token.start :])[0]
+                    advance("?" if "?" in marks else token.surface)
                     prefix = PrefixPairs()
                     opened, closed = IncrementalSolver(), IncrementalSolver()
                 continue
-            prefix.append(Occurrence(match[0], match.start(), match.end()))
+            prefix.append(token)
             advance(None)
         if prefix.tokens:
             advance("END_OF_TEXT")

@@ -67,7 +67,9 @@ def sites(tokens, supports):
             grouped = {}
             for form in forms:
                 tags = form.pos if lemma else ", ".join(sorted(form.grammemes))
-                category = f"{form.lemma} ({tags})"
+                if not tags and form.open_nominal:
+                    tags = "NOUN, unknown inflection"
+                category = f"{form.lemma} ({tags or 'untagged'})"
                 if form.correction:
                     category = f"{form.correction} → {category}"
                 grouped.setdefault(category, []).append(form)

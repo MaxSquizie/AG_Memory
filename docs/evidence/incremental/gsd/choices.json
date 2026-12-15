@@ -1,0 +1,1163 @@
+{
+ "sites": 37,
+ "attempts": 85,
+ "eligible": 65,
+ "lost": 36,
+ "unique": 14,
+ "records": [
+  {
+   "id": "dev-s100",
+   "count": 3,
+   "present": true,
+   "trials": []
+  },
+  {
+   "id": "dev-s109",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s110",
+   "count": 900,
+   "present": false,
+   "trials": [
+    {
+     "answer": 3,
+     "count": 120,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 2,
+     "count": 300,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 480,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "nmod · Должность [0,9)",
+    "nmod · викария [20,27)",
+    "nmod · Стаклишкского [28,41)"
+   ],
+   "span": [
+    42,
+    50
+   ]
+  },
+  {
+   "id": "dev-s117",
+   "count": 6,
+   "present": true,
+   "trials": [
+    {
+     "answer": 3,
+     "count": 2,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 2,
+     "count": 2,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 1,
+     "count": 2,
+     "retained": true,
+     "unique": true
+    }
+   ],
+   "options": [
+    "obj · Держатся [0,8)",
+    "obl · Держатся [0,8)",
+    "xcomp · Держатся [0,8)"
+   ],
+   "span": [
+    9,
+    15
+   ]
+  },
+  {
+   "id": "dev-s118",
+   "count": 1326,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 884,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 442,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "acl · конфликт [58,66)",
+    "amod · конфликт [58,66)"
+   ],
+   "span": [
+    46,
+    57
+   ]
+  },
+  {
+   "id": "dev-s123",
+   "count": 120,
+   "present": false,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 30,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 90,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "advmod · сотрудничает [32,44)",
+    "case · партией [61,68)"
+   ],
+   "span": [
+    45,
+    46
+   ]
+  },
+  {
+   "id": "dev-s161",
+   "count": 110,
+   "present": true,
+   "trials": [
+    {
+     "answer": 4,
+     "count": 14,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 3,
+     "count": 12,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 2,
+     "count": 24,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 60,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "obl · Находится [0,9)",
+    "nmod · северу [29,35)",
+    "nmod · острова [39,46)",
+    "nmod · Лусон [47,52)"
+   ],
+   "span": [
+    16,
+    26
+   ]
+  },
+  {
+   "id": "dev-s167",
+   "count": 57552,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 9384,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 48168,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "nsubj · входят [8,14)",
+    "amod · части [25,30)"
+   ],
+   "span": [
+    15,
+    24
+   ]
+  },
+  {
+   "id": "dev-s176",
+   "count": 27,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 18,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 9,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "nsubj · показывает [46,56)",
+    "obj · показывает [46,56)"
+   ],
+   "span": [
+    6,
+    14
+   ]
+  },
+  {
+   "id": "dev-s190",
+   "count": 220,
+   "present": true,
+   "trials": [
+    {
+     "answer": 3,
+     "count": 44,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 2,
+     "count": 88,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 88,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "advmod · могли [10,15)",
+    "advmod · участвовать [16,27)",
+    "advmod · граждане [35,43)"
+   ],
+   "span": [
+    28,
+    34
+   ]
+  },
+  {
+   "id": "dev-s195",
+   "count": 8,
+   "present": false,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 6,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 2,
+     "retained": false,
+     "unique": true
+    }
+   ],
+   "options": [
+    "nmod · статье [27,33)",
+    "nmod · неврит [34,40)"
+   ],
+   "span": [
+    2,
+    9
+   ]
+  },
+  {
+   "id": "dev-s201",
+   "count": 2,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 1,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 1,
+     "count": 1,
+     "retained": true,
+     "unique": true
+    }
+   ],
+   "options": [
+    "obl · Проводятся [0,10)",
+    "nmod · занятия [11,18)"
+   ],
+   "span": [
+    32,
+    37
+   ]
+  },
+  {
+   "id": "dev-s22",
+   "count": 4703320,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 2284424,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 2418896,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · году [7,11)",
+    "nummod · году [7,11)"
+   ],
+   "span": [
+    2,
+    6
+   ]
+  },
+  {
+   "id": "dev-s243",
+   "count": 77032,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 37288,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 39744,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · году [7,11)",
+    "nummod · году [7,11)"
+   ],
+   "span": [
+    2,
+    6
+   ]
+  },
+  {
+   "id": "dev-s25",
+   "count": 38208,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 6160,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 32048,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · алгебра [15,22)",
+    "amod · ветвь [26,31)"
+   ],
+   "span": [
+    0,
+    14
+   ]
+  },
+  {
+   "id": "dev-s256",
+   "count": 6,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 3,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 3,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "flat:name · César [22,27)",
+    "flat:name · Mendoza [28,35)"
+   ],
+   "span": [
+    36,
+    43
+   ]
+  },
+  {
+   "id": "dev-s270",
+   "count": 260,
+   "present": false,
+   "trials": [
+    {
+     "answer": 3,
+     "count": 48,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 2,
+     "count": 16,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 196,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "obl · Входит [0,6)",
+    "nmod · Шатийон [24,31)",
+    "nmod · Сен [36,39)"
+   ],
+   "span": [
+    9,
+    15
+   ]
+  },
+  {
+   "id": "dev-s275",
+   "count": 11,
+   "present": true,
+   "trials": [
+    {
+     "answer": 5,
+     "count": 3,
+     "retained": true,
+     "unique": true
+    },
+    {
+     "answer": 4,
+     "count": 3,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 3,
+     "count": 1,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 2,
+     "count": 2,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 1,
+     "count": 2,
+     "retained": false,
+     "unique": true
+    }
+   ],
+   "options": [
+    "obj · вошёл [15,20)",
+    "obl · вошёл [15,20)",
+    "xcomp · вошёл [15,20)",
+    "appos · некто [21,26)",
+    "flat:name · Гарик [27,32)"
+   ],
+   "span": [
+    33,
+    40
+   ]
+  },
+  {
+   "id": "dev-s314",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s320",
+   "count": 840,
+   "present": false,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 480,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 360,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "acl · архиерей [17,25)",
+    "amod · архиерей [17,25)"
+   ],
+   "span": [
+    27,
+    37
+   ]
+  },
+  {
+   "id": "dev-s363",
+   "count": 108,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 27,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 81,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "advmod · Судана [58,64)",
+    "cc · Судана [58,64)"
+   ],
+   "span": [
+    56,
+    57
+   ]
+  },
+  {
+   "id": "dev-s365",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s372",
+   "count": 16,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 4,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 12,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "appos · Франческо [0,9)",
+    "flat:name · Франческо [0,9)"
+   ],
+   "span": [
+    10,
+    15
+   ]
+  },
+  {
+   "id": "dev-s373",
+   "count": 9580,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 620,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 8960,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "Main predicate",
+    "nsubj · бронзовый [38,47)"
+   ],
+   "span": [
+    0,
+    8
+   ]
+  },
+  {
+   "id": "dev-s383",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s401",
+   "count": 2,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 1,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 1,
+     "count": 1,
+     "retained": true,
+     "unique": true
+    }
+   ],
+   "options": [
+    "nsubj · имеет [7,12)",
+    "obj · имеет [7,12)"
+   ],
+   "span": [
+    0,
+    6
+   ]
+  },
+  {
+   "id": "dev-s402",
+   "count": 136,
+   "present": false,
+   "trials": [
+    {
+     "answer": 4,
+     "count": 88,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 3,
+     "count": 16,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 2,
+     "count": 16,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 16,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "appos · стратовулкан [12,24)",
+    "conj · стратовулкан [12,24)",
+    "nmod · стратовулкан [12,24)",
+    "nmod · высотой [26,33)"
+   ],
+   "span": [
+    38,
+    43
+   ]
+  },
+  {
+   "id": "dev-s412",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s413",
+   "count": 24,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 12,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 12,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "advmod · взято [16,21)",
+    "aux:pass · взято [16,21)"
+   ],
+   "span": [
+    11,
+    15
+   ]
+  },
+  {
+   "id": "dev-s418",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s455",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s462",
+   "count": 288,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 120,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 168,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · году [67,71)",
+    "nummod · году [67,71)"
+   ],
+   "span": [
+    62,
+    66
+   ]
+  },
+  {
+   "id": "dev-s469",
+   "count": 43,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 35,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 8,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "cc · византийская [29,41)",
+    "cc · провинция [42,51)"
+   ],
+   "span": [
+    27,
+    28
+   ]
+  },
+  {
+   "id": "dev-s473",
+   "count": 288,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 141,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 147,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · году [7,11)",
+    "nummod · году [7,11)"
+   ],
+   "span": [
+    2,
+    6
+   ]
+  },
+  {
+   "id": "dev-s474",
+   "count": 1060,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 664,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 396,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "case · студентов [27,36)",
+    "advcl · содержал [68,76)"
+   ],
+   "span": [
+    23,
+    26
+   ]
+  },
+  {
+   "id": "dev-s476",
+   "count": 1,
+   "present": true,
+   "trials": []
+  },
+  {
+   "id": "dev-s478",
+   "count": 1,
+   "present": true,
+   "trials": []
+  },
+  {
+   "id": "dev-s486",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s498",
+   "count": 6,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 3,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 3,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "cc · поединок [16,24)",
+    "cc · заслужил [25,33)"
+   ],
+   "span": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": "dev-s5",
+   "count": 12,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 6,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 6,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "obl · называют [16,24)",
+    "xcomp · называют [16,24)"
+   ],
+   "span": [
+    27,
+    32
+   ]
+  },
+  {
+   "id": "dev-s514",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s515",
+   "count": 2,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 1,
+     "retained": false,
+     "unique": true
+    },
+    {
+     "answer": 1,
+     "count": 1,
+     "retained": true,
+     "unique": true
+    }
+   ],
+   "options": [
+    "obj · применять [6,15)",
+    "nsubj · рекомендуется [19,32)"
+   ],
+   "span": [
+    0,
+    5
+   ]
+  },
+  {
+   "id": "dev-s519",
+   "count": 127,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 56,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 71,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "cc · сил [55,58)",
+    "cc · обнаружил [62,71)"
+   ],
+   "span": [
+    41,
+    43
+   ]
+  },
+  {
+   "id": "dev-s561",
+   "count": 0,
+   "present": false,
+   "trials": []
+  },
+  {
+   "id": "dev-s575",
+   "count": 262,
+   "present": false,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 203,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 59,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "nmod · момента [10,17)",
+    "nmod · открытия [18,26)"
+   ],
+   "span": [
+    32,
+    37
+   ]
+  },
+  {
+   "id": "dev-s60",
+   "count": 85558,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 42779,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 42779,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "advmod · Существует [0,10)",
+    "advmod · версия [17,23)"
+   ],
+   "span": [
+    11,
+    16
+   ]
+  },
+  {
+   "id": "dev-s66",
+   "count": 16,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 8,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 8,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "obl · рождает [25,32)",
+    "nmod · надежду [47,54)"
+   ],
+   "span": [
+    35,
+    39
+   ]
+  },
+  {
+   "id": "dev-s73",
+   "count": 60,
+   "present": false,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 36,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 24,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "amod · мост [14,18)",
+    "amod · мост [30,34)"
+   ],
+   "span": [
+    20,
+    29
+   ]
+  },
+  {
+   "id": "dev-s76",
+   "count": 12,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 6,
+     "retained": true,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 6,
+     "retained": false,
+     "unique": false
+    }
+   ],
+   "options": [
+    "nmod · союз [20,24)",
+    "obl · выделяется [25,35)"
+   ],
+   "span": [
+    2,
+    7
+   ]
+  },
+  {
+   "id": "dev-s95",
+   "count": 112,
+   "present": true,
+   "trials": [
+    {
+     "answer": 2,
+     "count": 48,
+     "retained": false,
+     "unique": false
+    },
+    {
+     "answer": 1,
+     "count": 64,
+     "retained": true,
+     "unique": false
+    }
+   ],
+   "options": [
+    "Main predicate",
+    "advmod · стало [30,35)"
+   ],
+   "span": [
+    0,
+    8
+   ]
+  }
+ ]
+}

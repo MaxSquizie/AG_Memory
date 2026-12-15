@@ -135,6 +135,21 @@ LABELS = {
     "MATERIAL": "Материал",
     "AMOUNT": "Количество",
     "HOW-TO": "Способ",
+    "joint_dependencies": "Совместимые связи",
+    "acl": "Определительный оборот",
+    "acl:relcl": "Относительное придаточное",
+    "advcl": "Обстоятельственный оборот",
+    "xcomp": "Зависимое сказуемое",
+    "ccomp": "Изъяснение",
+    "appos": "Приложение",
+    "flat:name": "Часть имени",
+    "aux:pass": "Вспомогательный глагол",
+    "obl:agent": "Исполнитель",
+    "obl:tmod": "Время",
+    "nummod:gov": "Управление числительного",
+    "mark": "Подчинительный союз",
+    "root": "Вершина",
+    "det": "Определитель",
     "nsubj": "Подлежащее",
     "obj": "Дополнение",
     "iobj": "Косвенное дополнение",
@@ -264,6 +279,9 @@ def localize(question, options):
     values = []
     for option in options:
         value = label(option)
+        if question.startswith("Which structure includes ") and " · " in option:
+            rel, rest = option.split(" · ", 1)
+            value = label(rel) + " · " + rest
         if question.startswith(("Which lemma", "Which grammatical")):
             lemma, _, tag = option.rpartition(" (")
             value = lemma + " · " + analyzer().lat2cyr(tag.rstrip(")").replace(", ", ",")).replace(",", ", ")
@@ -333,11 +351,18 @@ class Diagram(QGraphicsView):
             caption(x, 9, t.surface, "#f2f7ff", i)
             caption(x, 34, note, "#8acaff" if root else "#9cb3cc", i)
             left += width + 14
-        candidates = reading.arcs if reading else (a for a in step.arcs if index in (a.head, a.dependent))
-        arcs = sorted(
-            {(a.head, a.dependent, a.label) for a in candidates},
-            key=lambda a: (abs(a[0] - a[1]), a),
-        )
+        forest = step.syntax
+        if not reading and forest and forest.count and step.syntax_tokens == step.tokens:
+            pairs = {
+                (h - 1, i, rel)
+                for i, edges in enumerate(forest.options)
+                for h, rel in edges
+                if h and (forest.selected or index in (h - 1, i))
+            }
+        else:
+            candidates = reading.arcs if reading else (a for a in step.arcs if index in (a.head, a.dependent))
+            pairs = {(a.head, a.dependent, a.label) for a in candidates}
+        arcs = sorted(pairs, key=lambda a: (abs(a[0] - a[1]), a))
         lanes = []
         for head, dep, kind in arcs:
             x, y = centers[head], centers[dep]
@@ -471,12 +496,27 @@ class Inspector(QWidget):
         rows = [f"{token.surface}    ·    позиции {token.start}–{token.end}", ""]
         for f in step.domains[index]:
             mark = "✓" if d.reading and d.reading.morphology[index] == f else "•"
+            if f.open_nominal:
+                rows.append(
+                    f"{mark}  {token.surface}   ·   возможная именная группа, значение не установлено"
+                )
+                continue
             tags = analyzer().lat2cyr(",".join(sorted(f.grammemes))).replace(",", ", ")
             form = (f.correction + " → " if f.correction else "") + f.lemma
             rows.append(
                 f"{mark}  {form}   ·   {tags}" + ("   ·   прогноз" if f.source == "predicted" else "")
             )
-        if not d.reading:
+        forest = step.syntax
+        if forest and not d.reading:
+            rows.append(f"Совместимых разборов · {forest.count}")
+            for j, part in enumerate(forest.tokens):
+                if part.end <= token.start or part.start >= token.end:
+                    continue
+                for h, rel, rule in forest.local[j]:
+                    parent = forest.tokens[h - 1].surface if h else "корень"
+                    status = "✓" if (h, rel) in forest.options[j] else "×"
+                    rows.append(f"{status} {parent} → {part.surface} · {label(rel)} · {rule}")
+        if not d.reading and not (forest and forest.count):
             related = dict.fromkeys(
                 (a.head, a.dependent, a.label) for a in step.arcs if index in (a.head, a.dependent)
             )

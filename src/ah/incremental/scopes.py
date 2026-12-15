@@ -45,7 +45,7 @@ def nominal_clause(prefix, narrow):
     left = tuple(
         f
         for f in domains[0]
-        if not f.correction and ((f.case == "nomn" and f.pos in {"NOUN", "NPRO"}) or "LATN" in f.grammemes)
+        if not f.correction and ((f.case == "nomn" and f.pos in {"NOUN", "NPRO"}) or f.open_nominal)
     )
     if not left:
         return None

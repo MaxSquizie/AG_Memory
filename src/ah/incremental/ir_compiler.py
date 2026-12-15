@@ -413,7 +413,7 @@ def commit_frontier(
         }:
             raise ValueError("INVALID_ENTITY")
         kind = store._store.kind_of(entity).value
-        if kind != "M":
+        if kind != "M" or reads or reference_probes:
             from types import SimpleNamespace
             from ah.formalizer.context_receipts import validate
 

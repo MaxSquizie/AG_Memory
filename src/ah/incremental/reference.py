@@ -7,6 +7,7 @@ from ah.formalizer.attention_context import (
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import t0, t1
 
+from .groups import unit_members
 from .probes import ask
 
 
@@ -28,19 +29,42 @@ def compatible(form, features):
     )
 
 
-def abbreviation_matches(store, row, name, snapshots):
+def reference_sites(reading):
+    for i, form in enumerate(reading.morphology):
+        if form.pos not in {"NPRO", "NOUN"} or form.person in {"1st", "2nd", "1per", "2per"}:
+            continue
+        if form.correction or unit_members(reading, i) != (i,):
+            continue
+        if any(a.dependent == i and a.label in {"nsubj", "nsubj:pass", "obj", "iobj"} for a in reading.arcs):
+            yield i
+
+
+def nominal_match(store, row, name, form, evidence):
     binding = store.ledger.data["bindings"].get(row.get("memory_binding_ref", row.get("binding_ref")))
     if not binding:
         return False
-    snapshot = snapshots.input_snapshot(*row["source_tag"]) or {}
-    evidence = snapshot.get("frontier_evidence", {})
-    span = evidence.get("mention_ranges", {}).get(binding.get("mention_ref"))
-    if not span:
+    mention = binding.get("mention_ref")
+    if not mention:
+        return False
+    entity = store._store.get_element_any_domain(row["entity_ref"])
+    label = entity.properties.get("name")
+    if label and str(label.value).casefold() == name.casefold():
+        return True
+    if not evidence:
         return False
     offset = evidence["source"][1]
     tokens = evidence["tokens"]
+    for token, saved in zip(tokens, evidence["forms"], strict=True):
+        raw, start, end = token
+        if mention == f"tok:{start - offset}:{end - offset}":
+            return raw.casefold() == name.casefold() or (saved[1] == "NOUN" and saved[0] == form.lemma)
+    span = evidence.get("mention_ranges", {}).get(binding.get("mention_ref"))
+    if not span:
+        return False
     for region in evidence.get("regions", ()):
-        if region["kind"] != "abbreviation" or tuple(region["evidence"]) != (name,):
+        if region["kind"] != "abbreviation" or tuple(n.casefold() for n in region["evidence"]) != (
+            name.casefold(),
+        ):
             continue
         members = region["members"][:-1]
         if list(span) == [
@@ -52,7 +76,8 @@ def abbreviation_matches(store, row, name, snapshots):
 
 
 class WorkingSet:
-    def __init__(self, store, release, ignition, run_id, sources):
+    def __init__(self, store, release, ignition, run_id, sources, *, snapshots=None):
+        self.snapshots = snapshots
         self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
         if any(
             len(tag) != 2
@@ -89,11 +114,7 @@ class WorkingSet:
         result = self.reader.read(state, request)
         choices = []
         name = step.tokens[index].surface
-        snapshots = None
-        if form.pos == "NOUN" and name.isupper() and len(name) > 1 and not form.correction:
-            from ah.formalizer.run_binding import InterpretationRunBinding
-
-            snapshots = InterpretationRunBinding(self.reader.store._journal)
+        evidence_by_source = {}
         for row in result["rows"]:
             kind = row.get("reference_kind", "ENTITY")
             if kind == "EVENT" and not (
@@ -113,8 +134,17 @@ class WorkingSet:
                 for s in supports
             ):
                 continue
-            if snapshots and not abbreviation_matches(self.reader.store, row, name, snapshots):
-                continue
+            if form.pos == "NOUN":
+                if self.snapshots is None:
+                    from ah.formalizer.run_binding import InterpretationRunBinding
+
+                    self.snapshots = InterpretationRunBinding(self.reader.store._journal)
+                tag = tuple(row["source_tag"])
+                if tag not in evidence_by_source:
+                    snapshot = self.snapshots.input_snapshot(*tag) or {}
+                    evidence_by_source[tag] = snapshot.get("frontier_evidence", {})
+                if not nominal_match(self.reader.store, row, name, form, evidence_by_source[tag]):
+                    continue
             variants = [f for f in row["features"] or [{}] if compatible(form, f)]
             if not variants:
                 continue

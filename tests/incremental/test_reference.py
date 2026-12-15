@@ -12,8 +12,7 @@ from ah.ignition import IgnitionEngine
 from tools.formalizer_v7_test_support import NativeSelector, native_fixture, sign_test_release
 
 
-def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_path, complete_clause):
-    store, binding, release = native_fixture(tmp_path / "ledger")
+def with_coreference(release):
     manifest = deepcopy(release.manifest)
     policy = {"window_size": 128, "hard_features": ["gender", "number"], "ranking_criteria": ["EXPLICIT_REF"],
               "tie_policy": "KEEP_ALL", "event_anaphora_rules": []}
@@ -24,6 +23,12 @@ def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_
     manifest["coverage_report"]["resource_content_sha256"] = digest({k: manifest[k] for k in
         ("kind", "version", "schema_version", "entries", "dependency_versions")})
     release, _ = sign_test_release(manifest)
+    return release
+
+
+def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_path, complete_clause):
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    release = with_coreference(release)
     source = "Иван спит."
     step = complete_clause().process(source, Turn("old"))[-1]
     _, report = commit_frontier(step, source, store, binding, release, NativeSelector())
@@ -104,3 +109,62 @@ def test_same_features_do_not_collapse_nonreflexive_coarguments(tmp_path):
     assert args["SUBJECT"] != args["OBJECT"]
     for uid in args.values():
         assert store._store.get_element_any_domain(uid).meta["referential_placeholder"]
+
+
+def test_direct_mentions_and_confirmed_short_names_survive_case_changes(tmp_path):
+    from ah.incremental.reference import reference_sites
+
+    class Select:
+        def select_probe(self, text, probe):
+            if probe.slot == "designation":
+                return "1"
+            if probe.slot == "relation" and "nsubj" in probe.options:
+                return str(probe.options.index("nsubj") + 1)
+            return "?"
+
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    release = with_coreference(release)
+    selector = Select()
+    tags = []
+    subjects = []
+    for i, subject in enumerate(("Иван", "Двигатель", "Zorpa", "МГУ", "Московский государственный университет (мгу)")):
+        text = f"Если {subject} работает, Пётр откроет Zorpa." if i == 3 else subject + " работает."
+        step = Driver(selector).process(text, Turn(str(i)))[-1]
+        _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+        (root,) = report.node_refs
+        nodes = store.ledger.data["nodes"]
+        if i == 3:
+            condition = root
+            assert nodes[root]["function_id"] == "IMPLIES"
+            left, right = nodes[root]["operands"]
+            subjects.append(nodes[left]["actants"]["SUBJECT"])
+        else:
+            subjects.append(nodes[root]["actants"]["SUBJECT"])
+        tags.append((report.observation_id, 1))
+
+    def candidates(surface):
+        text = surface + " работает."
+        step = Driver(selector).process(text, Turn("next"))[-1]
+        assert list(reference_sites(step.decision.reading)) == [0]
+        ignition = IgnitionEngine(store._core, IgnitionSettings(event_transfer=0, plasticity=PlasticitySettings(enabled=False)), WorkspaceSettings(.02))
+        for entity in subjects:
+            ignition.seed(store._core.ref(entity), .8)
+        ws = WorkingSet(store, release, ignition, surface + str(len(store.ledger.paths())), tags, snapshots=binding)
+        origin = ws.reader
+        ws.reader = origin.fork("candidates")
+        options, _ = ws.candidates(step, text, 0)
+        ws.reader = origin.fork("uncertain")
+        selected, _, probe = ws.resolve(step, text, 0, selector)
+        assert not selected and probe.responses == ("?",)
+        return {option.target for option in options}
+
+    for i, subject in enumerate(("Иван", "Двигатель", "Zorpa")):
+        assert candidates(subject) == candidates(subject.upper()) == {subjects[i]}
+    assert subjects[3] != subjects[4]
+    assert candidates("МГУ") == set(subjects[3:])
+    store.retract_observation(*tags[4], trigger_ref="withdraw")
+    store.recover_from_head()
+    assert candidates("МГУ") == {subjects[3]}
+    visible = store.ledger.f_visible()
+    assert condition in visible and not {left, right} & visible
+    assert store.ledger.data["nodes"][left]["actants"]["SUBJECT"] == subjects[3]

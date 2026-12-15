@@ -126,7 +126,14 @@ def validate_slots(decision, tokens, text, selector):
             and not (r == ActantRole.OBJECT and any(a.head == arc.head and a.label == "obj" for a in reading.arcs))
         )
         if arc.head_reading.pos=="PRTS" and arc.dependent_reading.case=="ablt":
-            options=tuple(r for r in ("SUBJECT","TOOL","MATERIAL","CAUSE") if r not in used)
+            if arc.rule=="passive_agent":
+                if "SUBJECT" in used:
+                    issues.append(issue("NO_ALTERNATIVE",(source,left,tokens[arc.dependent].end),"agent",terminal=True))
+                    break
+                roles.append((arc.dependent,"SUBJECT"))
+                continue
+            options=tuple(r for r in ("SUBJECT","TOOL","MATERIAL","CAUSE") if r not in used
+                          and (r!="SUBJECT" or arc.rule!="passive_oblique"))
         elif arc.head_reading.lemma=="быть" and arc.dependent_reading.case=="ablt" and not any(a.head==arc.dependent and a.label=="case" for a in reading.arcs):
             options=("STATE",*tuple(r for r in options if r!="STATE"))
         if not options:

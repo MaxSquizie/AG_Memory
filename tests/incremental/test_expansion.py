@@ -217,3 +217,37 @@ def test_nested_quantifier_keeps_negation_inside_consequent(tmp_path):
     (bound,) = nodes[right]["operands"]
     assert nodes[bound]["function_id"] == "FORALL"
     assert left not in nodes[bound]["operands"]
+
+
+def test_unknown_arguments_keep_surface_and_scope_across_inversion_and_recovery(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    class Unknown:
+        def select_probe(self, text, probe):
+            assert probe.slot == "morphology"
+            return str(next(i for i, value in enumerate(probe.options, 1) if "unknown inflection" in value))
+
+    for i, (a, b) in enumerate((("BlinQ", "ROVI"), ("xyz", "Novera"), ("Флюмекс", "Квиракс"))):
+        text = (
+            f"Если Иван создаст {a}, Пётр откроет {b}."
+            if not i
+            else f"Если {a} создаст Иван, {b} откроет Пётр."
+        )
+        step = Driver(Unknown()).process(text, Turn(str(i)))[-1]
+        assert step.decision.admissible and (i == 2 or not step.decision.probes)
+        store, binding, release = native_fixture(tmp_path / str(i))
+        _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+        (root,) = report.node_refs
+        store.recover_from_head()
+        nodes = store.ledger.data["nodes"]
+        assert store.ledger.f_visible() == {root} and nodes[root]["function_id"] == "IMPLIES"
+        for uid, pair in zip(nodes[root]["operands"], (("Иван", a), ("Пётр", b)), strict=True):
+            roles = nodes[uid]["actants"]
+            assert {
+                k: store._store.get_element_any_domain(v).properties["name"].value for k, v in roles.items()
+            } == dict(zip(("SUBJECT", "OBJECT"), pair))
+        saved = binding.input_snapshot(report.observation_id, 1)["frontier_evidence"]
+        assert sum("futr" in f[2] for f in saved["forms"]) == 2
+        ambiguous = Driver().process(f"{a} создаст {b}.", Turn("other"))[-1]
+        assert not ambiguous.decision.admissible
