@@ -1,5 +1,5 @@
-from dataclasses import dataclass, replace
 import re
+from dataclasses import dataclass, replace
 
 from ah.russian_grammar.parser import Occurrence
 from ah.russian_grammar.prepositions import TOKEN
@@ -30,10 +30,22 @@ class Step:
 
 
 class Driver:
-    def __init__(self, selector=None):
+    def __init__(self, selector=None, *, require_commit=False):
+        self.require_commit = require_commit
         self.selector = selector
         self.questions = {}
         self.history = {}
+
+    def settle_answer(self, decision, applied):
+        original, _ = decision.answer
+        key = original.turn.source, *original.span
+        current = self.questions[key]
+        if applied == (decision.source in current.answers):
+            return
+        answers = tuple(a for a in current.answers if a != decision.source)
+        if applied:
+            answers = (*answers, decision.source)
+        self.questions[key] = replace(current, state="ANSWERED" if answers else "OPEN", answers=answers)
 
     def process(self, text: str, turn: Turn) -> tuple[Step, ...]:
         if not turn.source or not text.strip():
@@ -49,18 +61,37 @@ class Driver:
         opened, closed = IncrementalSolver(), IncrementalSolver()
 
         def advance(boundary):
-            decision = evaluate(prefix, opened, closed, turn, text, questions.values(),
-                                self.selector, boundary=boundary)
-            if boundary and boundary != "?" and not decision.complete and not any(
-                    i.code == "NO_FRAME" for i in decision.issues):
+            decision = evaluate(
+                prefix, opened, closed, turn, text, questions.values(), self.selector, boundary=boundary
+            )
+            if (
+                boundary
+                and boundary != "?"
+                and not decision.complete
+                and not any(i.code == "NO_FRAME" for i in decision.issues)
+            ):
                 previous = [s for _, _, group in self.history.values() for s in group if s.boundary]
                 decision = recover(prefix, decision, turn, text, (*previous, *steps), self.selector)
-            steps.append(Step(prefix.tokens, boundary, decision, turn.event_point, turn.scope,
-                              prefix.domains, prefix.arcs, prefix.pair_checks, prefix.reading_checks,
-                              (opened.last_metrics, closed.last_metrics), turn.speaker, turn.addressee, turn.time_anchor))
+            steps.append(
+                Step(
+                    prefix.tokens,
+                    boundary,
+                    decision,
+                    turn.event_point,
+                    turn.scope,
+                    prefix.domains,
+                    prefix.arcs,
+                    prefix.pair_checks,
+                    prefix.reading_checks,
+                    (opened.last_metrics, closed.last_metrics),
+                    turn.speaker,
+                    turn.addressee,
+                    turn.time_anchor,
+                )
+            )
             if decision.query:
                 questions[decision.source] = decision.query
-            if decision.answer and decision.admissible:
+            if decision.answer and decision.admissible and not self.require_commit:
                 item, _ = decision.answer
                 questions[item.turn.source, *item.span] = replace(
                     item, state="ANSWERED", answers=(*item.answers, decision.source)
@@ -68,14 +99,14 @@ class Driver:
 
         previous_end = 0
         for match in TOKEN.finditer(text):
-            if prefix.tokens and re.search(r"\n[ \t\r]*\n", text[previous_end:match.start()]):
+            if prefix.tokens and re.search(r"\n[ \t\r]*\n", text[previous_end : match.start()]):
                 advance("PARAGRAPH")
                 prefix = PrefixPairs()
                 opened, closed = IncrementalSolver(), IncrementalSolver()
             previous_end = match.end()
             if match[0] in {".", "?", "!"}:
                 if prefix.tokens:
-                    marks = re.match(r"[.?!]+", text[match.start():])[0]
+                    marks = re.match(r"[.?!]+", text[match.start() :])[0]
                     advance("?" if "?" in marks else match[0])
                     prefix = PrefixPairs()
                     opened, closed = IncrementalSolver(), IncrementalSolver()

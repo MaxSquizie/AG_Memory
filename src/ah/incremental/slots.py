@@ -13,14 +13,16 @@ def validate_slots(decision, tokens, text, selector):
     issues = []
     roles = []
 
-    def choose(i, question, options, *, left=None):
+    def choose(i, question, options, *, slot, grounds, left=None):
         token = tokens[i]
         span = (token.start if left is None else left, token.end)
         addr = source, *span
         if not selector:
             issues.append(issue("SLOT_UNDECIDED", addr, question, terminal=True, defer=True))
             return None
-        probe, answer = ask(selector, source, span, text[start:end], question, options)
+        probe, answer = ask(
+            selector, source, span, text[start:end], question, options, slot=slot, grounds=grounds, offset=start
+        )
         probes.append(probe)
         if answer in (None, "?", "0"):
             reason = {None: "PROBE_NO_ANSWER", "?": "AMBIGUOUS", "0": "NO_ALTERNATIVE"}[answer]
@@ -33,7 +35,11 @@ def validate_slots(decision, tokens, text, selector):
             return
         word = tokens[i]
         answer = choose(
-            i, f"Which {category} is expressed by «{word.surface}» [{word.start},{word.end})?", (expected, other)
+            i,
+            f"Which {category} is expressed by «{word.surface}» [{word.start},{word.end})?",
+            (expected, other),
+            slot="completeness",
+            grounds=("transitivity", "no_object"),
         )
         if answer == other:
             issues.append(
@@ -51,7 +57,13 @@ def validate_slots(decision, tokens, text, selector):
             for p in probes
         ):
             continue
-        choose(i, f"Which spelling fits «{token.surface}» [{token.start},{token.end})?", (form.correction,))
+        choose(
+            i,
+            f"Which spelling fits «{token.surface}» [{token.start},{token.end})?",
+            (form.correction,),
+            slot="spelling",
+            grounds=("pymorphy", "closed_csp"),
+        )
 
     for arc in reading.arcs:
         if issues or arc.label not in {"obl", "advmod"} or arc.head not in reading.roots:
@@ -92,9 +104,11 @@ def validate_slots(decision, tokens, text, selector):
         role = choose(
             arc.dependent,
             f"Which role does «{phrase}» play for «{tokens[arc.head].surface}» "
-            f"({arc.head_reading.lemma})? Reject invalid government or incompatible case with 0.",
+            f"({arc.head_reading.lemma}) [{tokens[arc.head].start},{tokens[arc.head].end})? Reject invalid government or incompatible case with 0.",
             options,
             left=left,
+            slot="role",
+            grounds=(arc.rule, arc.label, f"predicate={tokens[arc.head].start}"),
         )
         if role:
             roles.append((arc.dependent, role))

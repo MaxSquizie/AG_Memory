@@ -75,9 +75,9 @@ def recover(prefix, decision, turn, text, history, selector):
                 selector,
                 turn.source,
                 decision.source[1:],
-                text,
+                text[decision.source[1]:decision.source[2]],
                 "Which predicate supplies the missing head?",
-                options,
+                options,slot="ellipsis",offset=decision.source[1],grounds=("prior_predicate","scope"),
             )
             probes.append(probe)
             if answer not in (None, "0", "?"):

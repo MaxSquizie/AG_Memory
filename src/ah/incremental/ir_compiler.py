@@ -58,6 +58,8 @@ class FrontierGrammar:
                                                 "host_role": "OBJECT"}]
             internalize([child], child=child, parent=parent)
             parent.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[:self.relative_host+1]]
+            ground = state.observation["dialogue_ground"]
+            child.semantic["speaker_context"] = {"user_ref": ground["speaker"], "self_ref": ground["addressee"]}
             child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host:]]
 
         for token, form in zip(state.evidence, self.step.decision.reading.morphology):
@@ -220,7 +222,8 @@ def commit_answer(driver, step, store, binding, release, selector):
     question_source = expectation.turn.source
     _, question_text, prior = driver.history[question_source]
     turn, answer_text, current = driver.history[answer.source[0]]
-    if step not in current or not (answer.probes or turn.reply_to == question_source):
+    addressed = turn.reply_to == question_source and turn.reply_span in (None, expectation.span)
+    if step not in current or not (any(p.slot == "dialogue" for p in answer.probes) or addressed):
         raise ValueError("ANSWER_UNGROUNDED")
     original, = (s for s in prior if s.decision.query == expectation or (
         s.decision.query and s.decision.query.span == expectation.span and s.decision.query.query == expectation.query))
@@ -255,13 +258,15 @@ def commit_answer(driver, step, store, binding, release, selector):
         composite=replace(composite,decision=replace(composite.decision,roles=roles))
     grammar = FrontierGrammar(composite, relative_host)
     release.validate_store(store._store)
-    return interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
+    state, report = interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
                           grammar=grammar, raw_input={"source_id": turn.source, "range": [a0, a1],
                           "time_anchor": turn.time_anchor, "discourse_scope": turn.scope,
                           "context_snapshot": {"user_ref": turn.addressee, "self_ref": turn.speaker},
                           "dialogue_ground": {"question": list(original.decision.source),
                           "answer": list(answer.source), "speaker": turn.speaker, "addressee": turn.addressee,
                           "scope": turn.scope, "role": role.value, "reply_to": turn.reply_to}})
+    driver.settle_answer(answer, report.applied)
+    return state,report
 
 
 def commit_ellipsis(driver, step, store, binding, release, selector):

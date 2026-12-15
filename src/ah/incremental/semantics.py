@@ -22,7 +22,9 @@ def finish(state, release, selector):
             form = data["morph_bindings"][token]
             if form["pos"] != "NPRO" or form["person"] not in {"1st", "2nd"}:
                 continue
-            participant = context.get("user_ref" if form["person"] == "1st" else "self_ref")
+            participant = data.get("speaker_context", context).get(
+                "user_ref" if form["person"] == "1st" else "self_ref"
+            )
             if (
                 not participant
                 or form["number"] != "sing"

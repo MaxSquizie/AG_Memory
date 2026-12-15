@@ -68,13 +68,27 @@ class ModelSession:
         self.endpoint = endpoint
         self.model = None
 
-    def select_options(self, text, question, options):
+    def select_probe(self, text, probe):
+        return self.select_options(
+            text,
+            probe.question,
+            probe.options,
+            site={
+                "slot": probe.slot,
+                "context_span": probe.context,
+                "target_span": probe.span,
+                "grounds": probe.grounds,
+            },
+        )
+
+    def select_options(self, text, question, options, *, site=None):
         if not self.model:
             self.model = self.endpoint.resolve()
         client = self.endpoint.client()
         payload = json.dumps(
             {
                 "text": text,
+                "site": site,
                 "question": question,
                 "options": {str(i): option for i, option in enumerate(options, 1)},
             },

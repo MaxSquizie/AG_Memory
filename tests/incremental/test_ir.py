@@ -119,7 +119,8 @@ def test_relative_event_time_is_local_to_answer(tmp_path):
     for who in ("A", "B"):
         store._core.add_entity(Domain.C, uid=who)
     from copy import deepcopy
-    from tools.formalizer_v7_test_support import sign_test_release, digest
+
+    from tools.formalizer_v7_test_support import digest, sign_test_release
 
     m = deepcopy(release.manifest)
     for e in m["entries"]:
@@ -139,6 +140,7 @@ def test_relative_event_time_is_local_to_answer(tmp_path):
     unanchored = d.process("Книгу, которую Иван вчера купил.", Turn("u","B","A",reply_to="q"))[-1]
     state, rejected = commit_answer(d,unanchored,store,binding,release,NativeSelector())
     assert not rejected.applied and not store.ledger.f_visible()
+    assert all(q.state == "OPEN" and not q.answers for q in d.questions.values())
     assert any(i.code=="INTERVAL_BOUNDARY_UNKNOWN" for i in state.diagnostics)
     step = d.process(
         "Книгу, которую Иван вчера купил.",
@@ -168,3 +170,25 @@ def test_ellipsis_reuses_only_licensed_predicate(tmp_path):
     assert set(left["actants"].values()).isdisjoint(right["actants"].values())
     assert not d.process("Мария — тоже.", Turn("u"))[-1].decision.admissible
     assert not d.process("А Анна — книгу.", Turn("v", scope="other"))[-1].decision.recovery
+
+
+def test_addressed_reply_preserves_each_speakers_reference_frame(tmp_path):
+    from ah.incremental.ir_compiler import commit_answer
+    from ah.model import Domain
+
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    a,b = [store._core.add_entity(Domain.C).uid for _ in range(2)]
+    driver = Driver(require_commit=True)
+    driver.process("Что ты купил? Что ты читал?", Turn("q", a, b))
+    first, second = driver.questions.values()
+    for i, (pronoun, expected) in enumerate((("я", b), ("ты", a))):
+        reply = Turn(str(i), b, a, reply_to="q", reply_span=second.span)
+        step = driver.process(f"Книгу, которую {pronoun} купил.", reply)[-1]
+        assert len(driver.questions["q", *second.span].answers) == i
+        _,report = commit_answer(driver,step,store,binding,release,NativeSelector())
+        root, = report.node_refs
+        child, = [u["node_ref"] for u in store.ledger.data["usage_links"].values() if u["parent_ref"] == root]
+        assert store.ledger.data["nodes"][root]["actants"]["SUBJECT"] == b
+        assert store.ledger.data["nodes"][child]["actants"]["SUBJECT"] == expected
+        assert driver.questions["q", *first.span] == first
+        assert len(driver.questions["q", *second.span].answers) == i+1

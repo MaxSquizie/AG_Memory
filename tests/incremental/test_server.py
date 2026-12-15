@@ -117,3 +117,23 @@ def test_morphology_narrows_the_graph_before_role_selection_and_never_uses_legac
     (root,) = report.node_refs
     assert set(store.ledger.data["nodes"][root]["actants"]) == {"SUBJECT", "LOCATION"}
     assert len(binding.input_snapshot(report.observation_id, 1)["frontier_evidence"]["probes"]) == 2
+
+
+@pytest.mark.parametrize("middle", ["Если он спит, ", "Он спит и "])
+def test_scoped_probes_keep_absolute_offsets_and_local_context(local_server, middle):
+    session = ModelSession(local_server.endpoint)
+    prefix = "Я вижу реку. "
+    fragment = middle + "на столе стоит арбуз"
+    text = prefix + fragment + "."
+    local_server.replies = iter(["?"])
+    stop = Driver(session).process(text, Turn("stop"))[-1].decision
+    assert not stop.admissible and len(stop.probes) == 1
+    (probe,) = stop.probes
+    payload = json.loads(local_server.calls[-1][1]["messages"][-1]["content"])
+    assert payload["text"] == fragment and payload["site"]["slot"] == "morphology"
+    assert payload["site"]["context_span"] == [len(prefix), len(text) - 1]
+    assert text[slice(*payload["site"]["target_span"])] == text[slice(*probe.span)] == "стоит"
+    local_server.replies = iter([str(probe.options.index("стоять (VERB)") + 1), "0"])
+    rejected = Driver(session).process(text, Turn("reject"))[-1].decision
+    assert not rejected.admissible and rejected.issues[0].subcode == "NO_ALTERNATIVE"
+    assert [p.slot for p in rejected.probes] == ["morphology", "role"]

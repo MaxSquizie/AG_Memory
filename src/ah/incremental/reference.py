@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 
-from ah.formalizer.attention_context import AttentionContextReader, freeze_attention_base
+from ah.formalizer.attention_context import (
+    AttentionContextReader,
+    freeze_attention_base,
+)
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import t0, t1
 
@@ -17,15 +20,19 @@ class ReferenceChoice:
 
 
 def compatible(form, features):
-    return all(not getattr(form, name) or not features.get(name) or getattr(form, name) == features[name]
-               for name in ("gender", "number"))
+    return all(
+        not getattr(form, name) or not features.get(name) or getattr(form, name) == features[name]
+        for name in ("gender", "number")
+    )
 
 
 class WorkingSet:
     def __init__(self, store, release, ignition, run_id, sources):
         self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
-        if any(len(tag) != 2 or not isinstance(tag[0], str) or not tag[0]
-               or type(tag[1]) is not int or tag[1] < 1 for tag in self.sources):
+        if any(
+            len(tag) != 2 or not isinstance(tag[0], str) or not tag[0] or type(tag[1]) is not int or tag[1] < 1
+            for tag in self.sources
+        ):
             raise ValueError("COREF_SOURCE_INVALID")
         self.base = freeze_attention_base(store, ignition)
         self.reader = AttentionContextReader(store, release, ignition, run_id, self.base)
@@ -37,10 +44,16 @@ class WorkingSet:
         state.observation = {"structural_contract": "incremental", "coreference_sources": self.sources}
         token = state.evidence[index]
         form = step.decision.reading.morphology[index]
-        request = {"kind": "REFERENCE", "decision_ref": token.token_id + "|reference",
-                   "region_ref": "root", "source_range": (0, len(state.text)),
-                   "cue_token_refs": [token.token_id], "proof_goals": [], "source_tags": self.sources,
-                   "source_digest": digest([text, step.decision.source, step.discourse_scope])}
+        request = {
+            "kind": "REFERENCE",
+            "decision_ref": token.token_id + "|reference",
+            "region_ref": "root",
+            "source_range": (0, len(state.text)),
+            "cue_token_refs": [token.token_id],
+            "proof_goals": [],
+            "source_tags": self.sources,
+            "source_digest": digest([text, step.decision.source, step.discourse_scope]),
+        }
         result = self.reader.read(state, request)
         choices = []
         for row in result["rows"]:
@@ -50,8 +63,10 @@ class WorkingSet:
                 continue
             supports = tuple(row["premise_support_refs"])
             ledger = self.reader.store.ledger
-            if not supports or any(ledger.data["supports"][s].get("discourse_scope", "default")
-                                   != step.discourse_scope for s in supports):
+            if not supports or any(
+                ledger.data["supports"][s].get("discourse_scope", "default") != step.discourse_scope
+                for s in supports
+            ):
                 continue
             variants = [f for f in row["features"] or [{}] if compatible(form, f)]
             if not variants:
@@ -68,13 +83,22 @@ class WorkingSet:
         labels = tuple(c.label + (" (animacy mismatch)" if c.soft_mismatch else "") for c in choices)
         if len(set(labels)) != len(labels):
             return (), receipts, None
-        probe, answer = ask(selector, step.decision.source[0], (token.start, token.end), text,
-                            f"Which mention is explicitly identified by {token.surface} at {token.start}?", labels)
+        probe, answer = ask(
+            selector,
+            step.decision.source[0],
+            (token.start, token.end),
+            text[step.decision.source[1] : step.decision.source[2]],
+            f"Which mention is explicitly identified by {token.surface} at {token.start}?",
+            labels,
+            slot="reference",
+            offset=step.decision.source[1],
+            grounds=("live_support", "attention", "agreement"),
+        )
         if answer in (None, "0", "?"):
             return (), receipts, probe
         if self.reader.validate_context_receipts(receipts)["status"] != "CURRENT":
             raise ValueError("STALE_CONTEXT")
-        choice = choices[int(answer)-1]
+        choice = choices[int(answer) - 1]
         return ((index, choice.target, choice.supports),), receipts, probe
 
 
@@ -85,10 +109,14 @@ def merged_into(store, placeholder):
         return None
     ledger = store.ledger
     live = ledger.paths()
-    targets = {b["target_ref"] for bid, b in ledger.data["bindings"].items()
-               if b.get("source_tag", [None])[0] == origin["source_tag"][0]
-               and b.get("mention_ref") == origin["mention_ref"] and ledger.binding_live(bid, live)
-               and any(bid in ledger.data["supports"][s].get("binding_refs", ()) for s in live)}
+    targets = {
+        b["target_ref"]
+        for bid, b in ledger.data["bindings"].items()
+        if b.get("source_tag", [None])[0] == origin["source_tag"][0]
+        and b.get("mention_ref") == origin["mention_ref"]
+        and ledger.binding_live(bid, live)
+        and any(bid in ledger.data["supports"][s].get("binding_refs", ()) for s in live)
+    }
     if len(targets) != 1 or placeholder in targets:
         return None
     return next(iter(targets))
