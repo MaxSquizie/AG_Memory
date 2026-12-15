@@ -68,6 +68,7 @@ class FrontierGrammar:
             "source": list(decision.source),
             "event_point": self.step.event_point,
             "scope": asdict(decision.scope) if decision.scope else None,
+            **({"regions":[asdict(z) for z in decision.regions]} if decision.regions else {}),
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
             "roles": list(decision.roles),
             **({"mention_ranges": ranges} if (ranges := mention_ranges(self.step)) else {}),
@@ -198,6 +199,8 @@ class FrontierGrammar:
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
         body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
+        if scope and scope.operator in {"POSSIBLE","NECESSARY"}:
+            body=operator(scope.operator,scope.markers,(body,))
         if scope and scope.binder is not None:
             variable = node("BOUND_VAR", scope.binder)
             edges.append(TEdge("BIND", variable, entity(scope.subject)))

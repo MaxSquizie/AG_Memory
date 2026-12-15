@@ -147,7 +147,7 @@ def validate_slots(decision, tokens, text, selector):
             roles.append((arc.dependent, role))
     for root in reading.roots:
         form = reading.morphology[root]
-        if form.pos=="VERB" and form.transitivity == "tran" and not any(
+        if form.pos in {"VERB","INFN"} and form.transitivity == "tran" and not any(
             a.head == root and (a.label == "obj" or dict(roles).get(a.dependent) == ActantRole.OBJECT.value)
             for a in reading.arcs
         ):

@@ -16,6 +16,7 @@ from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
 from .groups import Region, detached, project, insertion
 from .slots import validate_slots
+from .dependent import infinitive,dependent_regions
 from .predication import short_predicate,modal_regions
 
 
@@ -137,21 +138,26 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if boundary == "?":
         compiled = question_constraints(compiled)
     result = compiled.solve(closed_engine)
+    regions=[]
     structured = compose(prefix, narrow) if terminal and boundary != "?" else None
     if terminal and boundary!="?" and not structured and not probes and not result.exists:
         structured=short_predicate(prefix,narrow)
     if terminal and boundary!="?" and not structured and not probes and not result.exists:
+        structured=infinitive(prefix,choose,regions)
+    if terminal and not structured and not result.exists and not probes and not issues:
+        regions.extend(dependent_regions(prefix,choose))
+    if terminal and boundary!="?" and not structured and not probes and not result.exists and not regions:
         part=detached(prefix,parse,choose)
         if not part and not probes and not issues:
             part=insertion(prefix,parse,choose)
         if part:
             forms,arcs,root=part
             structured=Reading(tuple(forms[i] for i in range(len(tokens))),arcs,(root,),()),Scope("ATOM",(),(root,))
-    if not structured and (probes or issues):
+    if not structured and (probes or issues or regions):
         if not issues:
             report("SCOPE_NOT_COVERED", "composition", defer=True)
         return Decision(
-            source, opened.exists, False, 0, waits, tuple(issues), tuple(probes), exclusions=tuple(exclusions)
+            source, opened.exists, False, 0, waits, tuple(issues), tuple(probes), exclusions=tuple(exclusions),regions=tuple(regions)
         )
     if structured:
         reading, scope = structured
@@ -166,6 +172,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 tuple(probes),
                 reading=reading,
                 scope=scope,
+                regions=tuple(regions),
                 exclusions=tuple(exclusions),
             ),
             tokens,

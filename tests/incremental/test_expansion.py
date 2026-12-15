@@ -60,3 +60,20 @@ def test_template_selection_is_invariant_to_alias_order_and_optional_slots(regis
             mappings[lemma].reverse()
             [(mapping, actual, _)] = candidates(release, mappings, lemma, "VERB", roles)
             assert actual == mode and set(mapping["roles"]) == set(roles)
+
+
+def test_modal_scope_cannot_publish_dependent_action(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    text = "Иван может читать книгу."
+    for choice, op in [("1", "POSSIBLE"), ("2", "NECESSARY"), ("3", None), ("?", None)]:
+        step = Driver(Choices(modality=choice)).process(text, Turn(choice))[-1]
+        assert step.decision.admissible == bool(op)
+        if op:
+            store, binding, release = native_fixture(tmp_path / op)
+            _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+            (uid,) = report.node_refs
+            assert store.ledger.f_visible() == {uid}
+            root = store.ledger.data["nodes"][uid]
+            assert root["function_id"] == op and len(root["operands"]) == 1
