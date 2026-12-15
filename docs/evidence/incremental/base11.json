@@ -1,0 +1,408 @@
+{
+ "sha256": {
+  "comparison50.json": "3dfaf6aae96051920f2f8840ba9663922e7c5d18e475358080c38396c5dbcf15",
+  "ru_gsd-ud-dev.conllu": "c83c6910d30e285adc3981693b03b360059367f18377fe0b95734a12b0a4f904"
+ },
+ "statuses": {
+  "REFUSED": 44,
+  "AMBIGUOUS": 3,
+  "ALIGNMENT": 1,
+  "RESOLVED": 2
+ },
+ "gold_present": 3,
+ "prefixes": 496,
+ "tokens": 14,
+ "uas": 0.9285714285714286,
+ "las": 0.7857142857142857,
+ "stages": {
+  "pair": 42,
+  "present": 3,
+  "alignment": 5
+ },
+ "records": [
+  {
+   "id": "dev-s100",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s109",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s110",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 7,
+   "relation": "appos"
+  },
+  {
+   "id": "dev-s117",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "obj"
+  },
+  {
+   "id": "dev-s118",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 2,
+   "relation": "amod"
+  },
+  {
+   "id": "dev-s123",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s161",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 2,
+   "relation": "nummod"
+  },
+  {
+   "id": "dev-s167",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 5,
+   "relation": "appos"
+  },
+  {
+   "id": "dev-s176",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 2,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s190",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 3,
+   "relation": "xcomp"
+  },
+  {
+   "id": "dev-s195",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 2,
+   "relation": "cc"
+  },
+  {
+   "id": "dev-s201",
+   "csp": "AMBIGUOUS",
+   "gold": true,
+   "first": "present"
+  },
+  {
+   "id": "dev-s22",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "alignment"
+  },
+  {
+   "id": "dev-s243",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "amod"
+  },
+  {
+   "id": "dev-s25",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s256",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "obj"
+  },
+  {
+   "id": "dev-s270",
+   "csp": "ALIGNMENT",
+   "gold": null,
+   "first": "alignment"
+  },
+  {
+   "id": "dev-s275",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 5,
+   "relation": "appos"
+  },
+  {
+   "id": "dev-s314",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "alignment"
+  },
+  {
+   "id": "dev-s320",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 2,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s363",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "nsubj:pass"
+  },
+  {
+   "id": "dev-s365",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s372",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "flat:name"
+  },
+  {
+   "id": "dev-s373",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 3,
+   "relation": "amod"
+  },
+  {
+   "id": "dev-s383",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s401",
+   "csp": "AMBIGUOUS",
+   "gold": true,
+   "first": "present"
+  },
+  {
+   "id": "dev-s402",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s412",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "amod"
+  },
+  {
+   "id": "dev-s413",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "obl"
+  },
+  {
+   "id": "dev-s418",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 5,
+   "relation": "nummod:gov"
+  },
+  {
+   "id": "dev-s455",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s462",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj:pass"
+  },
+  {
+   "id": "dev-s469",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s473",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "amod"
+  },
+  {
+   "id": "dev-s474",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 4,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s476",
+   "csp": "RESOLVED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "advmod"
+  },
+  {
+   "id": "dev-s478",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s486",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "alignment"
+  },
+  {
+   "id": "dev-s498",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "cc"
+  },
+  {
+   "id": "dev-s5",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 3,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s514",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "nsubj"
+  },
+  {
+   "id": "dev-s515",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "obj"
+  },
+  {
+   "id": "dev-s519",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 7,
+   "relation": "punct"
+  },
+  {
+   "id": "dev-s561",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "alignment"
+  },
+  {
+   "id": "dev-s575",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "advcl"
+  },
+  {
+   "id": "dev-s60",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "advmod"
+  },
+  {
+   "id": "dev-s66",
+   "csp": "AMBIGUOUS",
+   "gold": true,
+   "first": "present"
+  },
+  {
+   "id": "dev-s73",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 0,
+   "relation": "case"
+  },
+  {
+   "id": "dev-s76",
+   "csp": "RESOLVED",
+   "gold": false,
+   "first": "pair",
+   "index": 5,
+   "relation": "advmod"
+  },
+  {
+   "id": "dev-s95",
+   "csp": "REFUSED",
+   "gold": false,
+   "first": "pair",
+   "index": 1,
+   "relation": "punct"
+  }
+ ]
+}
