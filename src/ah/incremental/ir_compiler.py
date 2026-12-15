@@ -11,7 +11,7 @@ from .driver import Step
 from .groups import unit_members
 
 
-ROLES = {"nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
+ROLES = {"nsubj:pass":"OBJECT","nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
 
 
 def mention_ranges(step):
@@ -34,6 +34,7 @@ def mention_ranges(step):
 class FrontierGrammar:
     step: Step
     relative_host: int | None = None
+    senses: tuple = ()
 
     def spellings(self):
         return {i:f.correction for i,f in enumerate(self.step.decision.reading.morphology) if f.correction}
@@ -72,7 +73,8 @@ class FrontierGrammar:
             **({"mention_ranges": ranges} if (ranges := mention_ranges(self.step)) else {}),
             "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],
             "arcs": [[a.head, a.label, a.dependent, a.rule] for a in reading.arcs],
-            "probes": [asdict(p) for p in decision.probes],
+            "probes": [asdict(p) for p in decision.probes]+[asdict(p) for _,_,p in self.senses],
+            **({"senses":{k:sid for k,sid,_ in self.senses}} if self.senses else {}),
         }
 
     def bind_mentions(self, state, release):
@@ -220,6 +222,24 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
     if release is None:
         raise ValueError("RESOURCE_MISSING")
     release.validate_store(store._store)
+    from .templates import resolve_senses
+    oid="observation:"+digest([source,[start,end]])
+    frozen=binding.input_snapshot(oid,version)
+    if not frozen and version>1:
+        frozen=binding.input_snapshot(oid,version-1)
+    if frozen:
+        from .probes import Probe
+        evidence=frozen.get("frontier_evidence",{})
+        saved=evidence.get("senses",{})
+        probes=[Probe(**data) for data in evidence.get("probes",()) if data["slot"]=="sense"]
+        readings=[]
+        for probe in probes:
+            left,right=probe.span
+            key=f"tok:{left-start}:{right-start}"
+            readings.append((key,saved[key],probe))
+        grammar=FrontierGrammar(step,senses=tuple(readings))
+    else:
+        grammar=FrontierGrammar(step,senses=resolve_senses(step,text,store._store,release,selector))
     revision = {}
     if version != 1:
         if not trigger or not references or version < 2:

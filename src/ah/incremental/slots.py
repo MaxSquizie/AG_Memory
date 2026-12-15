@@ -23,6 +23,8 @@ def validate_slots(decision, tokens, text, selector):
         token = tokens[i]
         span = (token.start if left is None else left, token.end)
         addr = source, *span
+        if issues:
+            return
         if not selector:
             issues.append(issue("SLOT_UNDECIDED", addr, question, terminal=True, defer=True))
             return None
@@ -71,6 +73,26 @@ def validate_slots(decision, tokens, text, selector):
             grounds=("pymorphy", "closed_csp"),
         )
 
+    regions=[]
+    for root in reading.roots:
+        form=reading.morphology[root]
+        local=[a for a in reading.arcs if a.head==root]
+        if not any(a.label in {"nsubj","nsubj:pass"} for a in local) and form.pos=="VERB" and not decision.recovery:
+            options=["Subject omitted in context"]
+            if form.number=="plur" and form.person in {"3per",None}:
+                options.append("Unspecified people")
+            if form.number=="sing" and (form.gender=="neut" or form.person=="3per"):
+                options.append("Impersonal predication")
+            if len(options)>1:
+                kind=choose(root,"What licenses the absent subject?",tuple(options),slot="subject",grounds=("agreement","no_subject"))
+                if kind:
+                    regions.append(Region("implicit_subject",(root,),root,evidence=(kind,)))
+                if kind and kind!="Impersonal predication":
+                    issues.append(issue("SCOPE_NOT_COVERED",decision.source,kind,terminal=True,defer=True))
+        if form.pos=="PRTS":
+            regions.append(Region("passive",tuple(sorted([root,*(a.dependent for a in local)])),root))
+        elif form.pos=="ADJS":
+            regions.append(Region("property",(root,),root))
     for arc in reading.arcs:
         if issues or arc.label not in {"obl", "advmod"} or arc.head not in reading.roots:
             continue
@@ -103,6 +125,10 @@ def validate_slots(decision, tokens, text, selector):
             and r.value not in used
             and not (r == ActantRole.OBJECT and any(a.head == arc.head and a.label == "obj" for a in reading.arcs))
         )
+        if arc.head_reading.pos=="PRTS" and arc.dependent_reading.case=="ablt":
+            options=tuple(r for r in ("SUBJECT","TOOL","MATERIAL","CAUSE") if r not in used)
+        elif arc.head_reading.lemma=="быть" and arc.dependent_reading.case=="ablt" and not any(a.head==arc.dependent and a.label=="case" for a in reading.arcs):
+            options=("STATE",*tuple(r for r in options if r!="STATE"))
         if not options:
             issues.append(
                 issue("NO_ALTERNATIVE", (source, left, tokens[arc.dependent].end), arc.label, terminal=True)
@@ -121,9 +147,9 @@ def validate_slots(decision, tokens, text, selector):
             roles.append((arc.dependent, role))
     for root in reading.roots:
         form = reading.morphology[root]
-        if form.transitivity == "tran" and not any(
+        if form.pos=="VERB" and form.transitivity == "tran" and not any(
             a.head == root and (a.label == "obj" or dict(roles).get(a.dependent) == ActantRole.OBJECT.value)
             for a in reading.arcs
         ):
             confirm(root, "argument structure", "Complete without an explicit object", "Missing required object")
-    return replace(decision, probes=tuple(probes), issues=tuple(issues), roles=tuple(roles))
+    return replace(decision, probes=tuple(probes), issues=tuple(issues), roles=tuple(roles),regions=(*decision.regions,*regions))

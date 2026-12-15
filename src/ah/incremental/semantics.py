@@ -41,7 +41,10 @@ def finish(state, release, selector):
             spec = None
         else:
             compatible = list(compatible_templates(state, release, frame))
-            if len(compatible) == 1:
+            if len(compatible)>1 or (not compatible and frame.predicate_token_ref in state.observation["frontier_evidence"].get("senses",{})):
+                spec=None
+                data["structural_unresolved"]=True
+            elif len(compatible) == 1:
                 (spec,) = compatible
                 cid = spec["candidate_id"]
         if spec and spec["sense_kind"] == "OPEN_LEXICAL" and not allowed:

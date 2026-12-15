@@ -28,3 +28,35 @@ def test_address_requires_confirmation_and_cannot_supply_subject():
         assert d.admissible == (answer == "1")
         if d.admissible:
             assert {a.label: a.dependent for a in d.reading.arcs} == {"vocative": 0, "punct": 1, "nsubj": 2}
+
+
+def test_passive_separates_agent_and_patient_and_rejects_mismatch(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    text = "Письмо отправлено Иваном."
+    step = Driver(Choices(role="1")).process(text, Turn("p"))[-1]
+    store, binding, release = native_fixture(tmp_path / "passive")
+    _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+    node = store.ledger.data["nodes"][report.node_refs[0]]
+    assert {
+        k: store._store.get_element_any_domain(v).properties["name"].value for k, v in node["actants"].items()
+    } == {"OBJECT": "Письмо", "SUBJECT": "Иваном"}
+    assert not Driver().process(text.replace("отправлено", "отправлены"), Turn("n"))[-1].decision.admissible
+
+
+def test_template_selection_is_invariant_to_alias_order_and_optional_slots(register_symbols):
+    from ah.core.operations import AHCore
+    from tools.formalizer_v7_native_binding import fixture
+    from tools.formalizer_component_fixture import with_full_composition
+    from ah.incremental.templates import candidates, snapshot
+
+    core = AHCore()
+    release = with_full_composition(fixture(core, "native_language")[0], core=core)
+    register_symbols(core, release)
+    for lemma, roles, mode in [("спать", ["SUBJECT"], "STATE"), ("отправить", ["SUBJECT", "OBJECT"], "EVENT")]:
+        mappings = snapshot(core.store, release, {"forms": [[lemma]]})
+        for _ in range(2):
+            mappings[lemma].reverse()
+            [(mapping, actual, _)] = candidates(release, mappings, lemma, "VERB", roles)
+            assert actual == mode and set(mapping["roles"]) == set(roles)

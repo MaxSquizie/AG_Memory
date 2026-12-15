@@ -16,6 +16,7 @@ from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
 from .groups import Region, detached, project, insertion
 from .slots import validate_slots
+from .predication import short_predicate,modal_regions
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +139,8 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     result = compiled.solve(closed_engine)
     structured = compose(prefix, narrow) if terminal and boundary != "?" else None
     if terminal and boundary!="?" and not structured and not probes and not result.exists:
+        structured=short_predicate(prefix,narrow)
+    if terminal and boundary!="?" and not structured and not probes and not result.exists:
         part=detached(prefix,parse,choose)
         if not part and not probes and not issues:
             part=insertion(prefix,parse,choose)
@@ -248,4 +251,6 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         query,
         exclusions=tuple(exclusions),
     )
+    if terminal and not decision.admissible:
+        decision=replace(decision,regions=tuple(modal_regions(prefix)))
     return validate_slots(decision, tokens, text, selector) if decision.admissible else decision
