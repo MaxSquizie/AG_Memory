@@ -162,3 +162,24 @@ def test_numeral_agreement_excludes_competing_number_and_case():
                 assert matches == {("gent", "plur")}
             else:
                 assert matches == {("accs" if suffix % 10 == 1 else "gent", "sing")}
+
+
+def test_relation_probe_partitions_global_supports_without_tree_enumeration():
+    from ah.incremental.compiler import Attachment, Compiled
+    from ah.incremental.constraints import TableFactor
+    from ah.incremental.probes import best_site, restrict
+
+    noun = Morph(lemma="x", pos="NOUN")
+    verb = Morph(lemma="y", pos="VERB")
+    tokens = occurrences("x y")
+    key = ("head", 0)
+    choices = tuple(Attachment(Arc(1, 0, label, verb, noun, "syntactic")) for label in ("obj", "obl", "nsubj"))
+    for order in permutations(choices):
+        domains = {key: order, ("morph", 0): (noun,), ("morph", 1): (verb,)}
+        compiled = Compiled(domains, (TableFactor((key,), [(v,) for v in choices[:2]]),), (0, 0), ())
+        site = best_site(tokens, compiled, compiled.solve().supports())
+        assert site[3] == "relation" and set(site[-1]) == {"obj", "obl"}
+        for label, group in site[-1].items():
+            result = restrict(compiled, key, group).solve()
+            assert result.count == 1 and next(iter(result.supports()[key])).arc.label == label
+            assert best_site(tokens, compiled, result.supports()) is None

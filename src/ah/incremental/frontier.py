@@ -1,7 +1,6 @@
 from dataclasses import dataclass, replace
 
 from .compiler import Attachment, Reading, compile_prefix
-from .constraints import TableFactor
 from .diagnostics import Issue, issue
 from .dialogue import (
     QuestionExpectation,
@@ -13,7 +12,7 @@ from .dialogue import (
 from .ellipsis import Recovery
 from .expectations import Expectation, pending
 from .morphology import Morph
-from .probes import Probe, ask, attachment_site, morphology_site
+from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose
 from .slots import validate_slots
 
@@ -81,17 +80,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         before = result.supports()
         while selector and result.count > 1 and not issues:
             supports = result.supports()
-            site = morphology_site(tokens, supports, lemmas=True)
-            attachment = attachment_site(tokens, supports)
-            if not site and attachment:
-                key, token, heads, options = attachment
-                groups = [[v for v in supports[key] if v.arc.head == head] for head in heads]
-                question_text = f"Which word governs {token.surface} [{token.start},{token.end})?"
-            else:
-                site = site or morphology_site(tokens, supports, lemmas=False)
-                if not site:
-                    break
-                key, token, groups, question_text, options = site
+            site=best_site(tokens,compiled,supports)
+            if not site:
+                break
+            _,key,token,slot,question_text,groups=site
+            options=tuple(groups)
             probe, answer = ask(
                 selector,
                 turn.source,
@@ -99,7 +92,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 text[source[1] : source[2]],
                 question_text,
                 options,
-                slot="attachment" if key[0] == "head" else "morphology",
+                slot=slot,
                 offset=source[1],
                 grounds=("closed_csp", f"supported_readings={result.count}"),
             )
@@ -107,9 +100,13 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             if answer in (None, "0", "?"):
                 report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe)
                 break
-            rows = [(v,) for v in groups[int(answer) - 1]]
-            compiled = replace(compiled, factors=(*compiled.factors, TableFactor((key,), rows)))
-            result = compiled.solve(closed_engine)
+            candidate=restrict(compiled,key,groups[options[int(answer)-1]])
+            reduced=candidate.solve(closed_engine)
+            if not 0 < reduced.count < result.count:
+                report("NO_ALTERNATIVE",probe)
+                break
+            probes[-1]=replace(probe,effect=f"{result.count} → {reduced.count}")
+            compiled,result=candidate,reduced
         exclusions.extend(excluded(compiled, before, result.supports(), indices))
         return result
 
