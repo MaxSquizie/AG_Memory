@@ -77,7 +77,7 @@ def sites(tokens, supports):
                     (0 if lemma else 3),
                     key,
                     token,
-                    "morphology",
+                    "spelling" if any(v.correction for v in forms) else "morphology",
                     f"Which {kind} fits «{token.surface}» [{token.start},{token.end})?",
                     dict(sorted(grouped.items())),
                 )
@@ -93,7 +93,7 @@ def sites(tokens, supports):
                     1,
                     key,
                     token,
-                    "attachment",
+                    "group" if any(v.arc.label in {"flat","amod"} for v in values) else "attachment",
                     f"Which word governs {address}?",
                     {describe(tokens, h): [v for v in values if v.arc.head == h] for h in heads},
                 )

@@ -250,7 +250,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         elif not any(
             "NUMB" in form.grammemes
             or (form.pos == "PRCL" and form.lemma == "не")
-            or form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP"}
+            or form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP", "NUMR"}
             for form in forms
         ):
             diagnostics.append(Diagnostic("SCOPE_NOT_COVERED", index))

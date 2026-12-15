@@ -8,23 +8,10 @@ from ah.formalizer.tp_proposer import Hypothesis, StructureProposalReply, TEdge,
 from ah.formalizer.v7_pipeline import interpret_full
 
 from .driver import Step
+from .groups import unit_members
 
 
 ROLES = {"nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
-
-
-def unit_members(reading, index):
-    members = {index}
-    while True:
-        previous = len(members)
-        members.update(
-            a.dependent
-            for a in reading.arcs
-            if a.head in members
-            and (a.label in {"amod", "nmod", "nummod"} or (a.label == "case" and a.head != index))
-        )
-        if len(members) == previous:
-            return tuple(sorted(members))
 
 
 def mention_ranges(step):
@@ -61,13 +48,15 @@ class FrontierGrammar:
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
         def supported(a):
+            if a.label in {"discourse","vocative","punct","parataxis"}:
+                return a.rule=="detached"
             if a.label == "cop":
                 return a.head in reading.roots and a.head_reading.pos == "NOUN"
             if a.label == "case":
                 return a.head in dict(decision.roles) or any(
                     b.label == "nmod" and b.dependent == a.head for b in reading.arcs
                 )
-            if a.label in {"nmod", "amod", "nummod"}:
+            if a.label in {"nmod", "amod", "nummod","flat","compound"}:
                 return a.head not in reading.roots or a.head_reading.pos == "NOUN"
             if a.label in {"obl","advmod"}:
                 return a.dependent in dict(decision.roles)
@@ -190,7 +179,7 @@ class FrontierGrammar:
             predicate = unit("PREDICATE", root)
             body = predicate
             for arc in reading.arcs:
-                if arc.head != root or arc.label in {"amod", "cop"}:
+                if arc.head != root or arc.label in {"amod", "cop","discourse","vocative","punct","parataxis"}:
                     continue
                 if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent)=="TIME":
                     time = node("TIME", arc.dependent)
@@ -203,7 +192,7 @@ class FrontierGrammar:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
         if any(
-            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod"} for a in reading.arcs
+            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod", "compound","flat"} for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
         body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)

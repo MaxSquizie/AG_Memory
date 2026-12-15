@@ -30,6 +30,12 @@ def finite(reading: Morph) -> bool:
 
 
 def counted_form(noun, numeral):
+    if numeral.pos=="NUMR":
+        if numeral.case not in {"nomn","accs"}:
+            return noun.case==numeral.case and noun.number=="plur"
+        if numeral.gender and noun.gender and numeral.gender!=noun.gender and not (numeral.gender=="masc" and noun.gender=="neut"):
+            return False
+        return noun.case=="gent" and noun.number==("sing" if numeral.lemma in {"два","три","четыре","оба","полтора"} else "plur")
     if not numeral.lemma.isdecimal() or "NUMB" not in numeral.grammemes:
         return False
     last = int(numeral.lemma[-2:])
@@ -56,6 +62,10 @@ def relations(head: Morph, dependent: Morph):
                 yield "obl", "pp"
     if head.pos == "NOUN" and counted_form(head, dependent):
         yield "nummod", "numeral_agreement"
+    if head.pos=="NUMR" and dependent.pos=="NUMR" and head.case==dependent.case and dependent.lemma in {"двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"}:
+        yield "compound","numeral_part"
+    if head.pos==dependent.pos=="NOUN" and head.case==dependent.case and head.number==dependent.number and head.grammemes & PROPER_NAME and dependent.grammemes & PROPER_NAME and not head.grammemes.intersection(dependent.grammemes,PROPER_NAME):
+        yield "flat","proper_name"
     if head.pos in NOMINAL:
         if dependent.pos == "ADJF" and attribute_agrees(dependent, head):
             yield "amod", "attribute_agreement"
@@ -83,7 +93,9 @@ def evaluate_pair(left: int, right: int, left_readings: tuple[Morph, ...],
         )
         for head_form, dependent_form in product(heads, dependents)
         for label, rule in relations(head_form, dependent_form)
-        if label != "nummod" or dependent + 1 == head
+        if label != "nummod" or dependent < head
+        if label != "compound" or dependent + 1 == head
+        if label != "flat" or dependent == head + 1
         if (label != "neg" or dependent + 1 == head)
         if (label != "case" or dependent < head) and (rule != "genitive" or head < dependent)
     )

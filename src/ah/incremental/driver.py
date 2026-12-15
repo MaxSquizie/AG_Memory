@@ -6,6 +6,7 @@ from ah.russian_grammar.prepositions import TOKEN
 
 from .dialogue import Turn
 from .ellipsis import recover
+from .groups import delimit
 from .frontier import Decision, evaluate
 from .incremental_solver import IncrementalSolver
 from .prefix_pairs import PrefixPairs
@@ -98,13 +99,17 @@ class Driver:
                 )
 
         previous_end = 0
-        for match in TOKEN.finditer(text):
-            if prefix.tokens and re.search(r"\n[ \t\r]*\n", text[previous_end : match.start()]):
+        stack=[]
+        matches=tuple(TOKEN.finditer(text))
+        for index,match in enumerate(matches):
+            if prefix.tokens and not stack and re.search(r"\n[ \t\r]*\n", text[previous_end : match.start()]):
                 advance("PARAGRAPH")
                 prefix = PrefixPairs()
                 opened, closed = IncrementalSolver(), IncrementalSolver()
             previous_end = match.end()
-            if match[0] in {".", "?", "!"}:
+            delimit(stack,match[0])
+            initial=(match[0]=="." and prefix.tokens and len(prefix.tokens[-1].surface)==1 and prefix.tokens[-1].surface.isupper() and index+1<len(matches) and matches[index+1][0][0].isupper() and not re.search(r"\n\s*\n",text[match.end():matches[index+1].start()]))
+            if not stack and not initial and match[0] in {".", "?", "!"}:
                 if prefix.tokens:
                     marks = re.match(r"[.?!]+", text[match.start() :])[0]
                     advance("?" if "?" in marks else match[0])

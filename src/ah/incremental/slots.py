@@ -4,6 +4,7 @@ from ah.model import ActantRole
 
 from .diagnostics import issue
 from .probes import ask
+from .groups import ranges,unit_members,Region
 
 
 def validate_slots(decision, tokens, text, selector):
@@ -12,6 +13,11 @@ def validate_slots(decision, tokens, text, selector):
     probes = list(decision.probes)
     issues = []
     roles = []
+    for i in range(len(tokens)):
+        members=unit_members(reading,i)
+        spans=ranges(tokens,members)
+        if len(spans)>1:
+            return replace(decision,regions=(Region("discontinuous",members,i,evidence=spans),),issues=(issue("SCOPE_NOT_COVERED",source,"discontinuous",spans,terminal=True,defer=True),))
 
     def choose(i, question, options, *, slot, grounds, left=None):
         token = tokens[i]
@@ -72,6 +78,7 @@ def validate_slots(decision, tokens, text, selector):
             arc.dependent,
             *(a.dependent for a in reading.arcs if a.head == arc.dependent and a.label in {"case", "nummod"}),
         ]
+        indices.extend(unit_members(reading,arc.dependent))
         left = tokens[min(indices)].start
         phrase = text[left : tokens[arc.dependent].end]
         used = {r for dep, r in roles if any(a.head == arc.head and a.dependent == dep for a in reading.arcs)}

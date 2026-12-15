@@ -13,7 +13,8 @@ from .ellipsis import Recovery
 from .expectations import Expectation, pending
 from .morphology import Morph
 from .probes import Probe, ask, best_site, restrict
-from .scopes import Scope, compose
+from .scopes import Scope, compose, nominal_clause, clause
+from .groups import Region, detached, project, insertion
 from .slots import validate_slots
 
 
@@ -34,6 +35,7 @@ class Decision:
     recovery: Recovery | None = None
     exclusions: tuple = ()
     roles: tuple[tuple[int, str], ...] = ()
+    regions: tuple[Region,...]=()
 
     @property
     def admissible(self):
@@ -110,13 +112,39 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         exclusions.extend(excluded(compiled, before, result.supports(), indices))
         return result
 
+    def choose(left,right,slot,question,options):
+        if not selector or issues or len(set(options))!=len(options):
+            report("AMBIGUOUS",slot,index=left)
+            return
+        probe,answer=ask(selector,turn.source,(tokens[left].start,tokens[right].end),text[source[1]:source[2]],question,options,slot=slot,offset=source[1],grounds=("grammar",slot))
+        probes.append(probe)
+        if answer in (None,"0","?"):
+            report({None:"PROBE_NO_ANSWER","0":"NO_ALTERNATIVE","?":"AMBIGUOUS"}[answer],probe,index=left)
+            return
+        return int(answer)-1
+
+    def parse(indices):
+        local=project(prefix,indices)
+        nominal=nominal_clause(local,lambda ts,c,r:narrow(ts,c,r,indices=indices))
+        if not nominal:
+            return clause(prefix,indices,narrow)
+        reading,_=nominal
+        return dict(zip(indices,reading.morphology)),tuple(replace(a,head=indices[a.head],dependent=indices[a.dependent]) for a in reading.arcs),indices[reading.roots[0]]
+
     waits = tuple(pending(prefix, opened.supports()))
     compiled = compile_prefix(prefix, closed=True)
     if boundary == "?":
         compiled = question_constraints(compiled)
     result = compiled.solve(closed_engine)
     structured = compose(prefix, narrow) if terminal and boundary != "?" else None
-    if not structured and probes:
+    if terminal and boundary!="?" and not structured and not probes and not result.exists:
+        part=detached(prefix,parse,choose)
+        if not part and not probes and not issues:
+            part=insertion(prefix,parse,choose)
+        if part:
+            forms,arcs,root=part
+            structured=Reading(tuple(forms[i] for i in range(len(tokens))),arcs,(root,),()),Scope("ATOM",(),(root,))
+    if not structured and (probes or issues):
         if not issues:
             report("SCOPE_NOT_COVERED", "composition", defer=True)
         return Decision(
