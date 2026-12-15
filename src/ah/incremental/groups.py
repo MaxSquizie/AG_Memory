@@ -33,7 +33,7 @@ def unit_members(reading, index):
             for a in reading.arcs
             if a.head in members
             and (
-                a.label in {"amod", "nmod", "nummod", "flat", "compound"}
+                a.label in {"amod", "nmod", "nummod", "flat", "compound","conj","cc"}
                 or (a.label == "case" and a.head != index)
             )
         )

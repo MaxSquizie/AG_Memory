@@ -57,7 +57,7 @@ class FrontierGrammar:
                 return a.head in dict(decision.roles) or any(
                     b.label == "nmod" and b.dependent == a.head for b in reading.arcs
                 )
-            if a.label in {"nmod", "amod", "nummod","flat","compound"}:
+            if a.label in {"nmod", "amod", "nummod","flat","compound","conj","cc"}:
                 return a.head not in reading.roots or a.head_reading.pos == "NOUN"
             if a.label in {"obl","advmod"}:
                 return a.dependent in dict(decision.roles)
@@ -195,7 +195,7 @@ class FrontierGrammar:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
         if any(
-            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod", "compound","flat"} for a in reading.arcs
+            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod", "compound","flat","conj","cc"} for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
         body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
@@ -348,6 +348,16 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     recovery = d.recovery
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
+    parent,left,right=recovery.antecedent
+    oid="observation:"+digest([parent,[left,right]])
+    ledger=store.ledger
+    live=ledger.paths()
+    grounds=[sid for sid,support in ledger.data["supports"].items() if sid in live and support["source_tag"][0]==oid and support.get("discourse_scope","default")==step.discourse_scope]
+    if len(grounds)!=1:
+        raise ValueError("ELLIPSIS_UNGROUNDED")
+    original=binding.input_snapshot(*ledger.data["supports"][grounds[0]]["source_tag"])
+    if not original or original["text"]!=driver.history[parent][1][left:right]:
+        raise ValueError("SOURCE_CHANGED")
     pieces = [driver.history[s][1][i:j] for s, i, j in recovery.fragments]
     if pieces != [t.surface for t in recovery.tokens]:
         raise ValueError("SOURCE_CHANGED")
@@ -359,5 +369,6 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
                           grammar=FrontierGrammar(composite), raw_input={
                               "source_id": source, "range": [start, end], "discourse_scope": step.discourse_scope,
                               "context_snapshot":{"user_ref":step.speaker,"self_ref":step.addressee},
+                              "entity_binding_grounds":{f"tok:{t.start}:{t.end}":grounds for t in recovery.tokens if t!=recovery.tokens[recovery.reading.roots[0]]},
                               "ellipsis_ground": {"antecedent": list(recovery.antecedent),
                                                   "fragments": [list(p) for p in recovery.fragments]}})

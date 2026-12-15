@@ -168,6 +168,11 @@ def test_ellipsis_reuses_only_licensed_predicate(tmp_path):
     left, right = (nodes[r.node_refs[0]] for r in (before, after))
     assert left["lexical_lemma"] == right["lexical_lemma"]
     assert set(left["actants"].values()).isdisjoint(right["actants"].values())
+    assert after.node_refs[0] in store.ledger.f_visible()
+    store.retract_observation(before.observation_id,1,trigger_ref="remove-antecedent")
+    assert after.node_refs[0] not in store.ledger.f_visible()
+    with pytest.raises(ValueError,match="ELLIPSIS_UNGROUNDED"):
+        commit_ellipsis(d,second,store,binding,release,NativeSelector())
     assert not d.process("Мария — тоже.", Turn("u"))[-1].decision.admissible
     assert not d.process("А Анна — книгу.", Turn("v", scope="other"))[-1].decision.recovery
 

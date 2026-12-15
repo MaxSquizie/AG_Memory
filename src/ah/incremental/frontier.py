@@ -16,6 +16,7 @@ from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
 from .groups import Region, detached, project, insertion
 from .slots import validate_slots
+from .coordination import series,shared_objects
 from .dependent import infinitive,dependent_regions
 from .predication import short_predicate,modal_regions
 
@@ -141,6 +142,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     regions=[]
     structured = compose(prefix, narrow) if terminal and boundary != "?" else None
     if terminal and boundary!="?" and not structured and not probes and not result.exists:
+        structured=series(prefix,choose,regions)
+    if structured:
+        reading,scope=structured
+        updated=shared_objects(reading,scope,choose,regions)
+        structured=(updated,scope) if updated else None
+    if terminal and boundary!="?" and not structured and not probes and not result.exists and not regions:
         structured=short_predicate(prefix,narrow)
     if terminal and boundary!="?" and not structured and not probes and not result.exists:
         structured=infinitive(prefix,choose,regions)

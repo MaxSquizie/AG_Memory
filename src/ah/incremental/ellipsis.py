@@ -20,7 +20,7 @@ class Recovery:
 def recover(prefix, decision, turn, text, history, selector):
     tokens = prefix.tokens
     start = int(tokens[0].surface.lower() == "а")
-    if len(tokens) != start + 3 or tokens[start + 1].surface not in {"—", "–", "-"}:
+    if len(tokens) < start + 3 or tokens[start + 1].surface not in {"—", "–", "-"}:
         return decision
     if any(finite(f) for domain in prefix.domains for f in domain):
         return decision
@@ -49,16 +49,16 @@ def recover(prefix, decision, turn, text, history, selector):
             for token, domain, source in (
                 (tokens[start], prefix.domains[start], turn.source),
                 (verb, (d.reading.morphology[root],), d.source[0]),
-                (tokens[-1], prefix.domains[-1], turn.source),
+                *((tokens[i],prefix.domains[i],turn.source) for i in range(start+2,len(tokens))),
             ):
                 pieces.append((source, token.start, token.end))
                 local.append(Occurrence(token.surface, offset, offset + len(token.surface)), domain)
                 offset += len(token.surface) + 1
-            parsed = clause(local, (0, 1, 2))
+            parsed = clause(local, tuple(range(len(pieces))))
             if not parsed:
                 continue
             forms, arcs, head = parsed
-            if {(a.label, a.dependent) for a in arcs} != {("nsubj", 0), ("obj", 2)}:
+            if {(a.label,a.dependent) for a in arcs if a.head==head}!={("nsubj",0),("obj",len(pieces)-1)} or any(a.label!="amod" or a.head!=len(pieces)-1 for a in arcs if a.head!=head):
                 continue
             reading = Reading(tuple(forms.values()), arcs, (head,), ())
             candidates.append((label, Recovery(d.source, tuple(pieces), local.tokens, reading)))

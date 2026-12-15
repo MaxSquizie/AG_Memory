@@ -85,6 +85,10 @@ def run(index, text, expected, reply, directory):
     if d.admissible:
         try:
             if d.recovery:
+                parent=next(s for s in steps if s.boundary and s.decision.source==d.recovery.antecedent)
+                _,premise=commit_frontier(parent,text,store,binding,release,NativeSelector())
+                if not premise.applied:
+                    raise ValueError("ELLIPSIS_UNGROUNDED")
                 state, report = commit_ellipsis(
                     driver, steps[-1], store, binding, release, NativeSelector()
                 )

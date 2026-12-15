@@ -140,19 +140,24 @@ def compose(prefix, narrow=None):
         forms[index] = domains[index][0]
         markers = (0,)
     else:
-        separators = [i for i, d in enumerate(domains) if marker(d, "и", "CONJ")]
+        links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in {"и","или","либо"} and not f.correction]
+        if len({v.lemma for _,v in links})>1:
+            return None
+        if links and links[0][1].lemma!="и":
+            operator="OR"
+        separators=[i for i,_ in links]
         if not separators and binder is None:
             return None
         markers = tuple(separators)
-        for i in separators:
-            forms[i] = marker(domains[i], "и", "CONJ")
+        for i,f in links:
+            forms[i]=f
     roots = []
     arcs = []
     for stop in [*separators, len(domains)]:
         indices = list(range(start, stop))
         if not indices:
             return None
-        if roots and operator == "AND" and subject is not None and all(finite(v) for v in domains[start]):
+        if roots and operator in {"AND","OR"} and subject is not None and any(finite(v) for v in domains[start]):
             indices.insert(0, subject)
         part = clause(prefix, indices, narrow, forms)
         if part is None:

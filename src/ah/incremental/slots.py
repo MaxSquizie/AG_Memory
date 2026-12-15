@@ -19,9 +19,9 @@ def validate_slots(decision, tokens, text, selector):
         if len(spans)>1:
             return replace(decision,regions=(Region("discontinuous",members,i,evidence=spans),),issues=(issue("SCOPE_NOT_COVERED",source,"discontinuous",spans,terminal=True,defer=True),))
 
-    def choose(i, question, options, *, slot, grounds, left=None):
+    def choose(i, question, options, *, slot, grounds, left=None,right=None):
         token = tokens[i]
-        span = (token.start if left is None else left, token.end)
+        span = (token.start if left is None else left, token.end if right is None else right)
         addr = source, *span
         if issues:
             return
@@ -102,7 +102,7 @@ def validate_slots(decision, tokens, text, selector):
         ]
         indices.extend(unit_members(reading,arc.dependent))
         left = tokens[min(indices)].start
-        phrase = text[left : tokens[arc.dependent].end]
+        phrase = text[left : tokens[max(indices)].end]
         used = {r for dep, r in roles if any(a.head == arc.head and a.dependent == dep for a in reading.arcs)}
         allowed = (
             {
@@ -139,7 +139,7 @@ def validate_slots(decision, tokens, text, selector):
             f"Which role does «{phrase}» play for «{tokens[arc.head].surface}» "
             f"({arc.head_reading.lemma}) [{tokens[arc.head].start},{tokens[arc.head].end})? Reject invalid government or incompatible case with 0.",
             options,
-            left=left,
+            left=left,right=tokens[max(indices)].end,
             slot="role",
             grounds=(arc.rule, arc.label, f"predicate={tokens[arc.head].start}"),
         )

@@ -77,3 +77,14 @@ def test_modal_scope_cannot_publish_dependent_action(tmp_path):
             assert store.ledger.f_visible() == {uid}
             root = store.ledger.data["nodes"][uid]
             assert root["function_id"] == op and len(root["operands"]) == 1
+
+
+def test_shared_object_requires_one_address_for_both_heads():
+    text = "Иван читает и обсуждает книгу."
+    for answer in ["1", "2", "?"]:
+        d = Driver(Choices(shared=answer, completeness="1")).process(text, Turn(answer))[-1].decision
+        assert d.admissible == (answer != "?")
+        if d.admissible:
+            edges = [a for a in d.reading.arcs if a.label == "obj"]
+            assert len(edges) == (2 if answer == "1" else 1)
+            assert len({a.dependent for a in edges}) == 1
