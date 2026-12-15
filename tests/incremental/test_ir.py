@@ -192,3 +192,21 @@ def test_addressed_reply_preserves_each_speakers_reference_frame(tmp_path):
         assert store.ledger.data["nodes"][child]["actants"]["SUBJECT"] == expected
         assert driver.questions["q", *first.span] == first
         assert len(driver.questions["q", *second.span].answers) == i+1
+
+
+def test_nominal_predicate_preserves_anchors_and_checks_agreement(tmp_path):
+    store, binding, release = native_fixture(tmp_path / "ledger")
+    name = "Zyxw"
+    predicate = "новая система"
+    text = f"{name} — это {predicate}."
+    step = Driver().process(text, Turn("nominal"))[-1]
+    assert step.decision.admissible
+    _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+    (root,) = report.node_refs
+    node = store.ledger.data["nodes"][root]
+    assert node["lexical_surface"] == predicate
+    assert set(node["actants"]) == {"SUBJECT"}
+    subject = store._store.get_element_any_domain(node["actants"]["SUBJECT"])
+    assert subject.properties["name"].value == name
+    mismatch = text.replace("новая", "новое")
+    assert not Driver().process(mismatch, Turn("mismatch"))[-1].decision.admissible

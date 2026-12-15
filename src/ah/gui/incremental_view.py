@@ -63,13 +63,15 @@ LABELS = {
     "neg": "Отрицание",
     "advmod": "Обстоятельство",
     "nmod": "Зависимое имя",
+    "cop": "Связка",
+    "nummod": "Количество",
     "amod": "Определение",
     "Complete without an explicit object": "Высказывание полно без явного дополнения",
     "Missing required object": "Не хватает обязательного дополнения",
     "NO_PARSE_VERIFIED": "Нет согласованного разбора",
     "PENDING_CONTROL": "Ожидается зависимое слово",
     "SLOT_UNDECIDED": "Роль не определена",
-    "RULE_GAP": "Недостаточно правил",
+    "RULE_GAP": "Не удалось связать части предложения",
     "SCOPE_NOT_COVERED": "Структура пока не поддерживается",
     "NO_RELATION": "Связь не установлена",
     "NO_ALTERNATIVE": "Нет подходящего варианта",
@@ -87,6 +89,15 @@ LABELS = {
 
 def label(item):
     return LABELS.get(item, item)
+
+
+def reasons(decision):
+    codes = dict.fromkeys(i.subcode or i.code for i in decision.issues)
+    if "RULE_GAP" in codes or "SCOPE_NOT_COVERED" in codes:
+        codes.pop("END_OF_TEXT", None)
+    if "RULE_GAP" in codes:
+        codes.pop("SCOPE_NOT_COVERED", None)
+    return tuple(label(code) for code in codes)
 
 
 def localize(question, options):
@@ -178,8 +189,9 @@ class Diagram(QGraphicsView):
             caption(x, 9, t.surface, "#f2f7ff", i)
             caption(x, 34, note, "#8acaff" if root else "#9cb3cc", i)
             left += width + 14
+        candidates = reading.arcs if reading else (a for a in step.arcs if index in (a.head, a.dependent))
         arcs = sorted(
-            {(a.head, a.dependent, a.label) for a in (reading.arcs if reading else step.arcs)},
+            {(a.head, a.dependent, a.label) for a in candidates},
             key=lambda a: (abs(a[0] - a[1]), a),
         )
         lanes = []
@@ -291,10 +303,15 @@ class Inspector(QWidget):
         d = step.decision
         stage = "Конец фрагмента" if step.boundary else "Префикс"
         if not d.reading:
-            stage += " · возможные связи"
+            stage += " · связи выбранного слова"
+        self.summary.setToolTip(
+            "Выберите слово, чтобы увидеть его возможные связи. Все пары доступны в диагностике."
+            if not d.reading
+            else ""
+        )
         self.summary.setText(
             f"{stage}   ·   Разборов {d.readings}   ·   Проб {len(self.probes(step))}"
-            + "".join("   ·   " + label(i.subcode or i.code) for i in d.issues)
+            + "".join("   ·   " + reason for reason in reasons(d))
         )
         self.describe(next(iter(d.reading.roots), 0) if d.reading else len(step.tokens) - 1)
 
@@ -309,6 +326,18 @@ class Inspector(QWidget):
             tags = analyzer().lat2cyr(",".join(sorted(f.grammemes))).replace(",", ", ")
             form = (f.correction + " → " if f.correction else "") + f.lemma
             rows.append(f"{mark}  {form}   ·   {tags}" + ("   ·   прогноз" if f.source == "predicted" else ""))
+        if not d.reading:
+            related = dict.fromkeys(
+                (a.head, a.dependent, a.label) for a in step.arcs if index in (a.head, a.dependent)
+            )
+            if related:
+                rows.extend(["", "Кандидаты до проверки всего фрагмента"])
+                rows.extend(
+                    f"{step.tokens[h].surface} → {step.tokens[k].surface}   ·   {label(rel)}"
+                    for h, k, rel in related
+                )
+            elif step.boundary:
+                rows.extend(["", "Для слова не найдено допустимых пар."])
         if d.reading:
             rows.append("")
             for arc in d.reading.arcs:
@@ -325,4 +354,6 @@ class Inspector(QWidget):
                 else {"?": "Неясно", "0": "Ни один"}.get(reply, "Нет ответа")
             )
             rows.extend(["", q, "Выбор · " + choice])
+            if choice == "Нет ответа":
+                rows.append("Получено · " + repr(reply[:160]))
         self.details.setPlainText("\n".join(rows))

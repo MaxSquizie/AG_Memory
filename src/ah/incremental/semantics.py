@@ -19,8 +19,8 @@ def finish(state, release, selector):
         point = state.observation["frontier_evidence"].get("event_point")
         data["region"] = {"kind": "POINT", "point": point} if point is not None else data.get("explicit_region")
         for token in frame.argument_token_refs:
-            form = data["morph_bindings"][token]
-            if form["pos"] != "NPRO" or form["person"] not in {"1st", "2nd"}:
+            form = data["morph_bindings"].get(token)
+            if not form or form["pos"] != "NPRO" or form["person"] not in {"1st", "2nd"}:
                 continue
             participant = data.get("speaker_context", context).get(
                 "user_ref" if form["person"] == "1st" else "self_ref"

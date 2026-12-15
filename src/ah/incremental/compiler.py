@@ -145,7 +145,7 @@ def _member_in_group(choice, member, governed, dependent):
 def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
     markers = defaultdict(list)
     for arc in arcs:
-        if arc.label == "case":
+        if arc.label in {"case", "nummod"}:
             markers[arc.head, arc.head_reading].append(arc)
     incoming = [[] for _ in range(count)]
     for arc in arcs:
@@ -153,6 +153,8 @@ def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
             incoming[arc.dependent].append(Attachment(arc))
             continue
         for marker in markers[arc.dependent, arc.dependent_reading]:
+            if marker.label == "nummod" and arc.label != "obl":
+                continue
             if arc.head == marker.dependent:
                 continue
             if arc.label == "obl" or arc.head < marker.dependent:
@@ -190,7 +192,7 @@ def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool
         if not isinstance(choice, Attachment):
             continue
         arc = choice.arc
-        if arc.label == "case":
+        if arc.label in {"case", "nummod"}:
             by_nominal[arc.head].add(choice)
             for modifier in range(dependent + 1, arc.head):
                 by_modifier[modifier].add(choice)
@@ -245,7 +247,12 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
 
         if not forms:
             diagnostics.append(Diagnostic("NO_DATA", index))
-        elif not any((form.pos == "PRCL" and form.lemma == "не") or form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP"} for form in forms):
+        elif not any(
+            "NUMB" in form.grammemes
+            or (form.pos == "PRCL" and form.lemma == "не")
+            or form.pos in {"NOUN", "NPRO", "VERB", "ADJF", "ADVB", "PREP"}
+            for form in forms
+        ):
             diagnostics.append(Diagnostic("SCOPE_NOT_COVERED", index))
         elif not domain:
             diagnostics.append(Diagnostic("NO_ALTERNATIVE", index))

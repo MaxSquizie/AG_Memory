@@ -143,3 +143,22 @@ def test_prepositional_attachment_couples_case_and_group_edge():
             assert {reading.case for reading in solution.supports()["morph", 3]} == {"datv"}
         else:
             assert compiled.diagnose(solution)[0].code == "NO_ALTERNATIVE"
+
+
+def test_numeral_agreement_excludes_competing_number_and_case():
+    from ah.incremental.morphology import Morph
+    from ah.incremental.prefix_pairs import counted_form
+
+    forms = {
+        (case, number): Morph(pos="NOUN", lemma="n", case=case, number=number)
+        for case in ("accs", "gent")
+        for number in ("sing", "plur")
+    }
+    for hundreds in (0, 100, 1200):
+        for suffix in range(100):
+            numeral = Morph(lemma=str(hundreds + suffix), grammemes=frozenset({"NUMB"}))
+            matches = {key for key, form in forms.items() if counted_form(form, numeral)}
+            if suffix in range(11, 15) or suffix % 10 not in range(1, 5):
+                assert matches == {("gent", "plur")}
+            else:
+                assert matches == {("accs" if suffix % 10 == 1 else "gent", "sing")}

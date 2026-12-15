@@ -70,7 +70,7 @@ def validate_slots(decision, tokens, text, selector):
             continue
         indices = [
             arc.dependent,
-            *(a.dependent for a in reading.arcs if a.head == arc.dependent and a.label == "case"),
+            *(a.dependent for a in reading.arcs if a.head == arc.dependent and a.label in {"case", "nummod"}),
         ]
         left = tokens[min(indices)].start
         phrase = text[left : tokens[arc.dependent].end]

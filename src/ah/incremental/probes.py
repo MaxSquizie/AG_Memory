@@ -48,7 +48,7 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
 def attachment_site(tokens, supports):
     for index, token in enumerate(tokens):
         key = "head", index
-        values = supports[key]
+        values = supports.get(key, ())
         if len(values) < 2 or not all(isinstance(v, Attachment) for v in values):
             continue
         heads = sorted({v.arc.head for v in values})

@@ -19,6 +19,8 @@ def snapshot(store, release, evidence):
 def compatible_templates(state, release, frame):
     roles = frame.semantic["proposed_roles"]
     form = frame.semantic["morph_bindings"][frame.predicate_token_ref]
+    if len(frame.semantic["lexical_units"][frame.predicate_token_ref]["anchor_refs"]) > 1:
+        return
     for mapping in state.observation["memory_templates"].get(form["lemma"], ()):
         if sorted(mapping["roles"]) != sorted(roles.values()):
             continue

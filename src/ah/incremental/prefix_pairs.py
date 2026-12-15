@@ -29,6 +29,16 @@ def finite(reading: Morph) -> bool:
     return reading.pos == "VERB" and reading.mood == "indc"
 
 
+def counted_form(noun, numeral):
+    if not numeral.lemma.isdecimal() or "NUMB" not in numeral.grammemes:
+        return False
+    last = int(numeral.lemma[-2:])
+    units = last % 10 if not 11 <= last <= 14 else 0
+    if units == 1:
+        return noun.number == "sing" and noun.case == "accs"
+    return noun.case == "gent" and noun.number == ("sing" if 2 <= units <= 4 else "plur")
+
+
 def relations(head: Morph, dependent: Morph):
     if finite(head):
         if dependent.pos == "PRCL" and dependent.lemma == "не":
@@ -44,6 +54,8 @@ def relations(head: Morph, dependent: Morph):
                 yield "obl", "oblique_case"
             if dependent.case in PP_CASES:
                 yield "obl", "pp"
+    if head.pos == "NOUN" and counted_form(head, dependent):
+        yield "nummod", "numeral_agreement"
     if head.pos in NOMINAL:
         if dependent.pos == "ADJF" and attribute_agrees(dependent, head):
             yield "amod", "attribute_agreement"
@@ -71,6 +83,7 @@ def evaluate_pair(left: int, right: int, left_readings: tuple[Morph, ...],
         )
         for head_form, dependent_form in product(heads, dependents)
         for label, rule in relations(head_form, dependent_form)
+        if label != "nummod" or dependent + 1 == head
         if (label != "neg" or dependent + 1 == head)
         if (label != "case" or dependent < head) and (rule != "genitive" or head < dependent)
     )

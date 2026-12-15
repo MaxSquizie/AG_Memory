@@ -39,7 +39,11 @@ def local_server():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             self.server.calls.append((self.path, body, self.headers.get("Authorization")))
-            self.respond({"choices": [{"message": {"content": next(self.server.replies)}}]})
+            reply = next(self.server.replies)
+            if reply == 422:
+                self.send_error(422)
+                return
+            self.respond({"choices": [reply if isinstance(reply, dict) else {"message": {"content": reply}}]})
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.calls = []
@@ -137,3 +141,29 @@ def test_scoped_probes_keep_absolute_offsets_and_local_context(local_server, mid
     rejected = Driver(session).process(text, Turn("reject"))[-1].decision
     assert not rejected.admissible and rejected.issues[0].subcode == "NO_ALTERNATIVE"
     assert [p.slot for p in rejected.probes] == ["morphology", "role"]
+
+
+def test_bounded_choice_requires_complete_final_answer(local_server):
+    session = ModelSession(local_server.endpoint)
+    local_server.replies = iter(
+        [
+            {"message": {"content": "", "reasoning_content": "1"}},
+            '{"choice":"2"}',
+            {"finish_reason": "length", "message": {"content": "1"}},
+            '{"choice":"1","choice":"2"}',
+        ]
+    )
+    driver = Driver(session)
+    accepted = driver.process("Он читает.", Turn("one"))[-1].decision
+    assert accepted.probes[0].responses == ("Нет итогового ответа модели", "2")
+    schema = local_server.calls[-1][1]["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["choice"]["enum"] == ["0", "?", "1", "2"]
+    rejected = driver.process("Он читает.", Turn("two"))[-1].decision
+    assert not rejected.admissible and rejected.issues[0].subcode == "PROBE_NO_ANSWER"
+
+
+def test_unsupported_schema_falls_back_once_per_session(local_server):
+    session = ModelSession(local_server.endpoint)
+    local_server.replies = iter([422, "1", "?"])
+    assert [session.select_options("x", "?", ["a"]) for _ in range(2)] == ["1", "?"]
+    assert ["response_format" in body for _, body, _ in local_server.calls[-3:]] == [True, False, False]

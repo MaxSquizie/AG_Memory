@@ -24,7 +24,7 @@ CASES = [
     ("Иван положил книгу на стол.", "NO_ALTERNATIVE", "0"),
     ("Иван положил книгу на стол.", "PROBE_NO_ANSWER", "99"),
     ("Иван положил книгу на стол.", "ATOM", ("1", "LOCATION")),
-    ("Иван положил книгу на стол.", "SCOPE_NOT_COVERED", "2"),
+    ("Иван положил книгу на стол.", "NOMINAL_GROUP", "2"),
     ("Иван читает книгу. А Мария — журнал.", "ELLIPSIS", ""),
     ("Иван читает. А Мария пишет.", "FULL", ("1", "1")),
     ("Иван любит свою мать. Мария — тоже.", "DEFER", "?"),
@@ -108,6 +108,21 @@ def run(index, text, expected, reply, directory):
                     )
                 }
                 outcome = node.get("function_id", "ATOM")
+                if "OBJECT" in args:
+                    ref = store._store.get_element_any_domain(args["OBJECT"])
+                    value = ref.properties.get("name")
+                    spans = (
+                        binding.input_snapshot(report.observation_id, 1)
+                        .get("frontier_evidence", {})
+                        .get("mention_ranges", {})
+                    )
+                    if (
+                        len(spans) == 1
+                        and value
+                        and value.value == text[slice(*next(iter(spans.values())))]
+                        and "LOCATION" not in args
+                    ):
+                        outcome = "NOMINAL_GROUP"
                 if xs:
                     outcome = "X2" if len(xs) == 2 else "X"
                 elif d.recovery:

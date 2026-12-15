@@ -13,6 +13,36 @@ from .driver import Step
 ROLES = {"nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
 
 
+def unit_members(reading, index):
+    members = {index}
+    while True:
+        previous = len(members)
+        members.update(
+            a.dependent
+            for a in reading.arcs
+            if a.head in members
+            and (a.label in {"amod", "nmod", "nummod"} or (a.label == "case" and a.head != index))
+        )
+        if len(members) == previous:
+            return tuple(sorted(members))
+
+
+def mention_ranges(step):
+    reading = step.decision.reading
+    offset = step.decision.source[1]
+    result = {}
+    for arc in reading.arcs:
+        if arc.head not in reading.roots or arc.label not in {*ROLES, "obl", "advmod"}:
+            continue
+        indices = unit_members(reading, arc.dependent)
+        if len(indices) < 2:
+            continue
+        tokens = [step.tokens[i] for i in indices]
+        refs = [f"tok:{t.start - offset}:{t.end - offset}" for t in tokens]
+        result["mention:" + digest(refs)] = [tokens[0].start - offset, tokens[-1].end - offset]
+    return result
+
+
 @dataclass(frozen=True, slots=True)
 class FrontierGrammar:
     step: Step
@@ -31,8 +61,14 @@ class FrontierGrammar:
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
         def supported(a):
+            if a.label == "cop":
+                return a.head in reading.roots and a.head_reading.pos == "NOUN"
             if a.label == "case":
-                return a.head in dict(decision.roles)
+                return a.head in dict(decision.roles) or any(
+                    b.label == "nmod" and b.dependent == a.head for b in reading.arcs
+                )
+            if a.label in {"nmod", "amod", "nummod"}:
+                return a.head not in reading.roots or a.head_reading.pos == "NOUN"
             if a.label in {"obl","advmod"}:
                 return a.dependent in dict(decision.roles)
             return a.label in ROLES or a.label=="neg"
@@ -44,6 +80,7 @@ class FrontierGrammar:
             "scope": asdict(decision.scope) if decision.scope else None,
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
             "roles": list(decision.roles),
+            **({"mention_ranges": ranges} if (ranges := mention_ranges(self.step)) else {}),
             "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],
             "arcs": [[a.head, a.label, a.dependent, a.rule] for a in reading.arcs],
             "probes": [asdict(p) for p in decision.probes],
@@ -97,14 +134,25 @@ class FrontierGrammar:
             offset = self.step.decision.source[1]
             if (ev.span, ev.start + offset, ev.end + offset) != (token.surface, token.start, token.end):
                 raise ProtocolError("TOKEN_ALIGNMENT")
-            matches = [v for v in ev.variants if v.lemma == form.lemma and v.pos == form.pos
-                       and (not form.case or MorphProvider._CASE_MAP.get(form.case) in v.cases)
-                       and (not form.number or v.number == form.number)
-                       and (not form.gender or v.gender == form.gender)
-                       and v.features.issubset(form.grammemes)
-                       and (not form.transitivity or form.transitivity in v.features)
-                       and (not form.tense or MorphProvider._TENSE.get(form.tense)==v.tense)
-                       and (not form.mood or MorphProvider._MOOD.get(form.mood)==v.mood)]
+            variants = ev.variants
+            if form.source == "predicted" and ev.is_oov() and not form.correction:
+                if form.pos not in {"NOUN", None} or len(ids) in reading.roots:
+                    raise ProtocolError("UNVERIFIED_MORPHOLOGY")
+                ids.append(ev.token_id)
+                continue
+            matches = [
+                v
+                for v in variants
+                if v.lemma == form.lemma
+                and v.pos == form.pos
+                and (not form.case or MorphProvider._CASE_MAP.get(form.case) in v.cases)
+                and (not form.number or v.number == form.number)
+                and (not form.gender or v.gender == form.gender)
+                and v.features.issubset(form.grammemes)
+                and (not form.transitivity or form.transitivity in v.features)
+                and (not form.tense or MorphProvider._TENSE.get(form.tense) == v.tense)
+                and (not form.mood or MorphProvider._MOOD.get(form.mood) == v.mood)
+            ]
             if len(matches) != 1:
                 raise ProtocolError("MORPHOLOGY_UNRESOLVED")
             ids.append(ev.token_id)
@@ -123,17 +171,26 @@ class FrontierGrammar:
             edges.extend(TEdge("OPERAND", parent, child, scope=True) for child in children)
             return parent
 
+        def unit(kind, index):
+            members = unit_members(reading, index)
+            if len(members) == 1:
+                return node(kind, index)
+            if max(members) - min(members) + 1 != len(members):
+                raise ProtocolError("DISCONTINUOUS_GROUP")
+            nodes.append(TNode(kind, tuple(ids[i] for i in sorted(members)), head_anchor=ids[index]))
+            return len(nodes) - 1
+
         def entity(index):
             if index not in entities:
-                entities[index] = node("ENTITY", index)
+                entities[index] = unit("ENTITY", index)
             return entities[index]
 
         parts = []
         for root in reading.roots:
-            predicate = node("PREDICATE", root)
+            predicate = unit("PREDICATE", root)
             body = predicate
             for arc in reading.arcs:
-                if arc.head != root:
+                if arc.head != root or arc.label in {"amod", "cop"}:
                     continue
                 if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent)=="TIME":
                     time = node("TIME", arc.dependent)
@@ -145,7 +202,9 @@ class FrontierGrammar:
                 else:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
-        if any(a.head not in reading.roots and a.label != "case" for a in reading.arcs):
+        if any(
+            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod"} for a in reading.arcs
+        ):
             raise ProtocolError("UNSUPPORTED_NESTING")
         body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
         if scope and scope.binder is not None:

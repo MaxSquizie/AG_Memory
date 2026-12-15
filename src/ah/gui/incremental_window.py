@@ -35,7 +35,7 @@ from ah.incremental.reference import WorkingSet, merged_into
 from ah.incremental.server import Endpoint
 
 from .incremental_connection import Connection, OnlineSelector
-from .incremental_view import Inspector, localize
+from .incremental_view import Inspector, localize, reasons
 from .incremental_view import label as local_label
 
 
@@ -317,7 +317,7 @@ class IncrementalWindow(QMainWindow):
         if d.query:
             return "Открыт вопрос · " + d.query.query.predicate.surface
         if not d.admissible:
-            return "Без записи · " + ", ".join(dict.fromkeys(local_label(i.subcode or i.code) for i in d.issues))
+            return "Без записи · " + ", ".join(reasons(d))
         if not self.store:
             return "Без записи · " + self.services.formalizer_status
         selector = self.driver.selector
@@ -444,11 +444,12 @@ class IncrementalWindow(QMainWindow):
             child.setData(0, Qt.UserRole, (text, *probe.span))
             child.setText(2, child.text(2) + "\nОснования · " + ", ".join(probe.grounds))
         for problem in d.issues:
-            detail(
+            problem_row = detail(
                 local_label(problem.disposition or problem.phase),
                 local_label(problem.subcode or problem.code),
                 (problem.subcode or problem.code, problem.grounds),
             )
+            problem_row.setData(0, Qt.UserRole, (text, *problem.source_ref[1:]))
         if step.boundary and d.source in self.reports_by_source:
             report, diagnostics = self.reports_by_source[d.source]
             snapshot = self.adapter._binding.input_snapshot(report.observation_id, report.version) or {}
@@ -565,8 +566,9 @@ class IncrementalWindow(QMainWindow):
                     for b in mentions
                     if b["target_ref"] == target and b["source_tag"] == support["source_tag"]
                 ]
-                if len(refs) == 1 and refs[0].startswith("tok:"):
-                    i, j = map(int, refs[0].split(":")[1:])
+                spans = snapshot.get("frontier_evidence", {}).get("mention_ranges", {})
+                if len(refs) == 1 and (refs[0].startswith("tok:") or refs[0] in spans):
+                    i, j = spans[refs[0]] if refs[0] in spans else map(int, refs[0].split(":")[1:])
                     address = origin[0], origin[1] + i, origin[1] + j
                     if not name.startswith("X · "):
                         child.setText(1, address[0][address[1] : address[2]])
