@@ -99,7 +99,7 @@ class IncrementalWindow(QMainWindow):
         if self.adapter:
             self.store = IncrementalStore(services.core.store, self.adapter._store._journal, services.core)
         self.manual = ManualSelector(self)
-        self.driver = Driver()
+        self.driver = Driver(require_commit=True)
         self.busy = False
         cfg = getattr(getattr(services, "config", None), "llm", None)
         self.endpoint = Endpoint(
@@ -160,6 +160,7 @@ class IncrementalWindow(QMainWindow):
         self.speaker = QComboBox()
         self.speaker.addItems(["Пользователь", "Собеседник"])
         self.reply = QComboBox()
+        self.reply.currentIndexChanged.connect(self.address_reply)
         self.reply.setMinimumContentsLength(10)
         self.reply.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.reply.setToolTip("К какому вопросу относится ответ")
@@ -235,6 +236,12 @@ class IncrementalWindow(QMainWindow):
             self.status.setText("Конфликт закрыт · " + rid)
             self.refresh()
 
+    def address_reply(self, index):
+        data = self.reply.itemData(index)
+        if data:
+            speaker = self.driver.questions[tuple(data)].turn.addressee
+            self.speaker.setCurrentIndex(int(speaker == self.services.context.self_ref.uid))
+
     def submit(self):
         text = self.input.toPlainText()
         if self.busy or not text.strip():
@@ -243,10 +250,12 @@ class IncrementalWindow(QMainWindow):
         actors = [context.user_ref.uid, context.self_ref.uid]
         if self.speaker.currentIndex():
             actors.reverse()
+        address = self.reply.currentData()
         turn = Turn(
             uuid4().hex,
             *actors,
-            reply_to=self.reply.currentData(),
+            reply_to=address[0] if address else None,
+            reply_span=tuple(address[1:]) if address else None,
             time_anchor=datetime.now().astimezone().isoformat(),
         )
         if self.chat.toPlainText():
@@ -341,9 +350,11 @@ class IncrementalWindow(QMainWindow):
                 refs.extend(selected)
                 reads.extend(receipts)
                 if probe:
-                    probes.append(asdict(probe))
+                    probes.append(probe)
+                    self.inspector.references[d.source] = tuple(probes)
+                    self.inspector.render()
             state, report = commit_frontier(
-                step, text, *args, references=refs, reads=reads, reference_probes=probes
+                step, text, *args, references=refs, reads=reads, reference_probes=[asdict(p) for p in probes]
             )
         self.reports_by_source[d.source] = (report, state.diagnostics)
         if report.applied:
@@ -362,15 +373,18 @@ class IncrementalWindow(QMainWindow):
         self.graph.clear()
         self.trace.clear()
         self.source.clear()
+        previous = self.reply.currentData() if self.input.toPlainText().strip() else None
         self.reply.clear()
         self.reply.addItem("Новая реплика", None)
         self.reports.clear()
-        for question in self.driver.questions.values():
+        for index, (address, question) in enumerate(self.driver.questions.items(), 1):
             self.reply.addItem(
-                local_label(question.state) + " · " + self.driver.history[question.turn.source][1],
-                question.turn.source,
+                f"{index} · {local_label(question.state)} · {question.excerpt}",
+                address,
             )
-        for turn, text, steps in self.driver.history.values():
+            if previous and tuple(previous) == address:
+                self.reply.setCurrentIndex(index)
+        for _, text, steps in self.driver.history.values():
             for step in steps:
                 self.show_step(text, step)
         if self.store:
@@ -400,10 +414,11 @@ class IncrementalWindow(QMainWindow):
             child = QTreeWidgetItem(row, [title, str(result), str(data)])
             child.setToolTip(2, str(data))
             child.setData(0, Qt.UserRole, address)
+            return child
 
         detail("Морфология", len(step.domains[-1]), [(f.lemma, sorted(f.grammemes)) for f in step.domains[-1]])
         detail("Пары", step.pair_checks, [(a.head, a.label, a.dependent, a.rule) for a in step.arcs])
-        for title, metric in zip(("CSP · открытый", "CSP · закрытый"), step.metrics):
+        for title, metric in zip(("CSP · открытый", "CSP · закрытый"), step.metrics, strict=True):
             detail(title, metric.buckets_reused, asdict(metric))
         if d.exclusions:
             excluded = QTreeWidgetItem(
@@ -421,11 +436,13 @@ class IncrementalWindow(QMainWindow):
             detail("Ожидание", local_label(wait.closes_on), wait)
         for probe in d.probes:
             question, options = localize(probe.question, probe.options)
-            detail(
-                "Проба",
+            child = detail(
+                "Проба · " + local_label(probe.slot),
                 ", ".join(probe.responses),
                 question + "\n" + "\n".join(f"{i}. {v}" for i, v in enumerate(options, 1)),
             )
+            child.setData(0, Qt.UserRole, (text, *probe.span))
+            child.setText(2, child.text(2) + "\nОснования · " + ", ".join(probe.grounds))
         for problem in d.issues:
             detail(
                 local_label(problem.disposition or problem.phase),
@@ -436,7 +453,9 @@ class IncrementalWindow(QMainWindow):
             report, diagnostics = self.reports_by_source[d.source]
             snapshot = self.adapter._binding.input_snapshot(report.observation_id, report.version) or {}
             for probe in snapshot.get("reference_probes", ()):
-                detail("Референция", probe["responses"], probe["options"])
+                question, options = localize(probe["question"], probe["options"])
+                child = detail("Референция", ", ".join(probe["responses"]), question + "\n" + "\n".join(options))
+                child.setData(0, Qt.UserRole, (text, *probe["span"]))
             for diagnostic in diagnostics:
                 detail("V7", diagnostic.code, diagnostic.detail)
             detail("Запись", local_label(report.terminal), report.batch_hash)

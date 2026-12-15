@@ -16,6 +16,13 @@ from PySide6.QtWidgets import (
 from ah.incremental.morphology import analyzer
 
 LABELS = {
+    "morphology": "морфология",
+    "spelling": "написание",
+    "role": "роль",
+    "dialogue": "адрес ответа",
+    "completeness": "полнота",
+    "ellipsis": "эллипсис",
+    "reference": "референция",
     "frontier_evidence": "Основания разбора",
     "context_snapshot": "Участники диалога",
     "memory_templates": "Шаблоны памяти",
@@ -250,6 +257,7 @@ class Inspector(QWidget):
         self.details.setPlaceholderText("Здесь будут варианты pymorphy, выбранная форма и ответы на пробы.")
         layout.addWidget(self.details, 1)
         self.groups = []
+        self.references = {}
         self.slider.setEnabled(False)
 
     def append(self, text, steps):
@@ -272,6 +280,10 @@ class Inspector(QWidget):
         self.slider.setValue(len(self.steps) - 1)
         self.render()
 
+    def probes(self, step):
+        decision = step.decision
+        return (*decision.probes, *self.references.get(decision.source, ())) if step.boundary else decision.probes
+
     def render(self):
         n = self.slider.value()
         step = self.steps[n]
@@ -281,7 +293,7 @@ class Inspector(QWidget):
         if not d.reading:
             stage += " · возможные связи"
         self.summary.setText(
-            f"{stage}   ·   Разборов {d.readings}   ·   Проб {len(d.probes)}"
+            f"{stage}   ·   Разборов {d.readings}   ·   Проб {len(self.probes(step))}"
             + "".join("   ·   " + label(i.subcode or i.code) for i in d.issues)
         )
         self.describe(next(iter(d.reading.roots), 0) if d.reading else len(step.tokens) - 1)
@@ -304,7 +316,7 @@ class Inspector(QWidget):
                     rows.append(
                         f"{step.tokens[arc.head].surface} → {step.tokens[arc.dependent].surface}   ·   {label(arc.label)}"
                     )
-        for probe in d.probes:
+        for probe in self.probes(step):
             q, opts = localize(probe.question, probe.options)
             reply = probe.responses[-1]
             choice = (

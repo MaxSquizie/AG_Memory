@@ -46,10 +46,13 @@ class OnlineSelector:
         self.status = status
         self.calls = 0
 
-    def select_options(self, text, question, options):
+    def select_probe(self, text, probe):
+        from .incremental_view import localize
+
+        question, _ = localize(probe.question, probe.options)
         self.calls += 1
-        self.status.setText(f"Проба {self.calls} · ожидаю ответ модели…")
-        return Request(lambda: self.session.select_options(text, question, options)).execute()
+        self.status.setText(f"Проба {self.calls} · {question}")
+        return Request(lambda: self.session.select_probe(text, probe)).execute()
 
 
 class Connection(QDialog):
