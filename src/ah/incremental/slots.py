@@ -145,8 +145,11 @@ def validate_slots(decision, tokens, text, selector):
         )
         if role:
             roles.append((arc.dependent, role))
+    content_heads={z.evidence[0] for z in decision.regions if z.kind in {"CONTENT","QUOTE"}}
     for root in reading.roots:
         form = reading.morphology[root]
+        if root in content_heads:
+            continue
         if form.pos in {"VERB","INFN"} and form.transitivity == "tran" and not any(
             a.head == root and (a.label == "obj" or dict(roles).get(a.dependent) == ActantRole.OBJECT.value)
             for a in reading.arcs

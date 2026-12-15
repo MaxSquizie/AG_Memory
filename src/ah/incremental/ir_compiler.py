@@ -198,7 +198,22 @@ class FrontierGrammar:
             a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod", "compound","flat","conj","cc"} for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
-        body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
+        if scope and scope.tree:
+            by_root=dict(zip(reading.roots,parts,strict=True))
+            def emit(tree):
+                if tree.operator=="ATOM":
+                    return by_root[tree.root]
+                children=tuple(emit(child) for child in tree.children)
+                if tree.operator in {"CONTENT","QUOTE"}:
+                    parent,child=children
+                    if nodes[parent].kind!="PREDICATE":
+                        raise ProtocolError("SCOPE_NOT_COVERED")
+                    edges.append(TEdge("ATTITUDE",parent,child,"OBJECT"))
+                    return parent
+                return operator(tree.operator,tree.anchors,children)
+            body=emit(scope.tree)
+        else:
+            body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
         if scope and scope.operator in {"POSSIBLE","NECESSARY"}:
             body=operator(scope.operator,scope.markers,(body,))
         if scope and scope.binder is not None:

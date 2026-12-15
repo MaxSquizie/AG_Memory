@@ -88,3 +88,20 @@ def test_shared_object_requires_one_address_for_both_heads():
             edges = [a for a in d.reading.arcs if a.label == "obj"]
             assert len(edges) == (2 if answer == "1" else 1)
             assert len({a.dependent for a in edges}) == 1
+
+
+def test_nested_scope_publishes_outer_operator_only(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    text = "Если Иван спит, если Мария работает, Пётр читает книгу."
+    step = Driver().process(text, Turn("s"))[-1]
+    store, b, r = native_fixture(tmp_path / "nested")
+    _, report = commit_frontier(step, text, store, b, r, NativeSelector())
+    nodes = store.ledger.data["nodes"]
+    (root,) = report.node_refs
+    assert store.ledger.f_visible() == {root}
+    assert nodes[root]["function_id"] == "IMPLIES"
+    _, consequent = nodes[root]["operands"]
+    assert nodes[consequent]["function_id"] == "IMPLIES"
+    assert all(n not in store.ledger.f_visible() for n in nodes[consequent]["operands"])

@@ -1,0 +1,201 @@
+from dataclasses import dataclass
+from .compiler import Reading, compile_prefix
+from .groups import Region, project, delimit
+from .prefix_pairs import finite
+from .scopes import Scope, marker
+
+
+@dataclass(frozen=True, slots=True)
+class Branch:
+    operator: str
+    anchors: tuple[int, ...]
+    children: tuple["Branch", ...] = ()
+    root: int | None = None
+
+
+def nested(prefix, parse, choose, regions):
+    tokens = prefix.tokens
+    domains = prefix.domains
+    heads = {i for i, d in enumerate(domains) if any(finite(f) and not f.correction for f in d)}
+    if len(heads) < 2:
+        return
+    forms = {}
+    leaves = []
+    pending = []
+
+    def conj(i, lemma):
+        return marker(domains[i], lemma, "CONJ")
+
+    def split(lo, hi):
+        if lo >= hi or not any(lo <= i < hi for i in heads):
+            return
+        stack = []
+        stops = []
+        for i in range(lo, hi):
+            delimit(stack, tokens[i].surface)
+            if not stack and tokens[i].surface in {",", ";", ":"}:
+                stops.append(i)
+        if stack:
+            return
+        if conj(lo, "если") and stops:
+            mid = stops[0]
+            start = mid + 1
+            if start < hi and tokens[start].surface.casefold() == "то":
+                particle = next((v for v in domains[start] if v.pos in {"PRCL", "CONJ"}), None)
+                if not particle:
+                    return
+                forms[start] = particle
+                start += 1
+            forms[lo] = conj(lo, "если")
+            forms[mid] = domains[mid][0]
+            return join("IMPLIES", lo, lo + 1, mid, start, hi)
+        if stops:
+            mid = stops[0]
+            right = mid + 1
+            if right >= hi:
+                return
+            forms[mid] = domains[mid][0]
+            if conj(right, "если"):
+                forms[right] = conj(right, "если")
+                return join("IMPLIES", right, right + 1, hi, lo, mid)
+            if any(f.lemma == "который" and f.pos == "ADJF" for f in domains[right]):
+                hosts = tuple(
+                    i
+                    for i in range(lo, mid)
+                    if any(
+                        n.pos == "NOUN" and n.number == v.number and (n.number == "plur" or n.gender == v.gender)
+                        for n in domains[i]
+                        for v in domains[right]
+                        if v.lemma == "который"
+                    )
+                )
+                regions.append(Region("relative", tuple(range(right, hi)), right, evidence=hosts))
+                return
+            if conj(right, "что"):
+                forms[right] = conj(right, "что")
+                return join("CONTENT", right, lo, mid, right + 1, hi)
+            if (
+                tokens[mid].surface == ":"
+                and tokens[right].surface in {"«", '"', "„", "“"}
+                and tokens[hi - 1].surface in {"»", '"', "“", "”"}
+            ):
+                forms[right] = domains[right][0]
+                forms[hi - 1] = domains[hi - 1][0]
+                return join("QUOTE", mid, lo, mid, right + 1, hi - 1)
+            for lemma, operator in (
+                ("и", "AND"),
+                ("или", "OR"),
+                ("либо", "OR"),
+                ("но", "CONTRAST"),
+                ("а", "CONTRAST"),
+                ("когда", "TEMPORAL"),
+                ("пока", "TEMPORAL"),
+                ("чтобы", "PURPOSE"),
+            ):
+                if conj(right, lemma):
+                    forms[right] = conj(right, lemma)
+                    return join(operator, right, lo, mid, right + 1, hi)
+            if any(f.pos == "CONJ" for f in domains[right]):
+                return
+            return join("LINK", mid, lo, mid, right, hi)
+        cuts = [
+            i
+            for i in range(lo + 1, hi - 1)
+            if any(conj(i, m) for m in ("и", "или", "либо"))
+            and any(lo <= j < i for j in heads)
+            and any(i < j < hi for j in heads)
+        ]
+        if cuts:
+            mid = next((i for i in cuts if not conj(i, "и")), cuts[0])
+            forms[mid] = next(conj(mid, m) for m in ("и", "или", "либо") if conj(mid, m))
+            op = "AND" if conj(mid, "и") else "OR"
+            if len(cuts) > 1 and any(conj(i, "и") for i in cuts) and op == "OR":
+                op = "MIXED"
+            return join(op, mid, lo, mid, mid + 1, hi)
+        ids = tuple(range(lo, hi))
+        local = project(prefix, ids)
+        if not compile_prefix(local, closed=True).solve().exists:
+            return
+        leaves.append(ids)
+        return Branch("ATOM", ids, root=len(leaves) - 1)
+
+    def join(op, mid, l, r, a, b):
+        left = split(l, r)
+        if not left:
+            return
+        right = split(a, b)
+        if not right:
+            return
+        branch = Branch(op, (mid,), (left, right))
+        pending.append(branch)
+        return branch
+
+    tree = split(0, len(tokens))
+    if not tree or not pending:
+        return
+    roots = []
+    arcs = []
+    for ids in leaves:
+        part = parse(ids)
+        if not part:
+            return
+        assigned, edges, root = part
+        if not any(a.label == "nsubj" for a in edges):
+            return
+        forms.update(assigned)
+        roots.append(root)
+        arcs.extend(edges)
+    if len(forms) != len(tokens):
+        return
+
+    def resolve(node):
+        op = node.operator
+        if op == "ATOM":
+            return Branch(op, node.anchors, root=roots[node.root])
+        i = node.anchors[0]
+        left = resolve(node.children[0])
+        right = resolve(node.children[1])
+        if not left or not right:
+            return
+        if op in {"LINK", "TEMPORAL", "MIXED"}:
+            slot, options = {
+                "LINK": ("clause", ("AND", "BEFORE", "AFTER", "DURING", "CAUSE", "EXPLANATION")),
+                "TEMPORAL": ("temporal", ("BEFORE", "AFTER", "DURING", "CONDITION")),
+                "MIXED": ("scope", ("Conjunction inside disjunction", "Different scope")),
+            }[op]
+            answer = choose(i, i, slot, "How is the first clause related to the second?", options)
+            if answer is None:
+                return
+            if op == "MIXED" and answer == 1:
+                if left.operator == "AND" and right.operator == "ATOM":
+                    inner = Branch("OR", (i,), (left.children[1], right))
+                    return Branch("AND", left.anchors, (left.children[0], inner))
+                if right.operator == "AND" and left.operator == "ATOM":
+                    inner = Branch("OR", (i,), (left, right.children[0]))
+                    return Branch("AND", right.anchors, (inner, right.children[1]))
+                return
+            op = "OR" if op == "MIXED" else options[answer]
+        regions.append(Region(op, node.anchors, i, evidence=(left.root, right.root)))
+        if op not in {"AND", "OR", "IMPLIES", "BEFORE", "AFTER", "DURING", "CONTENT", "QUOTE"}:
+            return
+        if op in {"CONTENT", "QUOTE"}:
+            if left.root is None or any(a.label == "obj" and a.head == left.root for a in arcs):
+                return
+            if (
+                choose(
+                    i,
+                    i,
+                    "source",
+                    "Does the second clause give the content attributed to the first predicate?",
+                    ("Attributed content", "Other relation"),
+                )
+                != 0
+            ):
+                return
+        return Branch(op, node.anchors, (left, right))
+
+    resolved = resolve(tree)
+    if resolved:
+        return Reading(tuple(forms[i] for i in range(len(tokens))), tuple(arcs), tuple(roots), ()), Scope(
+            resolved.operator, resolved.anchors, tuple(roots), tree=resolved
+        )

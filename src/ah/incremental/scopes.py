@@ -15,6 +15,7 @@ class Scope:
     binder: int | None = None
     subject: int | None = None
     negation: int | None = None
+    tree: object | None = None
 
 
 def marker(forms, lemma, pos):
