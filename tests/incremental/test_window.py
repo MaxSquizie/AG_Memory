@@ -17,7 +17,7 @@ from ah.incremental.ir_compiler import commit_frontier
 from tools.formalizer_v7_test_support import NativeSelector, role, test_release as release_for
 
 
-def test_window_follows_live_support_and_resolves_only_addressed_report(tmp_path):
+def test_window_follows_live_support_and_resolves_only_addressed_report(tmp_path, complete_clause, register_symbols):
     app = QApplication.instance() or QApplication([])
     core = AHCore()
     release = release_for(
@@ -27,6 +27,7 @@ def test_window_follows_live_support_and_resolves_only_addressed_report(tmp_path
             for key, lemma, meaning in (("READ", "читать", "Read a text"), ("SLEEP", "спать", "Be asleep"))
         ],
     )
+    register_symbols(core, release)
     journal = JournalChannel(tmp_path / "journal")
     store = IncrementalStore(core.store, journal, core)
     binding = InterpretationRunBinding(journal)
@@ -48,7 +49,7 @@ def test_window_follows_live_support_and_resolves_only_addressed_report(tmp_path
     person = store.ledger.data["nodes"][anchor]["actants"]["SUBJECT"]
     base = tuple(store.ledger.paths())
     for i, text in enumerate(("Иван читает.", "Иван не читает.")):
-        step = Driver().process(text, Turn(str(i)))[-1]
+        step = complete_clause().process(text, Turn(str(i)))[-1]
         _, report = commit_frontier(step, text, store, binding, release, selector, references=((0, person, base),))
         if i == 0:
             (claim,) = report.node_refs

@@ -1,18 +1,17 @@
-import json
 from dataclasses import asdict
 from datetime import datetime
 from uuid import uuid4
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QHBoxLayout,
     QDialog,
     QDialogButtonBox,
-    QListWidget,
+    QHBoxLayout,
     QLabel,
+    QListWidget,
     QMainWindow,
     QPlainTextEdit,
     QPushButton,
@@ -26,8 +25,18 @@ from PySide6.QtWidgets import (
 
 from ah.incremental.admission import IncrementalStore
 from ah.incremental.driver import Driver, Turn
-from ah.incremental.ir_compiler import FrontierGrammar, commit_answer, commit_ellipsis, commit_frontier
+from ah.incremental.ir_compiler import (
+    FrontierGrammar,
+    commit_answer,
+    commit_ellipsis,
+    commit_frontier,
+)
 from ah.incremental.reference import WorkingSet, merged_into
+from ah.incremental.server import Endpoint
+
+from .incremental_connection import Connection, OnlineSelector
+from .incremental_view import Inspector, localize
+from .incremental_view import label as local_label
 
 
 class ManualSelector:
@@ -53,24 +62,17 @@ class ManualSelector:
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
-        self.window.chat.appendPlainText(label)
+        buttons.button(QDialogButtonBox.Cancel).setText("Неясно")
+        buttons.button(QDialogButtonBox.Ok).setText("Выбрать")
         row = choices.currentRow() if dialog.exec() == QDialog.Accepted else 0
         self.window.chat.appendPlainText("Выбор · " + choices.item(row).text())
         dialog.deleteLater()
         return row
 
     def select_options(self, text, question, options):
+        question, options = localize(question, options)
         row = self.choose(text + "\n" + question, [f"{i}. {item}" for i, item in enumerate(options, 1)])
         return str(row - 1) if row else "?"
-
-    def select(self, prompt):
-        question, sep, tail = prompt.rpartition("closed set):\n")
-        if not sep:
-            return json.dumps({"outcome": "INSUFFICIENT_CONTEXT", "selected": []})
-        options = [line for line in tail.split("\nTask:", 1)[0].splitlines() if ". " in line]
-        row = self.choose(question.split("Candidates (schema")[0], options)
-        outcome = "INSUFFICIENT_CONTEXT" if row == 0 else "NONE_FIT" if row == 1 else "ONE_SELECTED"
-        return json.dumps({"outcome": outcome, "selected": [options[row - 2].split(". ")[0]] if row >= 2 else []})
 
 
 def page(tabs, name):
@@ -97,18 +99,51 @@ class IncrementalWindow(QMainWindow):
         if self.adapter:
             self.store = IncrementalStore(services.core.store, self.adapter._store._journal, services.core)
         self.manual = ManualSelector(self)
-        self.driver = Driver(self.manual)
+        self.driver = Driver()
+        self.busy = False
+        cfg = getattr(getattr(services, "config", None), "llm", None)
+        self.endpoint = Endpoint(
+            getattr(cfg, "lmstudio_base_url", "http://127.0.0.1:1234"),
+            getattr(cfg, "lmstudio_model", "") or "",
+            getattr(cfg, "lmstudio_api_key", "") or "",
+        )
         self.outcomes = {}
         self.reports_by_source = {}
         self.setWindowTitle("AG Memory · Инкрементальный разбор")
-        self.resize(1060, 730)
+        self.resize(1220, 760)
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
-        chat = page(self.tabs, "Чат")
-        chat.addWidget(QLabel(services.formalizer_status))
+        main = page(self.tabs, "Разбор")
+        header = QHBoxLayout()
+        title = QLabel("AG   /   Память")
+        title.setStyleSheet("font-weight:600; font-size:18px; color:#7ec9ff;")
+        header.addWidget(title)
+        header.addStretch()
+        self.backend = QCheckBox("Отправлять пробы модели")
+        self.backend.setChecked(True)
+        self.backend.setToolTip("Снимите отметку, чтобы выбирать варианты вручную")
+        self.settings = QPushButton("Сервер и модель…")
+        self.settings.clicked.connect(self.configure)
+        header.addWidget(self.backend)
+        header.addWidget(self.settings)
+        main.addLayout(header)
+        panes = QSplitter()
+        main.addWidget(panes)
+        left = QWidget()
+        chat = QVBoxLayout(left)
+        chat.setContentsMargins(0, 0, 8, 0)
+        panes.addWidget(left)
+        self.inspector = Inspector()
+        panes.addWidget(self.inspector)
+        panes.setSizes([420, 740])
+        badge = QLabel("Диалог" + ("   ·   Тестовая память" if "TEST_ONLY" in services.formalizer_status else ""))
+        badge.setToolTip(services.formalizer_status)
+        chat.addWidget(badge)
         self.chat = QPlainTextEdit(readOnly=True)
+        self.chat.setPlaceholderText("Здесь появятся сообщения и результаты записи.")
         chat.addWidget(self.chat, 3)
-        self.status = QLabel("Нет завершённых фрагментов")
+        self.status = QLabel("Готово к разбору")
+        self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
         chat.addWidget(self.status)
         conflict = QHBoxLayout()
@@ -119,25 +154,32 @@ class IncrementalWindow(QMainWindow):
         conflict.addWidget(self.accept)
         chat.addLayout(conflict)
         self.input = QPlainTextEdit()
-        self.input.setPlaceholderText("Сообщение или документ")
+        self.input.setPlaceholderText("Введите текст…   Ctrl + Enter для разбора")
         chat.addWidget(self.input, 1)
         row = QHBoxLayout()
         self.speaker = QComboBox()
         self.speaker.addItems(["Пользователь", "Собеседник"])
         self.reply = QComboBox()
-        self.backend = QCheckBox("Модель V7")
+        self.reply.setMinimumContentsLength(10)
+        self.reply.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.reply.setToolTip("К какому вопросу относится ответ")
+        self.shortcut = QShortcut(QKeySequence("Ctrl+Return"), self.input)
+        self.shortcut.activated.connect(self.submit)
         send = QPushButton("Разобрать")
+        self.send = send
+        send.setStyleSheet("background:#226abc;color:white;font-weight:600;padding:9px 16px;")
         send.clicked.connect(self.submit)
-        for item in (self.speaker, self.reply, self.backend, send):
+        for item in (self.speaker, self.reply, send):
             row.addWidget(item)
         chat.addLayout(row)
-        graph = page(self.tabs, "Граф")
+        graph = page(self.tabs, "Граф памяти")
         self.mode = QComboBox()
         self.mode.addItems(["Все структуры", "Только записанное", "Цепочка внимания"])
         self.mode.currentIndexChanged.connect(self.refresh)
         graph.addWidget(self.mode)
         self.graph = tree(["Состояние / роль", "Узел", "Основание"])
         self.source = QPlainTextEdit(readOnly=True)
+        self.source.setPlaceholderText("Выберите узел или роль, чтобы подсветить источник.")
         split = QSplitter(Qt.Vertical)
         split.addWidget(self.graph)
         split.addWidget(self.source)
@@ -145,11 +187,22 @@ class IncrementalWindow(QMainWindow):
         graph.addWidget(split)
         self.graph.currentItemChanged.connect(self.locate)
         diagnostics = page(self.tabs, "Диагностика")
-        diagnostics.addWidget(QLabel("Морфология → Пары → CSP → Ожидания → Пробы → Frontier → Запись"))
+        diagnostics.addWidget(QLabel("Раскройте шаг для подробностей. Двойной щелчок покажет исходный фрагмент."))
         self.trace = tree(["Этап", "Результат", "Основания и счётчики"])
-        diagnostics.addWidget(self.trace)
+        diagnostics.addWidget(self.trace, 3)
+        self.raw = QPlainTextEdit(readOnly=True)
+        self.raw.setPlaceholderText("Выберите этап для просмотра оснований")
+        diagnostics.addWidget(self.raw, 1)
+        self.trace.currentItemChanged.connect(lambda item, *_: self.raw.setPlainText(item.text(2) if item else ""))
         self.trace.itemDoubleClicked.connect(self.inspect)
         self.refresh()
+
+    def configure(self):
+        dialog = Connection(self, self.endpoint)
+        if dialog.exec() == QDialog.Accepted:
+            self.endpoint = dialog.endpoint()
+            self.status.setText("Сервер · " + self.endpoint.url + " · " + (self.endpoint.model or "автовыбор"))
+        dialog.deleteLater()
 
     def inspect(self, item, column):
         self.tabs.setCurrentIndex(1)
@@ -184,7 +237,7 @@ class IncrementalWindow(QMainWindow):
 
     def submit(self):
         text = self.input.toPlainText()
-        if not text.strip():
+        if self.busy or not text.strip():
             return
         context = self.services.context
         actors = [context.user_ref.uid, context.self_ref.uid]
@@ -196,33 +249,69 @@ class IncrementalWindow(QMainWindow):
             reply_to=self.reply.currentData(),
             time_anchor=datetime.now().astimezone().isoformat(),
         )
+        if self.chat.toPlainText():
+            self.chat.appendPlainText("")
         self.chat.appendPlainText(self.speaker.currentText() + " · " + text)
-        self.input.clear()
+        self.busy = True
+        self.driver.selector = (
+            OnlineSelector(self.endpoint, self.status) if self.backend.isChecked() else self.manual
+        )
+        controls = (
+            self.input,
+            self.send,
+            self.settings,
+            self.backend,
+            self.reply,
+            self.speaker,
+            self.mode,
+            self.accept,
+        )
+        for widget in controls:
+            widget.setEnabled(False)
         try:
             steps = self.driver.process(text, turn)
+            self.inspector.append(text, steps)
+            if not steps:
+                self.status.setText("В тексте нет слов для разбора")
+                return
+            self.input.clear()
             for step in steps:
                 if not step.boundary:
                     continue
                 try:
                     status = self.apply_step(step, text)
-                except Exception as exc:
-                    status = f"Ошибка · {type(exc).__name__} · {exc}"
+                except (ValueError, RuntimeError, OSError, LookupError, TypeError) as exc:
+                    status = f"Ошибка · {local_label(str(exc))}"
+                    _, first, last = step.decision.source
+                    self.input.appendPlainText(
+                        text[first:last] + (step.boundary if step.boundary in ".?!" else "")
+                    )
                 self.outcomes[step.decision.source] = status
                 self.chat.appendPlainText(status)
                 self.status.setText(status)
-        except Exception as exc:
-            self.status.setText(f"{type(exc).__name__} · {exc}")
-        self.refresh()
+        except (ValueError, RuntimeError, OSError, LookupError, TypeError) as exc:
+            self.status.setText(f"Без записи · {exc}")
+            self.chat.appendPlainText(self.status.text())
+        finally:
+            self.busy = False
+            for widget in controls:
+                widget.setEnabled(True)
+            self.refresh()
+            self.input.setFocus()
+        if self.backend.isChecked():
+            online = self.driver.selector
+            if online.session.model:
+                self.chat.appendPlainText(f"Проб модели · {online.calls}   /   {online.session.model}")
 
     def apply_step(self, step, text):
         d = step.decision
         if d.query:
             return "Открыт вопрос · " + d.query.query.predicate.surface
         if not d.admissible:
-            return "Без записи · " + ", ".join(dict.fromkeys(i.subcode or i.code for i in d.issues))
+            return "Без записи · " + ", ".join(dict.fromkeys(local_label(i.subcode or i.code) for i in d.issues))
         if not self.store:
             return "Без записи · " + self.services.formalizer_status
-        selector = self.adapter._selector if self.backend.isChecked() else self.manual
+        selector = self.driver.selector
         args = self.store, self.adapter._binding, self.adapter._release, selector
         if d.answer:
             state, report = commit_answer(self.driver, step, *args)
@@ -232,7 +321,7 @@ class IncrementalWindow(QMainWindow):
             try:
                 FrontierGrammar(step).evidence()
             except ValueError as exc:
-                return "Без записи · DEFER · " + str(exc)
+                return "Без записи · " + local_label(str(exc))
             refs, reads, probes = [], [], []
             sources = [
                 self.store.ledger.data["supports"][s]["source_tag"] for s in sorted(self.store.ledger.paths())
@@ -240,6 +329,7 @@ class IncrementalWindow(QMainWindow):
             for i, form in enumerate(d.reading.morphology):
                 if (
                     not sources
+                    or form.person in {"1st", "2nd"}
                     or form.pos not in {"NPRO", "NOUN"}
                     or not any(a.dependent == i and a.label in {"nsubj", "obj", "iobj"} for a in d.reading.arcs)
                 ):
@@ -247,7 +337,7 @@ class IncrementalWindow(QMainWindow):
                 if form.pos == "NOUN" and "Name" not in form.grammemes:
                     continue
                 ws = WorkingSet(self.store, self.adapter._release, self.services.ignition, uuid4().hex, sources)
-                selected, receipts, probe = ws.resolve(step, text, i, self.manual)
+                selected, receipts, probe = ws.resolve(step, text, i, selector)
                 refs.extend(selected)
                 reads.extend(receipts)
                 if probe:
@@ -260,12 +350,12 @@ class IncrementalWindow(QMainWindow):
             for uid in report.node_refs:
                 self.services.ignition.seed(self.services.core.ref(uid), 1.0)
             self.services.ignition.tick(include_pacemaker=False)
-        return (
-            ("Записано" if report.applied else "Без записи")
-            + " · "
-            + report.terminal
-            + " "
-            + " ".join(dict.fromkeys([*report.diagnostics, *(diag.code for diag in state.diagnostics)]))
+            return f"Записано · узлов {len(report.node_refs)}"
+        return "Без записи · " + " · ".join(
+            local_label(v)
+            for v in dict.fromkeys(
+                [report.terminal, *report.diagnostics, *(diag.code for diag in state.diagnostics)]
+            )
         )
 
     def refresh(self, *args):
@@ -273,11 +363,12 @@ class IncrementalWindow(QMainWindow):
         self.trace.clear()
         self.source.clear()
         self.reply.clear()
-        self.reply.addItem("Без адреса ответа", None)
+        self.reply.addItem("Новая реплика", None)
         self.reports.clear()
         for question in self.driver.questions.values():
             self.reply.addItem(
-                question.state + " · " + self.driver.history[question.turn.source][1], question.turn.source
+                local_label(question.state) + " · " + self.driver.history[question.turn.source][1],
+                question.turn.source,
             )
         for turn, text, steps in self.driver.history.values():
             for step in steps:
@@ -296,7 +387,9 @@ class IncrementalWindow(QMainWindow):
         row = QTreeWidgetItem(
             self.trace,
             [
-                step.boundary or step.tokens[-1].surface,
+                local_label("END_OF_TEXT_BOUNDARY" if step.boundary == "END_OF_TEXT" else step.boundary)
+                if step.boundary
+                else step.tokens[-1].surface,
                 text[start:end],
                 self.outcomes.get(d.source, "") if step.boundary else "",
             ],
@@ -312,16 +405,33 @@ class IncrementalWindow(QMainWindow):
         detail("Пары", step.pair_checks, [(a.head, a.label, a.dependent, a.rule) for a in step.arcs])
         for title, metric in zip(("CSP · открытый", "CSP · закрытый"), step.metrics):
             detail(title, metric.buckets_reused, asdict(metric))
+        if d.exclusions:
+            excluded = QTreeWidgetItem(
+                row, ["Исключённые варианты", str(len(d.exclusions)), "Выберите вариант для просмотра причины"]
+            )
+            excluded.setData(0, Qt.UserRole, address)
         for (kind, index), value, reason in d.exclusions:
             token = step.tokens[index]
-            detail("Исключено · " + kind, token.surface, (reason, value))
-            row.child(row.childCount() - 1).setData(0, Qt.UserRole, (text, token.start, token.end))
+            cause = "Ответ на пробу" if reason == "PROBE" else "Нет полного разбора"
+            child = QTreeWidgetItem(
+                excluded, ["Форма" if kind == "morph" else "Связь", token.surface, cause + " · " + str(value)]
+            )
+            child.setData(0, Qt.UserRole, (text, token.start, token.end))
         for wait in d.expectations:
-            detail("Ожидание", wait.closes_on, wait)
+            detail("Ожидание", local_label(wait.closes_on), wait)
         for probe in d.probes:
-            detail("Проба", probe.responses, probe)
+            question, options = localize(probe.question, probe.options)
+            detail(
+                "Проба",
+                ", ".join(probe.responses),
+                question + "\n" + "\n".join(f"{i}. {v}" for i, v in enumerate(options, 1)),
+            )
         for problem in d.issues:
-            detail(problem.disposition or problem.phase, problem.subcode or problem.code, problem.grounds)
+            detail(
+                local_label(problem.disposition or problem.phase),
+                local_label(problem.subcode or problem.code),
+                (problem.subcode or problem.code, problem.grounds),
+            )
         if step.boundary and d.source in self.reports_by_source:
             report, diagnostics = self.reports_by_source[d.source]
             snapshot = self.adapter._binding.input_snapshot(report.observation_id, report.version) or {}
@@ -329,8 +439,21 @@ class IncrementalWindow(QMainWindow):
                 detail("Референция", probe["responses"], probe["options"])
             for diagnostic in diagnostics:
                 detail("V7", diagnostic.code, diagnostic.detail)
-            detail("Запись", report.terminal, report.batch_hash)
-        detail("Frontier", d.admissible, f"Вариантов {d.readings} · продолжение {d.continuable}")
+            detail("Запись", local_label(report.terminal), report.batch_hash)
+            for key in (
+                "frontier_evidence",
+                "context_snapshot",
+                "memory_templates",
+                "entity_bindings",
+                "context_receipts",
+            ):
+                if snapshot.get(key):
+                    detail("Снимок", local_label(key), snapshot[key])
+        detail(
+            "Допуск к записи",
+            "Да" if d.admissible else "Нет",
+            f"Вариантов {d.readings} · продолжение {d.continuable}",
+        )
         if (
             step.boundary
             and self.mode.currentIndex() == 0
@@ -340,9 +463,9 @@ class IncrementalWindow(QMainWindow):
                 self.graph, ["Предварительно", text[start:end], self.outcomes.get(d.source, "")]
             )
             draft.setData(0, Qt.UserRole, address)
-            for a in step.arcs:
+            for a in d.reading.arcs if d.reading else step.arcs:
                 child = QTreeWidgetItem(
-                    draft, [a.label, step.tokens[a.dependent].surface, step.tokens[a.head].surface]
+                    draft, [local_label(a.label), step.tokens[a.dependent].surface, step.tokens[a.head].surface]
                 )
                 t = step.tokens[a.dependent]
                 child.setData(0, Qt.UserRole, (text, t.start, t.end))
@@ -401,11 +524,13 @@ class IncrementalWindow(QMainWindow):
             )
             parent.setData(0, Qt.UserRole, origin)
             parent.setToolTip(1, uid)
+            parent.setToolTip(2, sid)
+            parent.setText(2, origin[0][origin[1] : origin[2]])
             for role, target in [*args.items(), *(("Операнд", u) for u in node.get("operands", ()))]:
                 element = self.store._store.get_element_any_domain(target)
                 name = target
                 if element and getattr(element, "meta", {}).get("referential_placeholder"):
-                    name = "X · " + target
+                    name = "X · участник не установлен"
                     replacement = merged_into(self.store, target)
                     if replacement:
                         name += " → " + replacement
@@ -413,7 +538,7 @@ class IncrementalWindow(QMainWindow):
                         self.trace, ["X", target, str(element.meta["referential_placeholder"])]
                     )
                     trace.setData(0, Qt.UserRole, origin)
-                child = QTreeWidgetItem(parent, [role, name, "Активно" if target in active else ""])
+                child = QTreeWidgetItem(parent, [local_label(role), name, "Активно" if target in active else ""])
                 address = origin
                 mentions = [ledger.data["bindings"][bid] for bid in support.get("binding_refs", ())]
                 refs = [
@@ -424,6 +549,9 @@ class IncrementalWindow(QMainWindow):
                 if len(refs) == 1 and refs[0].startswith("tok:"):
                     i, j = map(int, refs[0].split(":")[1:])
                     address = origin[0], origin[1] + i, origin[1] + j
+                    if not name.startswith("X · "):
+                        child.setText(1, address[0][address[1] : address[2]])
+                child.setToolTip(1, target)
                 child.setData(0, Qt.UserRole, address)
             dialogue = snapshot.get("dialogue_ground", {})
             fragments = [(key, dialogue[key]) for key in ("question", "answer") if key in dialogue]
@@ -433,7 +561,7 @@ class IncrementalWindow(QMainWindow):
             for kind, (ref, i, j) in fragments:
                 if ref in self.driver.history:
                     raw = self.driver.history[ref][1]
-                    link = QTreeWidgetItem(parent, [kind, raw[i:j], f"{ref} [{i},{j})"])
+                    link = QTreeWidgetItem(parent, [local_label(kind), raw[i:j], f"{ref} [{i},{j})"])
                     link.setData(0, Qt.UserRole, (raw, i, j))
             for receipt in snapshot.get("context_receipts", ()):
                 branch = QTreeWidgetItem(parent, ["Чтение внимания", receipt["scope"], receipt["result_hash"]])
@@ -447,5 +575,8 @@ class IncrementalWindow(QMainWindow):
                     edge.setData(0, Qt.UserRole, (fragment, 0, len(fragment)))
 
     def closeEvent(self, event):
+        if self.busy:
+            event.ignore()
+            return
         self.services.stop(save=True)
         super().closeEvent(event)
