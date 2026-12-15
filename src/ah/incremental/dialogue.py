@@ -39,6 +39,7 @@ class QuestionExpectation:
     answers: tuple[tuple[str, int, int], ...] = ()
     blocks_frontier: bool = False
     excerpt: str = ""
+    alternatives: tuple[QueryCandidate, ...] = ()
 
 
 def question_constraints(compiled):
@@ -59,11 +60,23 @@ def question_constraints(compiled):
 
 
 def question(turn, tokens, reading, text):
+    if len(reading.roots) != 1:
+        return
     (root,) = reading.roots
     roles = {"nsubj": ActantRole.SUBJECT, "obj": ActantRole.OBJECT}
     gaps = []
     filled = []
     for arc in reading.arcs:
+        if arc.label == "advmod" and arc.head == root:
+            role = {
+                "где": ActantRole.LOCATION,
+                "когда": ActantRole.TIME,
+                "почему": ActantRole.CAUSE,
+                "зачем": ActantRole.PURPOSE,
+            }.get(arc.dependent_reading.lemma)
+            if role:
+                gaps.append(role)
+                continue
         if arc.label not in roles or arc.head != root:
             return None
         form = arc.dependent_reading
@@ -71,13 +84,13 @@ def question(turn, tokens, reading, text):
             gaps.append(roles[arc.label])
         else:
             filled.append(ActantCandidate(roles[arc.label], tokens[arc.dependent].surface, form.lemma))
-    if len(gaps) != 1:
+    if len(set(gaps)) != len(gaps):
         return None
     query = QueryCandidate(
         PredicateCandidate(tokens[root].surface, reading.morphology[root].lemma),
         tuple(filled),
         requested_roles=tuple(gaps),
-        query_mode=QueryMode.FILL_ROLE,
+        query_mode=QueryMode.FILL_ROLE if gaps else QueryMode.EXISTS,
     )
     start, end = tokens[0].start, tokens[-1].end
     return QuestionExpectation(turn, query, (start, end), excerpt=text[start:end])
@@ -130,6 +143,12 @@ def match_answer(turn, prefix, questions):
             continue
         if (target.speaker, target.addressee, target.scope) != (turn.addressee, turn.speaker, turn.scope):
             continue
+        if (
+            item.alternatives
+            or len(item.query.requested_roles) != 1
+            or item.query.requested_roles[0] not in {ActantRole.SUBJECT, ActantRole.OBJECT}
+        ):
+            continue
         (role,) = item.query.requested_roles
         case = "accs" if role == ActantRole.OBJECT else "nomn"
         for form in prefix.domains[0]:
@@ -137,3 +156,31 @@ def match_answer(turn, prefix, questions):
                 if relative is None or form == relative[0][0]:
                     result.append((item, form))
     return tuple(result)
+
+
+def alternative_question(turn, prefix, text):
+    from .scopes import clause, marker
+    from .compiler import Reading
+
+    split = [i for i, d in enumerate(prefix.domains) if marker(d, "или", "CONJ")]
+    if not split:
+        return
+    start = 0
+    variants = []
+    for end in (*split, len(prefix.tokens)):
+        ids = tuple(range(start, end))
+        if not ids:
+            return
+        local = clause(prefix, ids)
+        if not local:
+            return
+        forms, arcs, root = local
+        if not any(a.label == "nsubj" for a in arcs):
+            return
+        reading = Reading(tuple(forms.get(i) for i in range(len(prefix.tokens))), arcs, (root,), ())
+        item = question(turn, prefix.tokens, reading, text)
+        if not item:
+            return
+        variants.append(item.query)
+        start = end + 1
+    return replace(item, query=variants[0], alternatives=tuple(variants))

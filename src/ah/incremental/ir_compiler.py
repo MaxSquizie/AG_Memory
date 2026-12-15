@@ -11,7 +11,7 @@ from .driver import Step
 from .groups import unit_members
 
 
-ROLES = {"nsubj:pass":"OBJECT","nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
+ROLES = {"nsubj:pass": "OBJECT", "nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
 
 
 def mention_ranges(step):
@@ -37,79 +37,105 @@ class FrontierGrammar:
     senses: tuple = ()
 
     def spellings(self):
-        return {i:f.correction for i,f in enumerate(self.step.decision.reading.morphology) if f.correction}
+        return {i: f.correction for i, f in enumerate(self.step.decision.reading.morphology) if f.correction}
 
-    def memory_templates(self,store,release):
+    def memory_templates(self, store, release):
         from .templates import snapshot
-        return snapshot(store,release,self.evidence())
+
+        return snapshot(store, release, self.evidence())
 
     def evidence(self):
         decision = self.step.decision
         reading = decision.reading
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
+
         def supported(a):
-            if a.label in {"discourse","vocative","punct","parataxis"}:
-                return a.rule=="detached"
+            if a.label in {"discourse", "vocative", "punct", "parataxis"}:
+                return a.rule == "detached"
             if a.label == "cop":
                 return a.head in reading.roots and a.head_reading.pos == "NOUN"
             if a.label == "case":
                 return a.head in dict(decision.roles) or any(
                     b.label == "nmod" and b.dependent == a.head for b in reading.arcs
                 )
-            if a.label in {"nmod", "amod", "nummod","flat","compound","conj","cc"}:
+            if a.label in {"nmod", "amod", "nummod", "flat", "compound", "conj", "cc"}:
                 return a.head not in reading.roots or a.head_reading.pos == "NOUN"
-            if a.label in {"obl","advmod"}:
+            if a.label in {"obl", "advmod"}:
                 return a.dependent in dict(decision.roles)
-            return a.label in ROLES or a.label=="neg"
-        if not all(map(supported,reading.arcs)):
+            return a.label in ROLES or a.label == "neg"
+
+        if not all(map(supported, reading.arcs)):
             raise ValueError("SCOPE_NOT_COVERED")
+        phrases = {}
+        offset = decision.source[1]
+        for root in reading.roots:
+            members = unit_members(reading, root)
+            if len(members) > 1:
+                t = self.step.tokens[root]
+                phrases[f"tok:{t.start - offset}:{t.end - offset}"] = " ".join(
+                    reading.morphology[i].lemma for i in members
+                )
         return {
+            **({"phrase_keys": phrases} if phrases else {}),
             "source": list(decision.source),
             "event_point": self.step.event_point,
             "scope": asdict(decision.scope) if decision.scope else None,
-            **({"regions":[asdict(z) for z in decision.regions]} if decision.regions else {}),
+            **({"regions": [asdict(z) for z in decision.regions]} if decision.regions else {}),
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
             "roles": list(decision.roles),
             **({"mention_ranges": ranges} if (ranges := mention_ranges(self.step)) else {}),
             "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],
             "arcs": [[a.head, a.label, a.dependent, a.rule] for a in reading.arcs],
-            "probes": [asdict(p) for p in decision.probes]+[asdict(p) for _,_,p in self.senses],
-            **({"senses":{k:sid for k,sid,_ in self.senses}} if self.senses else {}),
+            "probes": [asdict(p) for p in decision.probes] + [asdict(p) for _, _, p in self.senses],
+            **(
+                {"senses": {k: sid for k, sid, _ in self.senses}, "sense_order": [k for k, _, _ in self.senses]}
+                if self.senses
+                else {}
+            ),
         }
 
     def bind_mentions(self, state, release):
         if self.relative_host is not None and state.frames:
             from ah.formalizer.composition_tree import internalize
+
             parent, child = state.frames
             host = state.evidence[self.relative_host].token_id
-            parent.semantic["nominal_args"] = [{"frame_ref": child.frame_id, "host_token_ref": host,
-                                                "host_role": "OBJECT"}]
+            parent.semantic["nominal_args"] = [
+                {"frame_ref": child.frame_id, "host_token_ref": host, "host_role": "OBJECT"}
+            ]
             internalize([child], child=child, parent=parent)
-            parent.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[:self.relative_host+1]]
+            parent.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[: self.relative_host + 1]]
             ground = state.observation["dialogue_ground"]
             child.semantic["speaker_context"] = {"user_ref": ground["speaker"], "self_ref": ground["addressee"]}
-            child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host:]]
+            child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host :]]
 
         for token, form in zip(state.evidence, self.step.decision.reading.morphology):
             if form.pos != "NPRO" or "3per" not in form.grammemes:
                 continue
-            if token.token_id in state.observation.get("entity_bindings", {}):
+            if token.token_id in state.observation.get(
+                "entity_bindings", {}
+            ) or token.token_id in state.observation.get("incremental_references", {}):
                 continue
             for frame in state.frames:
                 if token.token_id not in frame.argument_token_refs:
                     continue
                 unit = frame.semantic["lexical_units"][token.token_id]
                 unit["reference_constraint"] = {
-                    "raw": token.span, "source_range": [token.start, token.end],
-                    "head_ref": token.token_id, "anchor_refs": [token.token_id],
-                    "identity_constraint": "CONTEXTUAL", "decision_ref": token.token_id + "|reference",
-                    "rule_ids": ["ADR1_UNRESOLVED_PRONOUN"], "resource_sha256": release.sha256,
+                    "raw": token.span,
+                    "source_range": [token.start, token.end],
+                    "head_ref": token.token_id,
+                    "anchor_refs": [token.token_id],
+                    "identity_constraint": "CONTEXTUAL",
+                    "decision_ref": token.token_id + "|reference",
+                    "rule_ids": ["ADR1_UNRESOLVED_PRONOUN"],
+                    "resource_sha256": release.sha256,
                 }
                 state.diag("NO_ANTECEDENT", token.token_id)
 
     def finish(self, state, release, selector):
         from .semantics import finish
+
         return finish(state, release, selector)
 
     def __call__(self, state, release, request):
@@ -149,14 +175,18 @@ class FrontierGrammar:
                 raise ProtocolError("MORPHOLOGY_UNRESOLVED")
             ids.append(ev.token_id)
             value = asdict(matches[0])
-            bindings[ev.token_id] = {**value, "cases": sorted(value["cases"]), "features": sorted(value["features"])}
+            bindings[ev.token_id] = {
+                **value,
+                "cases": sorted(value["cases"]),
+                "features": sorted(value["features"]),
+            }
         nodes = []
         edges = []
         entities = {}
 
         def node(kind, *indices):
             nodes.append(TNode(kind, tuple(ids[i] for i in indices)))
-            return len(nodes)-1
+            return len(nodes) - 1
 
         def operator(kind, anchors, children):
             parent = node(kind, *anchors)
@@ -182,40 +212,55 @@ class FrontierGrammar:
             predicate = unit("PREDICATE", root)
             body = predicate
             for arc in reading.arcs:
-                if arc.head != root or arc.label in {"amod", "cop","discourse","vocative","punct","parataxis"}:
+                if arc.head != root or arc.label in {"amod", "cop", "discourse", "vocative", "punct", "parataxis"}:
                     continue
-                if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent)=="TIME":
+                if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent) == "TIME":
                     time = node("TIME", arc.dependent)
                     edges.append(TEdge("TIME_SCOPE", predicate, time))
                 elif arc.dependent in dict(self.step.decision.roles):
-                    edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), dict(self.step.decision.roles)[arc.dependent]))
+                    edges.append(
+                        TEdge(
+                            "ARGUMENT",
+                            predicate,
+                            entity(arc.dependent),
+                            dict(self.step.decision.roles)[arc.dependent],
+                        )
+                    )
                 elif arc.label == "neg":
                     body = operator("NOT", (arc.dependent,), (body,))
                 else:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
         if any(
-            a.head not in reading.roots and a.label not in {"case", "amod", "nmod", "nummod", "compound","flat","conj","cc"} for a in reading.arcs
+            a.head not in reading.roots
+            and a.label not in {"case", "amod", "nmod", "nummod", "compound", "flat", "conj", "cc"}
+            for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
         if scope and scope.tree:
-            by_root=dict(zip(reading.roots,parts,strict=True))
+            by_root = dict(zip(reading.roots, parts, strict=True))
+
             def emit(tree):
-                if tree.operator=="ATOM":
+                if tree.operator == "ATOM":
                     return by_root[tree.root]
-                children=tuple(emit(child) for child in tree.children)
-                if tree.operator in {"CONTENT","QUOTE"}:
-                    parent,child=children
-                    if nodes[parent].kind!="PREDICATE":
+                children = tuple(emit(child) for child in tree.children)
+                if tree.operator in {"CONTENT", "QUOTE"}:
+                    parent, child = children
+                    if nodes[parent].kind != "PREDICATE":
                         raise ProtocolError("SCOPE_NOT_COVERED")
-                    edges.append(TEdge("ATTITUDE",parent,child,"OBJECT"))
+                    edges.append(TEdge("ATTITUDE", parent, child, "OBJECT"))
                     return parent
-                return operator(tree.operator,tree.anchors,children)
-            body=emit(scope.tree)
+                return operator(tree.operator, tree.anchors, children)
+
+            body = emit(scope.tree)
         else:
-            body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
-        if scope and scope.operator in {"POSSIBLE","NECESSARY"}:
-            body=operator(scope.operator,scope.markers,(body,))
+            body = (
+                parts[0]
+                if len(parts) == 1 or self.relative_host is not None
+                else operator(scope.operator, scope.markers, parts)
+            )
+        if scope and scope.operator in {"POSSIBLE", "NECESSARY"}:
+            body = operator(scope.operator, scope.markers, (body,))
         if scope and scope.binder is not None:
             variable = node("BOUND_VAR", scope.binder)
             edges.append(TEdge("BIND", variable, entity(scope.subject)))
@@ -228,72 +273,158 @@ class FrontierGrammar:
         hid = "incremental:" + digest(evidence)
         hyp = Hypothesis(hid, tuple(nodes), tuple(edges), alignment=tuple(ids))
         valid = validate_structure_reply(request, StructureProposalReply((hyp,)))
-        provenance = ResourceProvenance(("ADR1_PREFIX",), {"release": release.sha256, "evidence": digest(evidence)})
+        provenance = ResourceProvenance(
+            ("ADR1_PREFIX",), {"release": release.sha256, "evidence": digest(evidence)}
+        )
         return valid, {hid: provenance}, {hid: bindings}
 
 
-def commit_frontier(step, text, store, binding, release, selector, *, version=1, morph=None, references=(), trigger=None, reads=(), reference_probes=()):
+def commit_frontier(
+    step,
+    text,
+    store,
+    binding,
+    release,
+    selector,
+    *,
+    version=1,
+    morph=None,
+    references=(),
+    trigger=None,
+    reads=(),
+    reference_probes=(),
+):
     grammar = FrontierGrammar(step)
     source, start, end = grammar.evidence()["source"]
-    if any(text[t.start:t.end] != t.surface for t in step.tokens):
+    if any(text[t.start : t.end] != t.surface for t in step.tokens):
         raise ValueError("SOURCE_CHANGED")
     if release is None:
         raise ValueError("RESOURCE_MISSING")
     release.validate_store(store._store)
     from .templates import resolve_senses
-    oid="observation:"+digest([source,[start,end]])
-    frozen=binding.input_snapshot(oid,version)
-    if not frozen and version>1:
-        frozen=binding.input_snapshot(oid,version-1)
+
+    oid = "observation:" + digest([source, [start, end]])
+    frozen = binding.input_snapshot(oid, version)
+    if not frozen and version > 1:
+        frozen = binding.input_snapshot(oid, version - 1)
     if frozen:
         from .probes import Probe
-        evidence=frozen.get("frontier_evidence",{})
-        saved=evidence.get("senses",{})
-        probes=[Probe(**data) for data in evidence.get("probes",()) if data["slot"]=="sense"]
-        readings=[]
-        for probe in probes:
-            left,right=probe.span
-            key=f"tok:{left-start}:{right-start}"
-            readings.append((key,saved[key],probe))
-        grammar=FrontierGrammar(step,senses=tuple(readings))
+
+        evidence = frozen.get("frontier_evidence", {})
+        saved = evidence.get("senses", {})
+        probes = [Probe(**data) for data in evidence.get("probes", ()) if data["slot"] in {"sense", "phrase"}]
+        readings = []
+        for key, probe in zip(evidence.get("sense_order", ()), probes, strict=True):
+            readings.append((key, saved[key], probe))
+        grammar = FrontierGrammar(step, senses=tuple(readings))
     else:
-        grammar=FrontierGrammar(step,senses=resolve_senses(step,text,store._store,release,selector))
+        grammar = FrontierGrammar(step, senses=resolve_senses(step, text, store._store, release, selector))
     revision = {}
     if version != 1:
         if not trigger or not references or version < 2:
             raise ValueError("DECLARED_TRIGGER_REQUIRED")
         oid = "observation:" + digest([source, [start, end]])
-        previous = binding.input_snapshot(oid, version-1)
+        previous = binding.input_snapshot(oid, version - 1)
         if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
             raise ValueError("SOURCE_CHANGED")
-        revision = {"supersedes_version": version-1, "trigger_ref": trigger}
+        revision = {"supersedes_version": version - 1, "trigger_ref": trigger}
     bindings = dict(previous.get("entity_bindings", {})) if revision else {}
     grounds = dict(previous.get("entity_binding_grounds", {})) if revision else {}
+    typed = {}
     assigned = set()
     for index, entity, supports in references:
         if index < 0 or index >= len(step.tokens) or not supports or not set(supports) <= store.ledger.paths():
             raise ValueError("REFERENCE_UNKNOWN")
         token = step.tokens[index]
-        ref = f"tok:{token.start-start}:{token.end-start}"
-        if ref in assigned or not any(a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs):
+        ref = f"tok:{token.start - start}:{token.end - start}"
+        if ref in assigned or not any(
+            a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs
+        ):
             raise ValueError("INVALID_MENTION")
-        if not store.has_uid(entity) or store._store.kind_of(entity).value != "M":
+        if not store.has_uid(entity) or store._store.kind_of(entity).value not in {"M", "K", "N", "G"}:
             raise ValueError("INVALID_ENTITY")
+        kind = store._store.kind_of(entity).value
+        if kind != "M":
+            from types import SimpleNamespace
+            from ah.formalizer.context_receipts import validate
+
+            relevant = [
+                r
+                for r in reads
+                if r["request"]["cue_token_refs"] == [ref]
+                and any(
+                    row["entity_ref"] == entity and set(row["premise_support_refs"]) == set(supports)
+                    for row in r["rows"]
+                )
+            ]
+            if len(relevant) != 1 or not any(
+                p["slot"] == "reference"
+                and tuple(p["span"]) == (token.start, token.end)
+                and p["responses"][-1].isdigit()
+                and int(p["responses"][-1]) > 0
+                for p in reference_probes
+            ):
+                raise ValueError("REFERENCE_UNKNOWN")
+            request = relevant[0]["request"]
+            reader = SimpleNamespace(
+                store=store,
+                release=release,
+                run_id=request["run_id"],
+                base={"memory_hash": request["memory_hash"]},
+            )
+            if validate(reader, relevant)["status"] != "CURRENT":
+                raise ValueError("STALE_CONTEXT")
         for sid in supports:
             support = store.ledger.data["supports"][sid]
-            if not any(store.ledger.data["bindings"][bid]["target_ref"] == entity for bid in support.get("binding_refs", ())):
+            if support.get("discourse_scope", "default") != step.discourse_scope:
+                raise ValueError("SCOPE_MISMATCH")
+            if kind in {"N", "G"}:
+                if support["conclusion_ref"] != entity:
+                    raise ValueError("UNRELATED_GROUND")
+                continue
+            if not any(
+                store.ledger.data["bindings"][bid]["target_ref"] == entity
+                for bid in support.get("binding_refs", ())
+            ):
                 raise ValueError("UNRELATED_GROUND")
         assigned.add(ref)
-        bindings[ref] = entity
+        if kind == "M":
+            bindings[ref] = entity
+        else:
+            typed[ref] = {
+                "entity_ref": entity,
+                "reference_kind": "GROUP" if kind == "K" else "EVENT",
+                "premise_support_refs": list(supports),
+            }
+            if kind == "K":
+                typed[ref]["member_refs"] = sorted(
+                    m.uid for m in store._store.get_element_any_domain(entity).members
+                )
         grounds[ref] = list(supports)
-    return interpret_full(text[start:end], load_decision_schema(), selector, store, binding, release=release,
-                          morph=morph, version=version, grammar=grammar,
-                          raw_input={"source_id": source, "range": [start, end],
-                                     **revision, "context_receipts": list(reads), "reference_probes": list(reference_probes),
-                                     "time_anchor":step.time_anchor,
-                                     "context_snapshot": {"user_ref":step.speaker,"self_ref":step.addressee},
-                                     "discourse_scope": step.discourse_scope,
-                                     "entity_bindings": bindings, "entity_binding_grounds": grounds})
+    return interpret_full(
+        text[start:end],
+        load_decision_schema(),
+        selector,
+        store,
+        binding,
+        release=release,
+        morph=morph,
+        version=version,
+        grammar=grammar,
+        raw_input={
+            "source_id": source,
+            "range": [start, end],
+            **revision,
+            **({"incremental_references": typed} if typed else {}),
+            "context_receipts": list(reads),
+            "reference_probes": list(reference_probes),
+            "time_anchor": step.time_anchor,
+            "context_snapshot": {"user_ref": step.speaker, "self_ref": step.addressee},
+            "discourse_scope": step.discourse_scope,
+            "entity_bindings": bindings,
+            "entity_binding_grounds": grounds,
+        },
+    )
 
 
 def commit_answer(driver, step, store, binding, release, selector):
@@ -311,48 +442,84 @@ def commit_answer(driver, step, store, binding, release, selector):
     addressed = turn.reply_to == question_source and turn.reply_span in (None, expectation.span)
     if step not in current or not (any(p.slot == "dialogue" for p in answer.probes) or addressed):
         raise ValueError("ANSWER_UNGROUNDED")
-    original, = (s for s in prior if s.decision.query == expectation or (
-        s.decision.query and s.decision.query.span == expectation.span and s.decision.query.query == expectation.query))
+    (original,) = (
+        s
+        for s in prior
+        if s.decision.query == expectation
+        or (
+            s.decision.query
+            and s.decision.query.span == expectation.span
+            and s.decision.query.query == expectation.query
+        )
+    )
     reading = original.decision.reading
-    role, = expectation.query.requested_roles
-    gap, = (a for a in reading.arcs if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что","кто"})
+    (role,) = expectation.query.requested_roles
+    (gap,) = (
+        a for a in reading.arcs if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что", "кто"}
+    )
     q0, q1 = expectation.span
     _, a0, a1 = answer.source
     source = question_text[q0:q1] + "\n" + answer_text[a0:a1]
-    tokens = tuple(Occurrence(t.surface, t.start-q0, t.end-q0) for t in original.tokens)
-    offset = q1-q0+1-a0
-    tokens += tuple(Occurrence(t.surface, t.start+offset, t.end+offset) for t in step.tokens)
-    arcs = tuple(replace(a, dependent=len(original.tokens), dependent_reading=form, rule="addressed_reply")
-                 if a == gap else a for a in reading.arcs)
+    tokens = tuple(Occurrence(t.surface, t.start - q0, t.end - q0) for t in original.tokens)
+    offset = q1 - q0 + 1 - a0
+    tokens += tuple(Occurrence(t.surface, t.start + offset, t.end + offset) for t in step.tokens)
+    arcs = tuple(
+        replace(a, dependent=len(original.tokens), dependent_reading=form, rule="addressed_reply")
+        if a == gap
+        else a
+        for a in reading.arcs
+    )
     relative_host = None
     if len(step.tokens) > 1:
         from .dialogue import relative_answer
         from .prefix_pairs import PrefixPairs
+
         prefix = PrefixPairs()
         for token in step.tokens:
             prefix.append(token)
         forms, children, root = relative_answer(prefix)
         relative_host = len(original.tokens)
-        arcs += tuple(replace(a, head=a.head+relative_host, dependent=a.dependent+relative_host) for a in children)
-        resolved = Reading((*reading.morphology, *forms), arcs, (*reading.roots, root+relative_host), ())
+        arcs += tuple(
+            replace(a, head=a.head + relative_host, dependent=a.dependent + relative_host) for a in children
+        )
+        resolved = Reading((*reading.morphology, *forms), arcs, (*reading.roots, root + relative_host), ())
     else:
         resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
-    composite = replace(step, tokens=tokens, decision=replace(answer, reading=resolved,
-                        source=(turn.source, 0, len(source))))
+    composite = replace(
+        step, tokens=tokens, decision=replace(answer, reading=resolved, source=(turn.source, 0, len(source)))
+    )
     if relative_host is not None:
-        roles=tuple((idx+relative_host,role) for idx,role in answer.roles)
-        composite=replace(composite,decision=replace(composite.decision,roles=roles))
+        roles = tuple((idx + relative_host, role) for idx, role in answer.roles)
+        composite = replace(composite, decision=replace(composite.decision, roles=roles))
     grammar = FrontierGrammar(composite, relative_host)
     release.validate_store(store._store)
-    state, report = interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
-                          grammar=grammar, raw_input={"source_id": turn.source, "range": [a0, a1],
-                          "time_anchor": turn.time_anchor, "discourse_scope": turn.scope,
-                          "context_snapshot": {"user_ref": turn.addressee, "self_ref": turn.speaker},
-                          "dialogue_ground": {"question": list(original.decision.source),
-                          "answer": list(answer.source), "speaker": turn.speaker, "addressee": turn.addressee,
-                          "scope": turn.scope, "role": role.value, "reply_to": turn.reply_to}})
+    state, report = interpret_full(
+        source,
+        load_decision_schema(),
+        selector,
+        store,
+        binding,
+        release=release,
+        grammar=grammar,
+        raw_input={
+            "source_id": turn.source,
+            "range": [a0, a1],
+            "time_anchor": turn.time_anchor,
+            "discourse_scope": turn.scope,
+            "context_snapshot": {"user_ref": turn.addressee, "self_ref": turn.speaker},
+            "dialogue_ground": {
+                "question": list(original.decision.source),
+                "answer": list(answer.source),
+                "speaker": turn.speaker,
+                "addressee": turn.addressee,
+                "scope": turn.scope,
+                "role": role.value,
+                "reply_to": turn.reply_to,
+            },
+        },
+    )
     driver.settle_answer(answer, report.applied)
-    return state,report
+    return state, report
 
 
 def commit_ellipsis(driver, step, store, binding, release, selector):
@@ -363,27 +530,51 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     recovery = d.recovery
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
-    parent,left,right=recovery.antecedent
-    oid="observation:"+digest([parent,[left,right]])
-    ledger=store.ledger
-    live=ledger.paths()
-    grounds=[sid for sid,support in ledger.data["supports"].items() if sid in live and support["source_tag"][0]==oid and support.get("discourse_scope","default")==step.discourse_scope]
-    if len(grounds)!=1:
+    parent, left, right = recovery.antecedent
+    oid = "observation:" + digest([parent, [left, right]])
+    ledger = store.ledger
+    live = ledger.paths()
+    grounds = [
+        sid
+        for sid, support in ledger.data["supports"].items()
+        if sid in live
+        and support["source_tag"][0] == oid
+        and support.get("discourse_scope", "default") == step.discourse_scope
+    ]
+    if len(grounds) != 1:
         raise ValueError("ELLIPSIS_UNGROUNDED")
-    original=binding.input_snapshot(*ledger.data["supports"][grounds[0]]["source_tag"])
-    if not original or original["text"]!=driver.history[parent][1][left:right]:
+    original = binding.input_snapshot(*ledger.data["supports"][grounds[0]]["source_tag"])
+    if not original or original["text"] != driver.history[parent][1][left:right]:
         raise ValueError("SOURCE_CHANGED")
     pieces = [driver.history[s][1][i:j] for s, i, j in recovery.fragments]
     if pieces != [t.surface for t in recovery.tokens]:
         raise ValueError("SOURCE_CHANGED")
     text = " ".join(pieces)
-    composite = replace(step, tokens=recovery.tokens, decision=replace(
-        d, source=(source, 0, len(text)), reading=recovery.reading))
+    composite = replace(
+        step, tokens=recovery.tokens, decision=replace(d, source=(source, 0, len(text)), reading=recovery.reading)
+    )
     release.validate_store(store._store)
-    return interpret_full(text, load_decision_schema(), selector, store, binding, release=release,
-                          grammar=FrontierGrammar(composite), raw_input={
-                              "source_id": source, "range": [start, end], "discourse_scope": step.discourse_scope,
-                              "context_snapshot":{"user_ref":step.speaker,"self_ref":step.addressee},
-                              "entity_binding_grounds":{f"tok:{t.start}:{t.end}":grounds for t in recovery.tokens if t!=recovery.tokens[recovery.reading.roots[0]]},
-                              "ellipsis_ground": {"antecedent": list(recovery.antecedent),
-                                                  "fragments": [list(p) for p in recovery.fragments]}})
+    return interpret_full(
+        text,
+        load_decision_schema(),
+        selector,
+        store,
+        binding,
+        release=release,
+        grammar=FrontierGrammar(composite),
+        raw_input={
+            "source_id": source,
+            "range": [start, end],
+            "discourse_scope": step.discourse_scope,
+            "context_snapshot": {"user_ref": step.speaker, "self_ref": step.addressee},
+            "entity_binding_grounds": {
+                f"tok:{t.start}:{t.end}": grounds
+                for t in recovery.tokens
+                if t != recovery.tokens[recovery.reading.roots[0]]
+            },
+            "ellipsis_ground": {
+                "antecedent": list(recovery.antecedent),
+                "fragments": [list(p) for p in recovery.fragments],
+            },
+        },
+    )

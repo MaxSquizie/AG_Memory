@@ -9,7 +9,42 @@ from .templates import compatible_templates
 
 def finish(state, release, selector):
     state.region_forest.attach_frames(state.frames)
-    prepare(state, declared_act=state.observation.get("request_kind"))
+    evidence = state.observation["frontier_evidence"]
+    reports = set()
+    for region in evidence.get("regions", ()):
+        if region["kind"] not in {"CONTENT", "QUOTE"}:
+            continue
+        marker = region["head"]
+        _, start, end = evidence["tokens"][marker]
+        if not any(
+            probe["slot"] == "source" and tuple(probe["span"]) == (start, end) and probe["responses"][-1] == "1"
+            for probe in evidence["probes"]
+        ):
+            raise ValueError("SCOPE_NOT_COVERED")
+        parent = state.evidence[region["evidence"][0]].token_id
+        for frame in state.frames:
+            if frame.predicate_token_ref != parent:
+                continue
+            edge = frame.semantic.get("proposition_args", {}).get("OBJECT")
+            if not edge or not edge.get("tree"):
+                raise ValueError("SCOPE_NOT_COVERED")
+            if region["kind"] == "QUOTE":
+                reports.add(frame.frame_id)
+                edge.update(attitude="QUOTED", holder_role="SUBJECT")
+            elif edge.get("attitude") == "UNKNOWN":
+                edge.update(attitude="EMBEDDED", holder_role="SUBJECT")
+    prepare(state, declared_act=state.observation.get("request_kind"), reported_roots=reports)
+    for tid, row in state.observation.get("incremental_references", {}).items():
+        target = row["entity_ref"]
+        decision = Decision("reference", tid, (target,))
+        decision.selected = (target,)
+        decision.outcome = "RESOLVED"
+        decision.grounds.append(Ground("P", "active source supports", target))
+        state.decisions[tid + "|reference"] = decision
+        if row["reference_kind"] == "EVENT":
+            state.observation.setdefault("event_bindings", {})[tid] = target
+        else:
+            state.observation.setdefault("group_reference_bindings", {})[tid] = row
     context = state.observation.get("context_snapshot", {})
     bindings = dict(state.observation.get("entity_bindings", {}))
     allowed = any(p.get("allow") for p in release.entries("OpenTemplatePolicy"))
@@ -25,6 +60,22 @@ def finish(state, release, selector):
             participant = data.get("speaker_context", context).get(
                 "user_ref" if form["person"] == "1st" else "self_ref"
             )
+            if data.get("quoted") and form["person"] == "1st" and form["number"] == "sing":
+                speaker = data["discourse_scope"].get("speaker_mention")
+                owner = next(
+                    (f for f in state.frames if f.frame_id == data["discourse_scope"].get("owner_ref")), None
+                )
+                if speaker and owner and owner.semantic["morph_bindings"].get(speaker, {}).get("pos") == "NOUN":
+                    unit = owner.semantic["lexical_units"][speaker]
+                    mid = bindings.get(speaker)
+                    if not mid:
+                        mid = "M:" + digest([state.source_uid, unit["mention_ref"]])
+                        state.observation.setdefault("local_reference_targets", {})[mid] = {
+                            "mention_ref": unit["mention_ref"],
+                            "label": unit["surface"],
+                        }
+                    bindings[token] = mid
+                    continue
             if (
                 not participant
                 or form["number"] != "sing"
@@ -41,9 +92,12 @@ def finish(state, release, selector):
             spec = None
         else:
             compatible = list(compatible_templates(state, release, frame))
-            if len(compatible)>1 or (not compatible and frame.predicate_token_ref in state.observation["frontier_evidence"].get("senses",{})):
-                spec=None
-                data["structural_unresolved"]=True
+            if len(compatible) > 1 or (
+                not compatible
+                and state.observation["frontier_evidence"].get("senses", {}).get(frame.predicate_token_ref)
+            ):
+                spec = None
+                data["structural_unresolved"] = True
             elif len(compatible) == 1:
                 (spec,) = compatible
                 cid = spec["candidate_id"]

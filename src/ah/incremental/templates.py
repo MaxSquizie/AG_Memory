@@ -9,7 +9,9 @@ def snapshot(store, release, evidence):
     for mapping in release.entries("TemplateMap"):
         registered[mapping["template_ref"]].append(mapping)
     result = {}
-    for lemma, *_ in evidence["forms"]:
+    lemmas = [row[0] for row in evidence["forms"]]
+    lemmas.extend(evidence.get("phrase_keys", {}).values())
+    for lemma in lemmas:
         if lemma in result:
             continue
         symbols = store.find_symbols_by_form(lemma)
@@ -51,14 +53,19 @@ def resolve_senses(step, text, store, release, selector):
     mappings = snapshot(store, release, FrontierGrammar(step).evidence())
     selected = []
     for root in reading.roots:
-        if len(unit_members(reading, root)) > 1:
-            continue
+        members = unit_members(reading, root)
+        phrase = len(members) > 1
         form = reading.morphology[root]
         roles = [dict(d.roles).get(a.dependent, ROLES.get(a.label)) for a in reading.arcs if a.head == root]
-        choices = list(candidates(release, mappings, form.lemma, form.pos, [r for r in roles if r]))
-        if len(choices) < 2:
+        if any(z.kind in {"CONTENT", "QUOTE"} and z.evidence[0] == root for z in d.regions):
+            roles.append("OBJECT")
+        lemma = " ".join(reading.morphology[i].lemma for i in members)
+        choices = list(candidates(release, mappings, lemma, form.pos, [r for r in roles if r]))
+        if not choices or (len(choices) < 2 and not phrase):
             continue
         options = tuple(f"{meaning} ({mode})" if meaning else mode for _, mode, meaning in choices)
+        if phrase:
+            options += ("Literal composition without a registered phrase",)
         if not selector or len(set(options)) != len(options):
             raise ValueError("AMBIGUOUS")
         token = step.tokens[root]
@@ -66,18 +73,22 @@ def resolve_senses(step, text, store, release, selector):
         probe, answer = ask(
             selector,
             source,
-            (token.start, token.end),
+            (step.tokens[members[0]].start, step.tokens[members[-1]].end),
             text[start:end],
-            "Which registered meaning fits this predicate?",
+            "Which reading fits this whole phrase?" if phrase else "Which registered meaning fits this predicate?",
             options,
-            slot="sense",
+            slot="phrase" if phrase else "sense",
             grounds=("memory_templates", release.sha256),
             offset=start,
         )
         if answer in (None, "0", "?"):
             raise ValueError({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer])
         selected.append(
-            (f"tok:{token.start - start}:{token.end - start}", choices[int(answer) - 1][0]["sense_id"], probe)
+            (
+                f"tok:{token.start - start}:{token.end - start}",
+                choices[int(answer) - 1][0]["sense_id"] if int(answer) <= len(choices) else None,
+                probe,
+            )
         )
     return tuple(selected)
 
@@ -85,11 +96,18 @@ def resolve_senses(step, text, store, release, selector):
 def compatible_templates(state, release, frame):
     roles = frame.semantic["proposed_roles"]
     form = frame.semantic["morph_bindings"][frame.predicate_token_ref]
-    if len(frame.semantic["lexical_units"][frame.predicate_token_ref]["anchor_refs"]) > 1:
+    phrase = state.observation["frontier_evidence"].get("phrase_keys", {}).get(frame.predicate_token_ref)
+    if len(frame.semantic["lexical_units"][frame.predicate_token_ref]["anchor_refs"]) > 1 and not phrase:
         return
     selected = state.observation["frontier_evidence"].get("senses", {}).get(frame.predicate_token_ref)
+    if phrase and not selected:
+        return
     for mapping, mode, _ in candidates(
-        release, state.observation["memory_templates"], form["lemma"], form["pos"], list(roles.values())
+        release,
+        state.observation["memory_templates"],
+        phrase or form["lemma"],
+        form["pos"],
+        [*roles.values(), *frame.semantic.get("proposition_args", {})],
     ):
         sid = mapping["sense_id"]
         if selected and sid != selected:

@@ -4,6 +4,7 @@ from .compiler import Attachment, Reading, compile_prefix
 from .diagnostics import Issue, issue
 from .dialogue import (
     QuestionExpectation,
+    alternative_question,
     match_answer,
     question,
     question_constraints,
@@ -17,9 +18,9 @@ from .scopes import Scope, compose, nominal_clause, clause
 from .groups import Region, detached, project, insertion
 from .slots import validate_slots
 from .nesting import nested
-from .coordination import series,shared_objects
-from .dependent import infinitive,dependent_regions
-from .predication import short_predicate,modal_regions
+from .coordination import series, shared_objects
+from .dependent import infinitive, dependent_regions
+from .predication import short_predicate, modal_regions
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +40,7 @@ class Decision:
     recovery: Recovery | None = None
     exclusions: tuple = ()
     roles: tuple[tuple[int, str], ...] = ()
-    regions: tuple[Region,...]=()
+    regions: tuple[Region, ...] = ()
 
     @property
     def admissible(self):
@@ -86,11 +87,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         before = result.supports()
         while selector and result.count > 1 and not issues:
             supports = result.supports()
-            site=best_site(tokens,compiled,supports)
+            site = best_site(tokens, compiled, supports)
             if not site:
                 break
-            _,key,token,slot,question_text,groups=site
-            options=tuple(groups)
+            _, key, token, slot, question_text, groups = site
+            options = tuple(groups)
             probe, answer = ask(
                 selector,
                 turn.source,
@@ -106,72 +107,109 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             if answer in (None, "0", "?"):
                 report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe)
                 break
-            candidate=restrict(compiled,key,groups[options[int(answer)-1]])
-            reduced=candidate.solve(closed_engine)
+            candidate = restrict(compiled, key, groups[options[int(answer) - 1]])
+            reduced = candidate.solve(closed_engine)
             if not 0 < reduced.count < result.count:
-                report("NO_ALTERNATIVE",probe)
+                report("NO_ALTERNATIVE", probe)
                 break
-            probes[-1]=replace(probe,effect=f"{result.count} → {reduced.count}")
-            compiled,result=candidate,reduced
+            probes[-1] = replace(probe, effect=f"{result.count} → {reduced.count}")
+            compiled, result = candidate, reduced
         exclusions.extend(excluded(compiled, before, result.supports(), indices))
         return result
 
-    def choose(left,right,slot,question,options):
-        if not selector or issues or len(set(options))!=len(options):
-            report("AMBIGUOUS",slot,index=left)
+    def choose(left, right, slot, question, options):
+        if not selector or issues or len(set(options)) != len(options):
+            report("AMBIGUOUS", slot, index=left)
             return
-        probe,answer=ask(selector,turn.source,(tokens[left].start,tokens[right].end),text[source[1]:source[2]],question,options,slot=slot,offset=source[1],grounds=("grammar",slot))
+        probe, answer = ask(
+            selector,
+            turn.source,
+            (tokens[left].start, tokens[right].end),
+            text[source[1] : source[2]],
+            question,
+            options,
+            slot=slot,
+            offset=source[1],
+            grounds=("grammar", slot),
+        )
         probes.append(probe)
-        if answer in (None,"0","?"):
-            report({None:"PROBE_NO_ANSWER","0":"NO_ALTERNATIVE","?":"AMBIGUOUS"}[answer],probe,index=left)
+        if answer in (None, "0", "?"):
+            report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe, index=left)
             return
-        return int(answer)-1
+        return int(answer) - 1
 
     def parse(indices):
-        local=project(prefix,indices)
-        nominal=nominal_clause(local,lambda ts,c,r:narrow(ts,c,r,indices=indices))
+        local = project(prefix, indices)
+        nominal = nominal_clause(local, lambda ts, c, r: narrow(ts, c, r, indices=indices))
         if not nominal:
-            return clause(prefix,indices,narrow)
-        reading,_=nominal
-        return dict(zip(indices,reading.morphology)),tuple(replace(a,head=indices[a.head],dependent=indices[a.dependent]) for a in reading.arcs),indices[reading.roots[0]]
+            return clause(prefix, indices, narrow)
+        reading, _ = nominal
+        return (
+            dict(zip(indices, reading.morphology)),
+            tuple(replace(a, head=indices[a.head], dependent=indices[a.dependent]) for a in reading.arcs),
+            indices[reading.roots[0]],
+        )
 
     waits = tuple(pending(prefix, opened.supports()))
     compiled = compile_prefix(prefix, closed=True)
     if boundary == "?":
         compiled = question_constraints(compiled)
     result = compiled.solve(closed_engine)
-    regions=[]
-    structured=None
-    if terminal and boundary!="?" and not result.exists and any(t.surface in {",",";",":"} for t in tokens):
-        structured=nested(prefix,parse,choose,regions)
-    if terminal and boundary!="?" and not structured and not regions and not probes and not issues:
-        structured=compose(prefix,narrow)
-    if terminal and boundary!="?" and not structured and not regions and not probes and not issues and not result.exists:
-        structured=nested(prefix,parse,choose,regions)
-    if terminal and boundary!="?" and not structured and not probes and not result.exists:
-        structured=series(prefix,choose,regions)
+    regions = []
+    if boundary == "?" and not result.exists:
+        alternative = alternative_question(turn, prefix, text)
+        if alternative:
+            return Decision(source, opened.exists, True, 1, (), (), query=alternative)
+    structured = None
+    if terminal and boundary != "?" and not result.exists and any(t.surface in {",", ";", ":"} for t in tokens):
+        structured = nested(prefix, parse, choose, regions)
+    if terminal and boundary != "?" and not structured and not regions and not probes and not issues:
+        structured = compose(prefix, narrow)
+    if (
+        terminal
+        and boundary != "?"
+        and not structured
+        and not regions
+        and not probes
+        and not issues
+        and not result.exists
+    ):
+        structured = nested(prefix, parse, choose, regions)
+    if terminal and boundary != "?" and not structured and not probes and not result.exists:
+        structured = series(prefix, choose, regions)
     if structured and not structured[1].tree:
-        reading,scope=structured
-        updated=shared_objects(reading,scope,choose,regions)
-        structured=(updated,scope) if updated else None
-    if terminal and boundary!="?" and not structured and not probes and not result.exists and not regions:
-        structured=short_predicate(prefix,narrow)
-    if terminal and boundary!="?" and not structured and not probes and not result.exists:
-        structured=infinitive(prefix,choose,regions)
+        reading, scope = structured
+        updated = shared_objects(reading, scope, choose, regions)
+        structured = (updated, scope) if updated else None
+    if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
+        structured = short_predicate(prefix, narrow)
+    if terminal and boundary != "?" and not structured and not probes and not result.exists:
+        structured = infinitive(prefix, choose, regions)
     if terminal and not structured and not result.exists and not probes and not issues:
-        regions.extend(dependent_regions(prefix,choose))
-    if terminal and boundary!="?" and not structured and not probes and not result.exists and not regions:
-        part=detached(prefix,parse,choose)
+        regions.extend(dependent_regions(prefix, choose))
+    if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
+        part = detached(prefix, parse, choose)
         if not part and not probes and not issues:
-            part=insertion(prefix,parse,choose)
+            part = insertion(prefix, parse, choose)
         if part:
-            forms,arcs,root=part
-            structured=Reading(tuple(forms[i] for i in range(len(tokens))),arcs,(root,),()),Scope("ATOM",(),(root,))
+            forms, arcs, root = part
+            structured = (
+                Reading(tuple(forms[i] for i in range(len(tokens))), arcs, (root,), ()),
+                Scope("ATOM", (), (root,)),
+            )
     if not structured and (probes or issues or regions):
         if not issues:
             report("SCOPE_NOT_COVERED", "composition", defer=True)
         return Decision(
-            source, opened.exists, False, 0, waits, tuple(issues), tuple(probes), exclusions=tuple(exclusions),regions=tuple(regions)
+            source,
+            opened.exists,
+            False,
+            0,
+            waits,
+            tuple(issues),
+            tuple(probes),
+            exclusions=tuple(exclusions),
+            regions=tuple(regions),
         )
     if structured:
         reading, scope = structured
@@ -273,5 +311,5 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         exclusions=tuple(exclusions),
     )
     if terminal and not decision.admissible:
-        decision=replace(decision,regions=tuple(modal_regions(prefix)))
+        decision = replace(decision, regions=tuple(modal_regions(prefix)))
     return validate_slots(decision, tokens, text, selector) if decision.admissible else decision

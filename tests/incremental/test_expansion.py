@@ -105,3 +105,38 @@ def test_nested_scope_publishes_outer_operator_only(tmp_path):
     _, consequent = nodes[root]["operands"]
     assert nodes[consequent]["function_id"] == "IMPLIES"
     assert all(n not in store.ledger.f_visible() for n in nodes[consequent]["operands"])
+
+
+def test_reported_speech_keeps_quoted_speaker_and_nonasserted_content(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    for i, clause in enumerate(("Иван сказал: «Я работаю».", "Иван сказал, что Мария работает.")):
+        store, b, r = native_fixture(tmp_path / str(i))
+        step = Driver(Choices(source="1")).process(clause, Turn("s", "outer", "listener"))[-1]
+        _, report = commit_frontier(step, clause, store, b, r, NativeSelector())
+        (root,) = report.node_refs
+        nodes = store.ledger.data["nodes"]
+        content = nodes[root]["actants"]["OBJECT"]
+        assert store.ledger.f_visible() == {root} and content in nodes
+        assert (nodes[content]["actants"]["SUBJECT"] == nodes[root]["actants"]["SUBJECT"]) == (i == 0)
+        store.recover_from_head()
+        assert store.ledger.f_visible() == {root}
+        assert not Driver(Choices(source="?")).process(clause, Turn("x"))[-1].decision.admissible
+
+
+def test_questions_remain_open_without_role_fabrication():
+    driver = Driver()
+    for i, (query, gaps, variants) in enumerate(
+        [
+            ("Иван работает?", 0, 0),
+            ("Иван работает или Мария спит?", 0, 2),
+            ("Кто что читает?", 2, 0),
+            ("Где Иван работает?", 1, 0),
+        ]
+    ):
+        d = driver.process(query, Turn(str(i), "a", "b"))[-1].decision
+        assert d.query and not d.admissible
+        assert len(d.query.query.requested_roles) == gaps
+        assert len(d.query.alternatives) == variants
+    assert not driver.process("Книгу.", Turn("z", "b", "a"))[-1].decision.answer

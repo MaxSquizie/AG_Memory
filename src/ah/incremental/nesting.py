@@ -81,7 +81,11 @@ def nested(prefix, parse, choose, regions):
             ):
                 forms[right] = domains[right][0]
                 forms[hi - 1] = domains[hi - 1][0]
-                return join("QUOTE", mid, lo, mid, right + 1, hi - 1)
+                end = hi - 1
+                if end > right + 1 and tokens[end - 1].surface == ".":
+                    end -= 1
+                    forms[end] = domains[end][0]
+                return join("QUOTE", mid, lo, mid, right + 1, end)
             for lemma, operator in (
                 ("и", "AND"),
                 ("или", "OR"),
@@ -186,7 +190,9 @@ def nested(prefix, parse, choose, regions):
                     i,
                     i,
                     "source",
-                    "Does the second clause give the content attributed to the first predicate?",
+                    "Is this an assertion reporting the quoted content?"
+                    if op == "QUOTE"
+                    else "Does the second clause give the content attributed to the first predicate?",
                     ("Attributed content", "Other relation"),
                 )
                 != 0

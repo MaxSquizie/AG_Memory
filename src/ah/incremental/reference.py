@@ -17,6 +17,8 @@ class ReferenceChoice:
     supports: tuple[str, ...]
     label: str
     soft_mismatch: bool
+    kind: str = "ENTITY"
+    address: str = ""
 
 
 def compatible(form, features):
@@ -57,7 +59,14 @@ class WorkingSet:
         result = self.reader.read(state, request)
         choices = []
         for row in result["rows"]:
-            if row.get("reference_kind") in {"EVENT", "GROUP"} or row.get("referential_placeholder"):
+            kind = row.get("reference_kind", "ENTITY")
+            if kind == "EVENT" and not (
+                form.pos == "NPRO" and form.gender in {"neut", None} and form.number != "plur"
+            ):
+                continue
+            if kind == "GROUP" and form.number != "plur":
+                continue
+            if row.get("referential_placeholder"):
                 continue
             if self.sources and tuple(row["source_tag"]) not in self.sources:
                 continue
@@ -72,7 +81,18 @@ class WorkingSet:
             if not variants:
                 continue
             soft = bool(form.animacy and all(f.get("animacy") and f["animacy"] != form.animacy for f in variants))
-            choices.append(ReferenceChoice(index, row["entity_ref"], supports, row["label"], soft))
+            roles = sorted(
+                {
+                    role
+                    for sid in supports
+                    for role, target in ledger.data["nodes"][ledger.data["supports"][sid]["conclusion_ref"]]
+                    .get("actants", {})
+                    .items()
+                    if target == row["entity_ref"]
+                }
+            )
+            address = f"{kind} {','.join(roles)} {row.get('memory_anchor_range', ())} v{row['source_tag'][1]}"
+            choices.append(ReferenceChoice(index, row["entity_ref"], supports, row["label"], soft, kind, address))
         return tuple(choices), tuple(state.context_reads)
 
     def resolve(self, step, text, index, selector):
@@ -82,7 +102,9 @@ class WorkingSet:
         token = step.tokens[index]
         labels = tuple(c.label + (" (animacy mismatch)" if c.soft_mismatch else "") for c in choices)
         if len(set(labels)) != len(labels):
-            return (), receipts, None
+            labels = tuple(f"{label} [{c.address}]" for label, c in zip(labels, choices))
+            if len(set(labels)) != len(labels):
+                return (), receipts, None
         probe, answer = ask(
             selector,
             step.decision.source[0],

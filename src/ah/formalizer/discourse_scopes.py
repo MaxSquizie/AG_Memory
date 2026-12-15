@@ -8,7 +8,7 @@ from .canonical_ledger import digest
 from .regions import delimiter_scopes
 
 
-def prepare(state,release=None,selector=None,*,declared_act=None):
+def prepare(state,release=None,selector=None,*,declared_act=None,reported_roots=()):
     from .composition_tree import leaves, slots
     frames={f.frame_id:f for f in state.frames}
     parents={}
@@ -57,7 +57,8 @@ def prepare(state,release=None,selector=None,*,declared_act=None):
         explicit.discard(None)
         requested=state.observation.get('request_kind')
         if requested in {'QUERY','COMMAND','UNKNOWN'}:explicit={requested}
-        if not explicit and declared_act and not quotes:explicit.add(declared_act)
+        if not explicit and declared_act and (not quotes or (direct and set(direct)<=set(reported_roots))):
+            explicit.add(declared_act)
         act=next(iter(explicit)) if len(explicit)==1 else 'UNKNOWN'
         proof=None
         if not explicit and release is not None and selector is not None and all(
