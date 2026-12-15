@@ -11,11 +11,11 @@ from .dialogue import (
     relative_answer,
 )
 from .ellipsis import Recovery
-from .expectations import Expectation, pending
+from .expectations import Expectation, open_expectations
 from .morphology import Morph
 from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
-from .groups import Region, detached, project, insertion
+from .groups import Region, detached, project, insertion, abbreviation
 from .slots import validate_slots
 from .nesting import nested
 from .coordination import series, shared_objects
@@ -72,7 +72,7 @@ def excluded(compiled, before, supported, indices):
 def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, boundary=None):
     tokens = prefix.tokens
     source = turn.source, tokens[0].start, tokens[-1].end
-    opened = compile_prefix(prefix).solve(engine)
+    continuable, waits = open_expectations(prefix, engine)
     issues = []
     probes = []
     terminal = boundary is not None
@@ -105,7 +105,10 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             )
             probes.append(probe)
             if answer in (None, "0", "?"):
-                report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe)
+                report(
+                    {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer],
+                    probe,
+                )
                 break
             candidate = restrict(compiled, key, groups[options[int(answer) - 1]])
             reduced = candidate.solve(closed_engine)
@@ -134,7 +137,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         )
         probes.append(probe)
         if answer in (None, "0", "?"):
-            report({None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer], probe, index=left)
+            report(
+                {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer],
+                probe,
+                index=left,
+            )
             return
         return int(answer) - 1
 
@@ -150,7 +157,6 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             indices[reading.roots[0]],
         )
 
-    waits = tuple(pending(prefix, opened.supports()))
     compiled = compile_prefix(prefix, closed=True)
     if boundary == "?":
         compiled = question_constraints(compiled)
@@ -159,9 +165,14 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if boundary == "?" and not result.exists:
         alternative = alternative_question(turn, prefix, text)
         if alternative:
-            return Decision(source, opened.exists, True, 1, (), (), query=alternative)
+            return Decision(source, continuable, True, 1, (), (), query=alternative)
     structured = None
-    if terminal and boundary != "?" and not result.exists and any(t.surface in {",", ";", ":"} for t in tokens):
+    if (
+        terminal
+        and boundary != "?"
+        and not result.exists
+        and any(t.surface in {",", ";", ":"} for t in tokens)
+    ):
         structured = nested(prefix, parse, choose, regions)
     if terminal and boundary != "?" and not structured and not regions and not probes and not issues:
         structured = compose(prefix, narrow)
@@ -188,7 +199,9 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if terminal and not structured and not result.exists and not probes and not issues:
         regions.extend(dependent_regions(prefix, choose))
     if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
-        part = detached(prefix, parse, choose)
+        part = abbreviation(prefix, parse, choose, regions)
+        if not part and not probes and not issues and not regions:
+            part = detached(prefix, parse, choose)
         if not part and not probes and not issues:
             part = insertion(prefix, parse, choose)
         if part:
@@ -202,7 +215,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             report("SCOPE_NOT_COVERED", "composition", defer=True)
         return Decision(
             source,
-            opened.exists,
+            continuable,
             False,
             0,
             waits,
@@ -216,7 +229,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         return validate_slots(
             Decision(
                 source,
-                opened.exists,
+                continuable,
                 True,
                 1,
                 (),
@@ -237,7 +250,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if terminal and not issues and not result.exists and boundary != "?":
 
         def answer_decision(candidate):
-            d = Decision(source, opened.exists, True, 1, (), (), tuple(probes), answer=candidate)
+            d = Decision(source, continuable, True, 1, (), (), tuple(probes), answer=candidate)
             if len(tokens) == 1:
                 return d
             forms, arcs, root = relative_answer(prefix)
@@ -268,7 +281,10 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 probes.append(probe)
                 if answer not in (None, "0", "?"):
                     return answer_decision(candidates[int(answer) - 1])
-                report({None: "PROBE_NO_ANSWER", "0": "NO_RELATION", "?": "AMBIGUOUS"}[answer], probe)
+                report(
+                    {None: "PROBE_NO_ANSWER", "0": "NO_RELATION", "?": "AMBIGUOUS"}[answer],
+                    probe,
+                )
         if candidates and not issues:
             report("AMBIGUOUS" if len(candidates) > 1 else "NO_RELATION", "reply_to")
     if not result.exists:
@@ -300,7 +316,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         exclusions.extend(excluded(compiled, before, before, None))
     decision = Decision(
         source,
-        opened.exists,
+        continuable,
         result.exists,
         result.count,
         waits,

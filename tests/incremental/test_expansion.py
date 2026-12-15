@@ -27,7 +27,11 @@ def test_address_requires_confirmation_and_cannot_supply_subject():
         d = Driver(Choices(detached=answer)).process(text, Turn("s"))[-1].decision
         assert d.admissible == (answer == "1")
         if d.admissible:
-            assert {a.label: a.dependent for a in d.reading.arcs} == {"vocative": 0, "punct": 1, "nsubj": 2}
+            assert {a.label: a.dependent for a in d.reading.arcs} == {
+                "vocative": 0,
+                "punct": 1,
+                "nsubj": 2,
+            }
 
 
 def test_passive_separates_agent_and_patient_and_rejects_mismatch(tmp_path):
@@ -45,7 +49,9 @@ def test_passive_separates_agent_and_patient_and_rejects_mismatch(tmp_path):
     assert not Driver().process(text.replace("отправлено", "отправлены"), Turn("n"))[-1].decision.admissible
 
 
-def test_template_selection_is_invariant_to_alias_order_and_optional_slots(register_symbols):
+def test_template_selection_is_invariant_to_alias_order_and_optional_slots(
+    register_symbols,
+):
     from ah.core.operations import AHCore
     from tools.formalizer_v7_native_binding import fixture
     from tools.formalizer_component_fixture import with_full_composition
@@ -54,7 +60,10 @@ def test_template_selection_is_invariant_to_alias_order_and_optional_slots(regis
     core = AHCore()
     release = with_full_composition(fixture(core, "native_language")[0], core=core)
     register_symbols(core, release)
-    for lemma, roles, mode in [("спать", ["SUBJECT"], "STATE"), ("отправить", ["SUBJECT", "OBJECT"], "EVENT")]:
+    for lemma, roles, mode in [
+        ("спать", ["SUBJECT"], "STATE"),
+        ("отправить", ["SUBJECT", "OBJECT"], "EVENT"),
+    ]:
         mappings = snapshot(core.store, release, {"forms": [[lemma]]})
         for _ in range(2):
             mappings[lemma].reverse()
@@ -140,3 +149,42 @@ def test_questions_remain_open_without_role_fabrication():
         assert len(d.query.query.requested_roles) == gaps
         assert len(d.query.alternatives) == variants
     assert not driver.process("Книгу.", Turn("z", "b", "a"))[-1].decision.answer
+
+
+def test_open_expectations_match_complete_projection_under_reordering():
+    from itertools import permutations
+    from ah.incremental.compiler import compile_prefix
+    from ah.incremental.expectations import open_expectations, pending
+    from ah.incremental.incremental_solver import IncrementalSolver
+    from ah.incremental.prefix_pairs import PrefixPairs
+
+    for parts in (
+        ("дом", "друга", "у окна"),
+        ("в новом доме", "он", "читает"),
+        ("две книги", "она", "купила"),
+    ):
+        for order in permutations(parts):
+            prefix = PrefixPairs()
+            engine = IncrementalSolver()
+            for token in occurrences(" ".join(order)):
+                prefix.append(token)
+                full = compile_prefix(prefix).solve()
+                assert open_expectations(prefix, engine) == (
+                    full.exists,
+                    tuple(pending(prefix, full.supports())),
+                )
+
+
+def test_designation_requires_full_group_and_explicit_confirmation():
+    from ah.incremental.ir_compiler import FrontierGrammar
+    for name in ("Научный центр", "Новый центр"):
+        for reply in ("1", "2", "?"):
+            text = f"{name} (НЦ) работает."
+            step = Driver(Choices(designation=reply)).process(text, Turn("s"))[-1]
+            assert step.decision.admissible == (reply == "1")
+            if reply == "1":
+                evidence = FrontierGrammar(step).evidence()
+                assert list(evidence["mention_ranges"].values()) == [[0, len(name)]]
+                assert evidence["regions"][0]["members"] == (0, 1, 3)
+        text = f"{name} (ЦН) работает."
+        assert not Driver(Choices(designation="1")).process(text, Turn("s"))[-1].decision.admissible

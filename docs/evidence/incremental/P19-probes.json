@@ -1,0 +1,71 @@
+{
+  "attachment": {
+    "invalid": 1,
+    "rejected": 1,
+    "requests": 6,
+    "retries": 1,
+    "selected": 2,
+    "sites": 5,
+    "uncertain": 1
+  },
+  "completeness": {
+    "invalid": 1,
+    "rejected": 1,
+    "requests": 25,
+    "retries": 4,
+    "selected": 16,
+    "sites": 21,
+    "uncertain": 3
+  },
+  "designation": {
+    "requests": 6,
+    "retries": 0,
+    "selected": 4,
+    "sites": 6,
+    "uncertain": 2
+  },
+  "detached": {
+    "rejected": 1,
+    "requests": 4,
+    "retries": 0,
+    "selected": 2,
+    "sites": 4,
+    "uncertain": 1
+  },
+  "modality": {
+    "requests": 4,
+    "retries": 0,
+    "selected": 3,
+    "sites": 4,
+    "uncertain": 1
+  },
+  "morphology": {
+    "requests": 9,
+    "retries": 0,
+    "selected": 5,
+    "sites": 9,
+    "uncertain": 4
+  },
+  "role": {
+    "rejected": 2,
+    "requests": 8,
+    "retries": 0,
+    "selected": 5,
+    "sites": 8,
+    "uncertain": 1
+  },
+  "shared": {
+    "requests": 3,
+    "retries": 0,
+    "selected": 2,
+    "sites": 3,
+    "uncertain": 1
+  },
+  "source": {
+    "requests": 4,
+    "retries": 0,
+    "selected": 2,
+    "sites": 4,
+    "uncertain": 2
+  }
+}

@@ -16,6 +16,85 @@ from PySide6.QtWidgets import (
 from ah.incremental.morphology import analyzer
 
 LABELS = {
+    "nsubj:pass": "Подлежащее пассивной конструкции",
+    "passive": "Страдательный залог",
+    "property": "Свойство",
+    "vocative": "Обращение",
+    "punct": "Знак препинания",
+    "discourse": "Междометие",
+    "parataxis": "Вставка",
+    "flat": "Часть имени",
+    "compound": "Часть группы",
+    "cc": "Союз",
+    "conj": "Однородный член",
+    "designation": "Статус обозначения",
+    "abbreviation": "Сокращение",
+    "Explicit short name": "Подтверждённое сокращение",
+    "Different meaning": "Иное значение",
+    "relation": "Тип связи",
+    "structure": "Структура",
+    "group": "Группа",
+    "sense": "Значение",
+    "phrase": "Значение группы",
+    "source": "Источник",
+    "temporal": "Время",
+    "subject": "Подлежащее",
+    "scope": "Область действия",
+    "clause": "Связь частей",
+    "control": "Исполнитель действия",
+    "modality": "Модальность",
+    "shared": "Общая роль",
+    "detached": "Обособление",
+    "AND": "И",
+    "OR": "Или",
+    "IMPLIES": "Если … то",
+    "NOT": "Отрицание",
+    "BEFORE": "До",
+    "AFTER": "После",
+    "DURING": "Во время",
+    "POSSIBLE": "Возможность",
+    "NECESSARY": "Необходимость",
+    "INTENTION": "Намерение",
+    "PHASE": "Фаза действия",
+    "OTHER_DEPENDENT_ACTION": "Другое зависимое действие",
+    "CONTENT": "Переданное содержание",
+    "QUOTE": "Цитата",
+    "series": "Однородные члены",
+    "shared_object": "Общее дополнение",
+    "implicit_subject": "Неявное подлежащее",
+    "command": "Побуждение",
+    "conditional": "Условное наклонение",
+    "nominal_fragment": "Именной фрагмент",
+    "comparison": "Сравнение",
+    "participle": "Причастный оборот",
+    "converb": "Деепричастный оборот",
+    "relative": "Определительное придаточное",
+    "discontinuous": "Разрыв группы",
+    "CONTRAST": "Противопоставление",
+    "EXPLANATION": "Пояснение",
+    "CONDITION": "Условие",
+    "One group in one event": "Единая группа",
+    "Separate assertions": "Отдельные утверждения",
+    "Local object only": "Только при одном сказуемом",
+    "Shared object": "Общее дополнение",
+    "Independent address or interjection": "Обращение или междометие",
+    "Argument or separate assertion": "Участник или отдельное утверждение",
+    "Parenthetical comment": "Вводная конструкция",
+    "Clarification or argument": "Уточнение или участник",
+    "Apposition to the preceding noun": "Приложение к предыдущему существительному",
+    "Attributed content": "Переданное содержание",
+    "Other relation": "Другая связь",
+    "Subject omitted in context": "Подлежащее пропущено",
+    "Unspecified people": "Неопределённый круг лиц",
+    "Impersonal predication": "Безличная конструкция",
+    "Conjunction inside disjunction": "Сначала И, затем ИЛИ",
+    "Different scope": "Другая область действия",
+    "Literal composition without a registered phrase": "Буквальное сочетание слов",
+    "Main predicate": "Главное сказуемое",
+    "ATOM": "Утверждение",
+    "FORALL": "Для каждого",
+    "EXISTS": "Проверка факта",
+    "FILL_ROLE": "Запрос участника",
     "morphology": "морфология",
     "spelling": "написание",
     "role": "роль",
@@ -102,13 +181,69 @@ def reasons(decision):
 
 def localize(question, options):
     translations = (
+        (
+            "Does the same object also belong to the other predicate?",
+            "Относится ли дополнение к обоим сказуемым?",
+        ),
+        (
+            "Does the second clause give the content attributed to the first predicate?",
+            "Передаёт ли вторая часть содержание первой?",
+        ),
+        (
+            "Is this an assertion reporting the quoted content?",
+            "Сообщает ли говорящий о чужой реплике?",
+        ),
+        (
+            "Does the parenthesized abbreviation identify the preceding group?",
+            "В скобках указано сокращение предыдущей группы?",
+        ),
+        ("How does this group participate?", "Как участвуют однородные члены?"),
+        (
+            "How does the detached opening relate to the clause?",
+            "Какова роль обособленного начала?",
+        ),
+        (
+            "How does the enclosed group relate to the main clause?",
+            "Какова роль вставки?",
+        ),
+        (
+            "How is the first clause related to the second?",
+            "Как связаны части предложения?",
+        ),
+        (
+            "What does the finite verb express about the infinitive?",
+            "Что выражает глагол при инфинитиве?",
+        ),
+        ("What licenses the absent subject?", "Почему нет подлежащего?"),
+        ("Which subject controls the converb?", "Кто выполняет добавочное действие?"),
+        ("Who performs the infinitive action?", "Кто выполняет действие инфинитива?"),
+        (
+            "Which registered meaning fits this predicate?",
+            "Какое значение подходит сказуемому?",
+        ),
+        ("Which reading fits this whole phrase?", "Как понимать группу целиком?"),
+        ("Which structure includes ", "Какая структура включает "),
+        ("Which dependency links ", "Как связаны "),
+        (
+            "Which form fits the coordinated group?",
+            "Какая форма подходит однородному ряду?",
+        ),
+        (
+            "Which form fits the detached constituent?",
+            "Какая форма подходит обособленной части?",
+        ),
+        ("Which form fits the parenthetical?", "Какая форма подходит вставке?"),
+        ("Which form fits this construction?", "Какая форма подходит конструкции?"),
         ("Which spelling fits ", "Какое написание подходит для "),
         ("Which lemma fits ", "Какая начальная форма подходит для "),
         ("Which grammatical form fits ", "Какая грамматическая форма подходит для "),
         ("Which word governs ", "От какого слова зависит "),
         ("Which question does this reply answer?", "К какому вопросу относится ответ?"),
         ("Which predicate supplies the missing head?", "Какой предикат пропущен?"),
-        ("Which mention is explicitly identified by ", "К какому упоминанию относится "),
+        (
+            "Which mention is explicitly identified by ",
+            "К какому упоминанию относится ",
+        ),
         ("Which argument structure is expressed by ", "Достаточно ли дополнений у "),
         ("Which role does ", "Какую роль играет "),
     )
@@ -120,7 +255,10 @@ def localize(question, options):
     result = (
         result.replace(" play for ", " при ")
         .replace(" at ", " на позиции ")
-        .replace("Reject invalid government or incompatible case with 0.", "При нарушении управления выберите 0.")
+        .replace(
+            "Reject invalid government or incompatible case with 0.",
+            "При нарушении управления выберите 0.",
+        )
     )
     values = []
     for option in options:
@@ -133,7 +271,9 @@ def localize(question, options):
                 label(v.partition(" ")[0]) + v[len(v.partition(" ")[0]) :] for v in value.split(" / ")
             )
         values.append(
-            value.replace(" (animacy mismatch)", " (разная одушевлённость)").replace("; source excerpt: ", " · ")
+            value.replace(" (animacy mismatch)", " (разная одушевлённость)").replace(
+                "; source excerpt: ", " · "
+            )
         )
     return result, values
 
@@ -181,7 +321,10 @@ class Diagram(QGraphicsView):
                 0,
                 width,
                 62,
-                QPen(QColor("#65bbff" if i == index else "#344760"), 2 if i == index else 1),
+                QPen(
+                    QColor("#65bbff" if i == index else "#344760"),
+                    2 if i == index else 1,
+                ),
                 QBrush(QColor("#164a62" if root else "#1c2a3c")),
             )
             card.setData(0, i)
@@ -294,7 +437,11 @@ class Inspector(QWidget):
 
     def probes(self, step):
         decision = step.decision
-        return (*decision.probes, *self.references.get(decision.source, ())) if step.boundary else decision.probes
+        return (
+            (*decision.probes, *self.references.get(decision.source, ()))
+            if step.boundary
+            else decision.probes
+        )
 
     def render(self):
         n = self.slider.value()
@@ -325,7 +472,9 @@ class Inspector(QWidget):
             mark = "✓" if d.reading and d.reading.morphology[index] == f else "•"
             tags = analyzer().lat2cyr(",".join(sorted(f.grammemes))).replace(",", ", ")
             form = (f.correction + " → " if f.correction else "") + f.lemma
-            rows.append(f"{mark}  {form}   ·   {tags}" + ("   ·   прогноз" if f.source == "predicted" else ""))
+            rows.append(
+                f"{mark}  {form}   ·   {tags}" + ("   ·   прогноз" if f.source == "predicted" else "")
+            )
         if not d.reading:
             related = dict.fromkeys(
                 (a.head, a.dependent, a.label) for a in step.arcs if index in (a.head, a.dependent)
@@ -345,6 +494,26 @@ class Inspector(QWidget):
                     rows.append(
                         f"{step.tokens[arc.head].surface} → {step.tokens[arc.dependent].surface}   ·   {label(arc.label)}"
                     )
+        if d.scope:
+            def render_scope(branch):
+                if branch.root is not None:
+                    return step.tokens[branch.root].surface
+                return label(branch.operator) + " (" + ", ".join(map(render_scope, branch.children)) + ")"
+
+            rows.append("Структура · " + (render_scope(d.scope.tree) if d.scope.tree else label(d.scope.operator)))
+        for region in d.regions:
+            members = tuple(dict.fromkeys(region.members))
+            if index in members or region.head == index:
+                rows.append(label(region.kind) + " · " + " ".join(step.tokens[i].surface for i in members))
+        if d.query:
+            rows.append(
+                "Вопрос · "
+                + (
+                    "выбор между вариантами"
+                    if d.query.alternatives
+                    else label(d.query.query.query_mode.value)
+                )
+            )
         for probe in self.probes(step):
             q, opts = localize(probe.question, probe.options)
             reply = probe.responses[-1]
@@ -354,6 +523,12 @@ class Inspector(QWidget):
                 else {"?": "Неясно", "0": "Ни один"}.get(reply, "Нет ответа")
             )
             rows.extend(["", q, "Выбор · " + choice])
+            if probe.span[0] <= token.start < probe.span[1]:
+                rows.append("Основания · " + ", ".join(label(g) for g in probe.grounds if len(g)<60))
+                if reply in map(str, range(1,len(opts)+1)):
+                    rows.extend("× " + opt for j,opt in enumerate(opts,1) if j != int(reply))
+            if "→" in probe.effect:
+                rows.append("Осталось разборов · " + probe.effect)
             if choice == "Нет ответа":
                 rows.append("Получено · " + repr(reply[:160]))
         self.details.setPlainText("\n".join(rows))

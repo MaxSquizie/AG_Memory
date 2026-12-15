@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from .compiler import Reading, compile_prefix
 from .groups import Region, project, delimit
-from .prefix_pairs import finite
+from .prefix_pairs import Arc, finite
 from .scopes import Scope, marker
 
 
@@ -22,6 +22,7 @@ def nested(prefix, parse, choose, regions):
     forms = {}
     leaves = []
     pending = []
+    series = []
 
     def conj(i, lemma):
         return marker(domains[i], lemma, "CONJ")
@@ -63,7 +64,9 @@ def nested(prefix, parse, choose, regions):
                     i
                     for i in range(lo, mid)
                     if any(
-                        n.pos == "NOUN" and n.number == v.number and (n.number == "plur" or n.gender == v.gender)
+                        n.pos == "NOUN"
+                        and n.number == v.number
+                        and (n.number == "plur" or n.gender == v.gender)
                         for n in domains[i]
                         for v in domains[right]
                         if v.lemma == "который"
@@ -117,10 +120,22 @@ def nested(prefix, parse, choose, regions):
                 op = "MIXED"
             return join(op, mid, lo, mid, mid + 1, hi)
         ids = tuple(range(lo, hi))
-        local = project(prefix, ids)
+        omitted = set()
+        for i in range(lo + 1, hi - 1):
+            link = conj(i, "и")
+            if not link or i - 1 in omitted:
+                continue
+            adverbs = [
+                tuple(f for f in domains[j] if f.pos == "ADVB" and not f.correction) for j in (i - 1, i + 1)
+            ]
+            if adverbs[0] and len(adverbs[1]) == 1:
+                series.append((i, link, adverbs[1][0]))
+                omitted.update((i, i + 1))
+        kept = tuple(i for i in ids if i not in omitted)
+        local = project(prefix, kept)
         if not compile_prefix(local, closed=True).solve().exists:
             return
-        leaves.append(ids)
+        leaves.append(kept)
         return Branch("ATOM", ids, root=len(leaves) - 1)
 
     def join(op, mid, l, r, a, b):
@@ -149,6 +164,18 @@ def nested(prefix, parse, choose, regions):
         forms.update(assigned)
         roots.append(root)
         arcs.extend(edges)
+    for i, link, right in series:
+        left = forms[i - 1]
+        if left.pos != "ADVB" or not any(a.dependent == i - 1 and a.label == "advmod" for a in arcs):
+            return
+        forms[i], forms[i + 1] = link, right
+        arcs.extend(
+            (
+                Arc(i - 1, i, "cc", left, link, "series"),
+                Arc(i - 1, i + 1, "conj", left, right, "series"),
+            )
+        )
+        regions.append(Region("series", (i - 1, i, i + 1), i - 1))
     if len(forms) != len(tokens):
         return
 
@@ -163,9 +190,15 @@ def nested(prefix, parse, choose, regions):
             return
         if op in {"LINK", "TEMPORAL", "MIXED"}:
             slot, options = {
-                "LINK": ("clause", ("AND", "BEFORE", "AFTER", "DURING", "CAUSE", "EXPLANATION")),
+                "LINK": (
+                    "clause",
+                    ("AND", "BEFORE", "AFTER", "DURING", "CAUSE", "EXPLANATION"),
+                ),
                 "TEMPORAL": ("temporal", ("BEFORE", "AFTER", "DURING", "CONDITION")),
-                "MIXED": ("scope", ("Conjunction inside disjunction", "Different scope")),
+                "MIXED": (
+                    "scope",
+                    ("Conjunction inside disjunction", "Different scope"),
+                ),
             }[op]
             answer = choose(i, i, slot, "How is the first clause related to the second?", options)
             if answer is None:
@@ -180,7 +213,16 @@ def nested(prefix, parse, choose, regions):
                 return
             op = "OR" if op == "MIXED" else options[answer]
         regions.append(Region(op, node.anchors, i, evidence=(left.root, right.root)))
-        if op not in {"AND", "OR", "IMPLIES", "BEFORE", "AFTER", "DURING", "CONTENT", "QUOTE"}:
+        if op not in {
+            "AND",
+            "OR",
+            "IMPLIES",
+            "BEFORE",
+            "AFTER",
+            "DURING",
+            "CONTENT",
+            "QUOTE",
+        }:
             return
         if op in {"CONTENT", "QUOTE"}:
             if left.root is None or any(a.label == "obj" and a.head == left.root for a in arcs):

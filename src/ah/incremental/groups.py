@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from .prefix_pairs import PrefixPairs, Arc
+from .morphology import Morph
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,15 +26,19 @@ def ranges(tokens, members):
 
 
 def unit_members(reading, index):
+    return connected_members(reading.arcs, index)
+
+
+def connected_members(arcs, index):
     members = {index}
     while True:
         previous = len(members)
         members.update(
             a.dependent
-            for a in reading.arcs
+            for a in arcs
             if a.head in members
             and (
-                a.label in {"amod", "nmod", "nummod", "flat", "compound","conj","cc"}
+                a.label in {"amod", "nmod", "nummod", "flat", "compound", "conj", "cc"}
                 or (a.label == "case" and a.head != index)
             )
         )
@@ -73,7 +78,9 @@ def detached(prefix, parse, choose):
     if split > begin:
         head = split - 1
         nominal = tuple(
-            f for f in prefix.domains[head] if f.pos == "NOUN" and f.case in {"nomn", "voct"} and not f.correction
+            f
+            for f in prefix.domains[head]
+            if f.pos == "NOUN" and f.case in {"nomn", "voct"} and not f.correction
         )
         if not nominal:
             return
@@ -132,7 +139,9 @@ def insertion(prefix, parse, choose):
     left, right = commas
     if not left or right <= left + 1 or right == len(tokens) - 1:
         return
-    if any(f.pos == "VERB" and not f.correction for domain in prefix.domains[left + 1 : right] for f in domain):
+    if any(
+        f.pos == "VERB" and not f.correction for domain in prefix.domains[left + 1 : right] for f in domain
+    ):
         return
     indices = (*range(left), *range(right + 1, len(tokens)))
     parsed = parse(indices)
@@ -149,7 +158,11 @@ def insertion(prefix, parse, choose):
     if matches:
         options.append("Apposition to the preceding noun")
     selected = choose(
-        left + 1, right - 1, "group", "How does the enclosed group relate to the main clause?", tuple(options)
+        left + 1,
+        right - 1,
+        "group",
+        "How does the enclosed group relate to the main clause?",
+        tuple(options),
     )
     if selected != 0:
         return
@@ -173,6 +186,74 @@ def insertion(prefix, parse, choose):
             return
         forms[i] = choices[index]
         arcs.append(
-            Arc(root, i, "punct" if i in (left, right) else "parataxis", forms[root], forms[i], "detached")
+            Arc(
+                root,
+                i,
+                "punct" if i in (left, right) else "parataxis",
+                forms[root],
+                forms[i],
+                "detached",
+            )
+        )
+    return forms, tuple(arcs), root
+
+
+def abbreviation(prefix, parse, choose, regions):
+    tokens = prefix.tokens
+    pairs = [
+        i for i in range(2, len(tokens) - 2) if tokens[i].surface == "(" and tokens[i + 2].surface == ")"
+    ]
+    if len(pairs) != 1:
+        return
+    (i,) = pairs
+    name = tokens[i + 1].surface
+    if not name.isalpha() or not name.isupper() or not 2 <= len(name) <= i:
+        return
+    members = tuple(range(i - len(name), i))
+    if "".join(tokens[j].surface[0].upper() for j in members) != name:
+        return
+    indices = (*range(i), *range(i + 3, len(tokens)))
+    parsed = parse(indices)
+    if not parsed:
+        return
+    forms, edges, root = parsed
+    hosts = [
+        a.dependent
+        for a in edges
+        if a.head == root
+        and a.label in {"nsubj", "obj", "iobj"}
+        and connected_members(edges, a.dependent) == members
+    ]
+    if len(hosts) != 1:
+        return
+    (host,) = hosts
+    regions.append(Region("abbreviation", (*members, i + 1), host, evidence=(name,)))
+    if (
+        choose(
+            members[0],
+            i + 2,
+            "designation",
+            "Does the parenthesized abbreviation identify the preceding group?",
+            ("Explicit short name", "Different meaning"),
+        )
+        != 0
+    ):
+        return
+    arcs = list(edges)
+    for j in range(i, i + 3):
+        forms[j] = (
+            Morph(lemma=tokens[j].surface, pos=None, source="notation")
+            if j == i + 1
+            else prefix.domains[j][0]
+        )
+        arcs.append(
+            Arc(
+                root,
+                j,
+                "parataxis" if j == i + 1 else "punct",
+                forms[root],
+                forms[j],
+                "detached",
+            )
         )
     return forms, tuple(arcs), root

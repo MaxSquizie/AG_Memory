@@ -28,11 +28,38 @@ def compatible(form, features):
     )
 
 
+def abbreviation_matches(store, row, name, snapshots):
+    binding = store.ledger.data["bindings"].get(row.get("memory_binding_ref", row.get("binding_ref")))
+    if not binding:
+        return False
+    snapshot = snapshots.input_snapshot(*row["source_tag"]) or {}
+    evidence = snapshot.get("frontier_evidence", {})
+    span = evidence.get("mention_ranges", {}).get(binding.get("mention_ref"))
+    if not span:
+        return False
+    offset = evidence["source"][1]
+    tokens = evidence["tokens"]
+    for region in evidence.get("regions", ()):
+        if region["kind"] != "abbreviation" or tuple(region["evidence"]) != (name,):
+            continue
+        members = region["members"][:-1]
+        if list(span) == [
+            tokens[members[0]][1] - offset,
+            tokens[members[-1]][2] - offset,
+        ]:
+            return True
+    return False
+
+
 class WorkingSet:
     def __init__(self, store, release, ignition, run_id, sources):
         self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
         if any(
-            len(tag) != 2 or not isinstance(tag[0], str) or not tag[0] or type(tag[1]) is not int or tag[1] < 1
+            len(tag) != 2
+            or not isinstance(tag[0], str)
+            or not tag[0]
+            or type(tag[1]) is not int
+            or tag[1] < 1
             for tag in self.sources
         ):
             raise ValueError("COREF_SOURCE_INVALID")
@@ -43,7 +70,10 @@ class WorkingSet:
         start, end = step.decision.source[1:]
         state = t0(text[start:end])
         t1(state, preserve_variants=True, shared_form_expansion=False)
-        state.observation = {"structural_contract": "incremental", "coreference_sources": self.sources}
+        state.observation = {
+            "structural_contract": "incremental",
+            "coreference_sources": self.sources,
+        }
         token = state.evidence[index]
         form = step.decision.reading.morphology[index]
         request = {
@@ -58,6 +88,12 @@ class WorkingSet:
         }
         result = self.reader.read(state, request)
         choices = []
+        name = step.tokens[index].surface
+        snapshots = None
+        if form.pos == "NOUN" and name.isupper() and len(name) > 1 and not form.correction:
+            from ah.formalizer.run_binding import InterpretationRunBinding
+
+            snapshots = InterpretationRunBinding(self.reader.store._journal)
         for row in result["rows"]:
             kind = row.get("reference_kind", "ENTITY")
             if kind == "EVENT" and not (
@@ -77,10 +113,14 @@ class WorkingSet:
                 for s in supports
             ):
                 continue
+            if snapshots and not abbreviation_matches(self.reader.store, row, name, snapshots):
+                continue
             variants = [f for f in row["features"] or [{}] if compatible(form, f)]
             if not variants:
                 continue
-            soft = bool(form.animacy and all(f.get("animacy") and f["animacy"] != form.animacy for f in variants))
+            soft = bool(
+                form.animacy and all(f.get("animacy") and f["animacy"] != form.animacy for f in variants)
+            )
             roles = sorted(
                 {
                     role
@@ -92,7 +132,17 @@ class WorkingSet:
                 }
             )
             address = f"{kind} {','.join(roles)} {row.get('memory_anchor_range', ())} v{row['source_tag'][1]}"
-            choices.append(ReferenceChoice(index, row["entity_ref"], supports, row["label"], soft, kind, address))
+            choices.append(
+                ReferenceChoice(
+                    index,
+                    row["entity_ref"],
+                    supports,
+                    row["label"],
+                    soft,
+                    kind,
+                    address,
+                )
+            )
         return tuple(choices), tuple(state.context_reads)
 
     def resolve(self, step, text, index, selector):
@@ -114,7 +164,12 @@ class WorkingSet:
             labels,
             slot="reference",
             offset=step.decision.source[1],
-            grounds=("live_support", "attention", "agreement"),
+            grounds=(
+                "live_support",
+                "attention",
+                "agreement",
+                *(digest([c.target, c.supports]) for c in choices),
+            ),
         )
         if answer in (None, "0", "?"):
             return (), receipts, probe

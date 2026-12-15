@@ -29,6 +29,74 @@ def pending(prefix, supports):
                 yield Expectation(i, "control", "1", "attachment")
         if forms and all(f.pos == "VERB" and f.transitivity == "tran" for f in forms):
             if not any(
-                object_of(value, i) for j in range(len(prefix.domains)) for value in supports.get(("head", j), ())
+                object_of(value, i)
+                for j in range(len(prefix.domains))
+                for value in supports.get(("head", j), ())
             ):
                 yield Expectation(i, "transitivity", "2", "obj", blocks_frontier=False)
+
+
+def open_expectations(prefix, engine):
+    from dataclasses import fields
+    from .compiler import compile_prefix
+    from .separators import SolverMetrics
+
+    metrics = engine.last_metrics = SolverMetrics()
+    if not all(prefix.domains):
+        return False, tuple(pending(prefix, {}))
+    compiled = compile_prefix(prefix)
+
+    def witness(candidate):
+        arc = candidate.arc
+        left, right = sorted((arc.head, arc.dependent))
+        domains = dict(compiled.domains)
+        for i in range(len(prefix.domains)):
+            if i == arc.dependent:
+                domains["head", i] = (candidate,)
+            elif not left < i < right or arc.label != "nmod":
+                domains["head", i] = (Anchor.PENDING,)
+        marker = candidate.marker or (arc if arc.label in {"case", "nummod"} else None)
+        if marker:
+            domains["head", marker.dependent] = (Attachment(marker),)
+            for i in range(marker.dependent + 1, marker.head):
+                options = tuple(
+                    c
+                    for c in compiled.domains["head", i]
+                    if isinstance(c, Attachment)
+                    and c.arc.label == "amod"
+                    and c.arc.head == marker.head
+                    and c.arc.head_reading == marker.head_reading
+                )
+                if not options or i == arc.head:
+                    return False
+                domains["head", i] = options
+        result = engine.solve(domains, compiled.factors)
+        for field in fields(metrics):
+            a, b = getattr(metrics, field.name), getattr(result.metrics, field.name)
+            setattr(
+                metrics,
+                field.name,
+                max(a, b) if field.name == "induced_width" else a + b,
+            )
+        return result.exists
+
+    supports = {}
+    for i in range(len(prefix.domains)):
+        choices = compiled.domains["head", i]
+        values = {Anchor.PENDING}
+        complex_choices = []
+        for candidate in choices:
+            if isinstance(candidate, Attachment) and (
+                candidate.marker or candidate.arc.label in {"case", "nummod", "nmod"}
+            ):
+                complex_choices.append(candidate)
+            else:
+                values.add(candidate)
+        if len(values) == 1:
+            for candidate in complex_choices:
+                if witness(candidate):
+                    values.add(candidate)
+                    break
+        supports["head", i] = values
+    engine.last_metrics = metrics
+    return True, tuple(pending(prefix, supports))

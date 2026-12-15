@@ -4,14 +4,25 @@ from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import MorphProvider
 from ah.formalizer.selection_protocol import ProtocolError, load_decision_schema
 from ah.formalizer.state import ResourceProvenance
-from ah.formalizer.tp_proposer import Hypothesis, StructureProposalReply, TEdge, TNode, validate_structure_reply
+from ah.formalizer.tp_proposer import (
+    Hypothesis,
+    StructureProposalReply,
+    TEdge,
+    TNode,
+    validate_structure_reply,
+)
 from ah.formalizer.v7_pipeline import interpret_full
 
 from .driver import Step
 from .groups import unit_members
 
 
-ROLES = {"nsubj:pass": "OBJECT", "nsubj": "SUBJECT", "obj": "OBJECT", "iobj": "RECIPIENT"}
+ROLES = {
+    "nsubj:pass": "OBJECT",
+    "nsubj": "SUBJECT",
+    "obj": "OBJECT",
+    "iobj": "RECIPIENT",
+}
 
 
 def mention_ranges(step):
@@ -26,7 +37,10 @@ def mention_ranges(step):
             continue
         tokens = [step.tokens[i] for i in indices]
         refs = [f"tok:{t.start - offset}:{t.end - offset}" for t in tokens]
-        result["mention:" + digest(refs)] = [tokens[0].start - offset, tokens[-1].end - offset]
+        result["mention:" + digest(refs)] = [
+            tokens[0].start - offset,
+            tokens[-1].end - offset,
+        ]
     return result
 
 
@@ -85,11 +99,16 @@ class FrontierGrammar:
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
             "roles": list(decision.roles),
             **({"mention_ranges": ranges} if (ranges := mention_ranges(self.step)) else {}),
-            "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],
+            "forms": [
+                [f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology
+            ],
             "arcs": [[a.head, a.label, a.dependent, a.rule] for a in reading.arcs],
             "probes": [asdict(p) for p in decision.probes] + [asdict(p) for _, _, p in self.senses],
             **(
-                {"senses": {k: sid for k, sid, _ in self.senses}, "sense_order": [k for k, _, _ in self.senses]}
+                {
+                    "senses": {k: sid for k, sid, _ in self.senses},
+                    "sense_order": [k for k, _, _ in self.senses],
+                }
                 if self.senses
                 else {}
             ),
@@ -102,12 +121,21 @@ class FrontierGrammar:
             parent, child = state.frames
             host = state.evidence[self.relative_host].token_id
             parent.semantic["nominal_args"] = [
-                {"frame_ref": child.frame_id, "host_token_ref": host, "host_role": "OBJECT"}
+                {
+                    "frame_ref": child.frame_id,
+                    "host_token_ref": host,
+                    "host_role": "OBJECT",
+                }
             ]
             internalize([child], child=child, parent=parent)
-            parent.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[: self.relative_host + 1]]
+            parent.semantic["owned_token_refs"] = [
+                t.token_id for t in state.evidence[: self.relative_host + 1]
+            ]
             ground = state.observation["dialogue_ground"]
-            child.semantic["speaker_context"] = {"user_ref": ground["speaker"], "self_ref": ground["addressee"]}
+            child.semantic["speaker_context"] = {
+                "user_ref": ground["speaker"],
+                "self_ref": ground["addressee"],
+            }
             child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host :]]
 
         for token, form in zip(state.evidence, self.step.decision.reading.morphology):
@@ -150,9 +178,19 @@ class FrontierGrammar:
         bindings = {}
         for ev, token, form in zip(state.evidence, self.step.tokens, reading.morphology, strict=True):
             offset = self.step.decision.source[1]
-            if (ev.span, ev.start + offset, ev.end + offset) != (token.surface, token.start, token.end):
+            if (ev.span, ev.start + offset, ev.end + offset) != (
+                token.surface,
+                token.start,
+                token.end,
+            ):
                 raise ProtocolError("TOKEN_ALIGNMENT")
             variants = ev.variants
+            if form.source == "notation" and any(
+                z.kind == "abbreviation" and z.members[-1] == len(ids) and z.evidence == (token.surface,)
+                for z in self.step.decision.regions
+            ):
+                ids.append(ev.token_id)
+                continue
             if form.source == "predicted" and ev.is_oov() and not form.correction:
                 if form.pos not in {"NOUN", None} or len(ids) in reading.roots:
                     raise ProtocolError("UNVERIFIED_MORPHOLOGY")
@@ -212,10 +250,17 @@ class FrontierGrammar:
             predicate = unit("PREDICATE", root)
             body = predicate
             for arc in reading.arcs:
-                if arc.head != root or arc.label in {"amod", "cop", "discourse", "vocative", "punct", "parataxis"}:
+                if arc.head != root or arc.label in {
+                    "amod",
+                    "cop",
+                    "discourse",
+                    "vocative",
+                    "punct",
+                    "parataxis",
+                }:
                     continue
                 if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent) == "TIME":
-                    time = node("TIME", arc.dependent)
+                    time = node("TIME", *unit_members(reading, arc.dependent))
                     edges.append(TEdge("TIME_SCOPE", predicate, time))
                 elif arc.dependent in dict(self.step.decision.roles):
                     edges.append(
@@ -229,7 +274,14 @@ class FrontierGrammar:
                 elif arc.label == "neg":
                     body = operator("NOT", (arc.dependent,), (body,))
                 else:
-                    edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
+                    edges.append(
+                        TEdge(
+                            "ARGUMENT",
+                            predicate,
+                            entity(arc.dependent),
+                            ROLES[arc.label],
+                        )
+                    )
             parts.append(body)
         if any(
             a.head not in reading.roots
@@ -333,7 +385,12 @@ def commit_frontier(
     typed = {}
     assigned = set()
     for index, entity, supports in references:
-        if index < 0 or index >= len(step.tokens) or not supports or not set(supports) <= store.ledger.paths():
+        if (
+            index < 0
+            or index >= len(step.tokens)
+            or not supports
+            or not set(supports) <= store.ledger.paths()
+        ):
             raise ValueError("REFERENCE_UNKNOWN")
         token = step.tokens[index]
         ref = f"tok:{token.start - start}:{token.end - start}"
@@ -341,7 +398,12 @@ def commit_frontier(
             a.dependent == index and a.label in ROLES for a in step.decision.reading.arcs
         ):
             raise ValueError("INVALID_MENTION")
-        if not store.has_uid(entity) or store._store.kind_of(entity).value not in {"M", "K", "N", "G"}:
+        if not store.has_uid(entity) or store._store.kind_of(entity).value not in {
+            "M",
+            "K",
+            "N",
+            "G",
+        }:
             raise ValueError("INVALID_ENTITY")
         kind = store._store.kind_of(entity).value
         if kind != "M":
@@ -361,7 +423,9 @@ def commit_frontier(
                 p["slot"] == "reference"
                 and tuple(p["span"]) == (token.start, token.end)
                 and p["responses"][-1].isdigit()
-                and int(p["responses"][-1]) > 0
+                and 0 < int(p["responses"][-1]) <= len(p["options"])
+                and len(p["grounds"]) == 3 + len(p["options"])
+                and p["grounds"][2 + int(p["responses"][-1])] == digest([entity, supports])
                 for p in reference_probes
             ):
                 raise ValueError("REFERENCE_UNKNOWN")
@@ -439,7 +503,10 @@ def commit_answer(driver, step, store, binding, release, selector):
     question_source = expectation.turn.source
     _, question_text, prior = driver.history[question_source]
     turn, answer_text, current = driver.history[answer.source[0]]
-    addressed = turn.reply_to == question_source and turn.reply_span in (None, expectation.span)
+    addressed = turn.reply_to == question_source and turn.reply_span in (
+        None,
+        expectation.span,
+    )
     if step not in current or not (any(p.slot == "dialogue" for p in answer.probes) or addressed):
         raise ValueError("ANSWER_UNGROUNDED")
     (original,) = (
@@ -455,7 +522,9 @@ def commit_answer(driver, step, store, binding, release, selector):
     reading = original.decision.reading
     (role,) = expectation.query.requested_roles
     (gap,) = (
-        a for a in reading.arcs if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что", "кто"}
+        a
+        for a in reading.arcs
+        if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что", "кто"}
     )
     q0, q1 = expectation.span
     _, a0, a1 = answer.source
@@ -464,7 +533,12 @@ def commit_answer(driver, step, store, binding, release, selector):
     offset = q1 - q0 + 1 - a0
     tokens += tuple(Occurrence(t.surface, t.start + offset, t.end + offset) for t in step.tokens)
     arcs = tuple(
-        replace(a, dependent=len(original.tokens), dependent_reading=form, rule="addressed_reply")
+        replace(
+            a,
+            dependent=len(original.tokens),
+            dependent_reading=form,
+            rule="addressed_reply",
+        )
         if a == gap
         else a
         for a in reading.arcs
@@ -482,11 +556,18 @@ def commit_answer(driver, step, store, binding, release, selector):
         arcs += tuple(
             replace(a, head=a.head + relative_host, dependent=a.dependent + relative_host) for a in children
         )
-        resolved = Reading((*reading.morphology, *forms), arcs, (*reading.roots, root + relative_host), ())
+        resolved = Reading(
+            (*reading.morphology, *forms),
+            arcs,
+            (*reading.roots, root + relative_host),
+            (),
+        )
     else:
         resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
     composite = replace(
-        step, tokens=tokens, decision=replace(answer, reading=resolved, source=(turn.source, 0, len(source)))
+        step,
+        tokens=tokens,
+        decision=replace(answer, reading=resolved, source=(turn.source, 0, len(source))),
     )
     if relative_host is not None:
         roles = tuple((idx + relative_host, role) for idx, role in answer.roles)
@@ -551,7 +632,9 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
         raise ValueError("SOURCE_CHANGED")
     text = " ".join(pieces)
     composite = replace(
-        step, tokens=recovery.tokens, decision=replace(d, source=(source, 0, len(text)), reading=recovery.reading)
+        step,
+        tokens=recovery.tokens,
+        decision=replace(d, source=(source, 0, len(text)), reading=recovery.reading),
     )
     release.validate_store(store._store)
     return interpret_full(
