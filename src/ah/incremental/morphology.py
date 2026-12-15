@@ -1,12 +1,18 @@
+import re
 from dataclasses import dataclass
+from functools import lru_cache
 
-from ah.russian_grammar.lexical_parts import attested, opaque_abbreviation
+from pymorphy3 import MorphAnalyzer
+
+from ah.russian_grammar.dictionary_search import indexed_candidates
 from ah.russian_grammar.morphology import FEATURES, Morphology, from_tag
 from ah.russian_grammar.parser import Occurrence
-from ah.russian_grammar.prepositions import FORMS, TOKEN
-from ah.russian_grammar.probe import MAX_WORD_CHOICES
-from ah.russian_grammar.recovery import spelling_sites
-from ah.russian_grammar.rules import dictionary, known_forms, unaccented
+from ah.russian_grammar.prepositions import TOKEN
+
+
+@lru_cache(maxsize=1)
+def analyzer():
+    return MorphAnalyzer()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -18,7 +24,7 @@ class Morph(Morphology):
 
     @property
     def opaque(self) -> bool:
-        return self.source == "capitalization"
+        return "Fixd" in self.grammemes and "Abbr" in self.grammemes
 
 
 def occurrences(text: str) -> tuple[Occurrence, ...]:
@@ -29,40 +35,39 @@ def occurrences(text: str) -> tuple[Occurrence, ...]:
     return tokens[:end]
 
 
-def _readings(surface: str, correction: str | None = None):
-    known = known_forms(surface)
-    direct = set(attested(surface))
-    spelling = unaccented(surface).casefold()
-    forms = []
-    for lemma, tag in known:
-        if (lemma, tag) in direct:
-            source = "dictionary"
-        elif lemma == surface and opaque_abbreviation(surface):
-            source = "capitalization"
-        else:
-            source = "lexicon"
-        forms.append((lemma, tag, source))
-    if not known:
-        forms.extend((parse.normal_form, parse.tag, "predicted")
-                     for parse in dictionary().parse(surface) if not parse.is_known)
-    if spelling in FORMS and not any(tag.POS == "PREP" for _, tag, _ in forms):
-        forms.append((FORMS[spelling], dictionary().TagClass("PREP"), "lexicon"))
-    for lemma, tag, source in forms:
-        form = from_tag(tag)
-        values = {feature: getattr(form, feature) for feature in FEATURES}
-        if form.pos == "NOUN" or (form.pos == "NPRO" and form.case == "nomn" and not form.person):
-            values["person"] = "3per"
-        if form.pos == "PREP":
-            lemma = FORMS.get(spelling, lemma)
-        yield Morph(lemma=lemma, grammemes=frozenset(map(str, tag.grammemes)), source=source,
-                    correction=correction, **values)
+@lru_cache(maxsize=8192)
+def _readings(surface):
+    engine = analyzer()
+    surface = re.sub("[\\u0301\\u0341]", "", surface)
+    variants = [(surface, None)]
+    if surface.isalpha() and not engine.word_is_known(surface):
+        variants.extend(
+            (word, word) for word in indexed_candidates(engine, surface, max_distance=1, limit=float("inf"))
+        )
+    readings = []
+    for spelling, correction in variants:
+        parses = engine.parse(spelling)
+
+        short = len(spelling) == 1 and spelling.islower()
+        full = [p for p in parses if "Init" not in p.tag and not (short and "Abbr" in p.tag)]
+        for parsed in full or parses:
+            if correction and not parsed.is_known:
+                continue
+            form = from_tag(parsed.tag)
+            values = {feature: getattr(form, feature) for feature in FEATURES}
+            if form.pos == "NOUN" or (form.pos == "NPRO" and form.case == "nomn" and not form.person):
+                values["person"] = "3per"
+            readings.append(
+                Morph(
+                    lemma=parsed.normal_form,
+                    grammemes=frozenset(map(str, parsed.tag.grammemes)),
+                    source="dictionary" if parsed.is_known else "predicted",
+                    correction=correction,
+                    **values,
+                )
+            )
+    return tuple(dict.fromkeys(readings))
 
 
 def lexical_readings(token: Occurrence) -> tuple[Morph, ...]:
-    corrections = next((options for _, options in spelling_sites(
-        (token,), budget=128, limit=MAX_WORD_CHOICES - 1
-    )), ())
-    readings = list(_readings(token.surface))
-    for correction in corrections:
-        readings.extend(_readings(correction, correction))
-    return tuple(dict.fromkeys(readings))
+    return _readings(token.surface)

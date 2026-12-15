@@ -91,8 +91,6 @@ def _slot(value: Head) -> tuple | None:
         arc = value.arc
         if arc.label in {"nsubj", "obj", "iobj", "case"}:
             return arc.head, arc.label
-        if arc.rule == "bare_government":
-            return arc.head, arc.rule, arc.dependent_reading.case
     return None
 
 

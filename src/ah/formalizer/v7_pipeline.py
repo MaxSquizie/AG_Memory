@@ -142,6 +142,9 @@ def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts
     frozen=binding.input_snapshot(obs,version)
     # Pin the search-budget contract in the durable input. Old runs retain
     # their observation-wide budget on replay; no silent contract migration.
+    if grammar is not None:
+        observation["memory_templates"] = (frozen["memory_templates"] if frozen and "memory_templates" in frozen
+            else grammar.memory_templates(store._store,release))
     if frozen is not None:
         if 'syntax_budget_scope' in frozen:
             observation['syntax_budget_scope'] = frozen['syntax_budget_scope']

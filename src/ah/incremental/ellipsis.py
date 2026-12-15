@@ -4,7 +4,6 @@ from ah.russian_grammar.parser import Occurrence
 
 from .compiler import Reading
 from .diagnostics import issue
-from .expectations import requirements
 from .prefix_pairs import PrefixPairs, finite
 from .probes import ask
 from .scopes import clause
@@ -55,7 +54,7 @@ def recover(prefix, decision, turn, text, history, selector):
                 pieces.append((source, token.start, token.end))
                 local.append(Occurrence(token.surface, offset, offset + len(token.surface)), domain)
                 offset += len(token.surface) + 1
-            parsed = clause(local, (0, 1, 2), *requirements())
+            parsed = clause(local, (0, 1, 2))
             if not parsed:
                 continue
             forms, arcs, head = parsed

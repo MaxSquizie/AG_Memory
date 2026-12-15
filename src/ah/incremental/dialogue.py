@@ -65,14 +65,13 @@ def question(turn, tokens, reading):
 
 
 def relative_answer(prefix):
-    from .expectations import requirements
     from .scopes import clause
 
     if len(prefix.tokens) < 4 or prefix.tokens[1].surface != ",":
         return None
     if len(prefix.domains[1]) != 1:
         return None
-    parsed = clause(prefix, [0, *range(3, len(prefix.tokens))], *requirements())
+    parsed = clause(prefix, [0, *range(3, len(prefix.tokens))])
     if not parsed:
         return None
     forms, arcs, root = parsed

@@ -13,8 +13,14 @@ class Probe:
 
 
 def ask(selector, source, span, text, question, options):
-    lines = [text, question, *(f"{i}. {item}" for i, item in enumerate(options, 1)),
-             "0. None of these", "?. Unclear", "Reply with one option number or ?."]
+    lines = [
+        text,
+        question,
+        *(f"{i}. {item}" for i, item in enumerate(options, 1)),
+        "0. None of these",
+        "?. Unclear",
+        "Reply with one option number or ?.",
+    ]
     responses = []
     for _ in range(2):
         choose = getattr(type(selector), "select_options", None)
@@ -38,4 +44,27 @@ def attachment_site(tokens, supports):
         if len(heads) > 1:
             options = tuple(f"{tokens[i].surface} [{tokens[i].start},{tokens[i].end})" for i in heads)
             return key, token, heads, options
+    return None
+
+
+def morphology_site(tokens, supports, *, lemmas):
+    for index, token in enumerate(tokens):
+        key = "morph", index
+        forms = supports[key]
+        if len(forms) < 2:
+            continue
+        grouped = {}
+        for form in forms:
+            category = f"{form.lemma} ({form.pos})"
+            if not lemmas:
+                category = f"{form.lemma} ({', '.join(sorted(form.grammemes))})"
+            if form.correction:
+                category = f"{form.correction} → {category}"
+            grouped.setdefault(category, []).append(form)
+        if len(grouped) < 2:
+            continue
+        options = tuple(sorted(grouped))
+        kind = "lemma" if lemmas else "grammatical form"
+        question = f"Which {kind} fits «{token.surface}» [{token.start},{token.end})?"
+        return key, token, [grouped[o] for o in options], question, options
     return None

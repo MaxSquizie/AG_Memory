@@ -56,7 +56,7 @@ def test_invalid_or_failed_frontier_never_partially_commits(tmp_path):
     assert len(store.ledger.f_visible()) == 1
 
 
-def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
+def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path, complete_clause, register_symbols):
     from ah.core import AHCore
     from ah.core.journal import JournalChannel
     from ah.formalizer.ah_adapter import AHStoreAdapter
@@ -73,6 +73,7 @@ def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
                 ("READ", "читать", "VERB", [role("SUBJECT")]),
             ],
         )
+        register_symbols(core, release)
         journal = JournalChannel(tmp_path / str(index))
         store = AHStoreAdapter(core.store, journal, core)
         binding = InterpretationRunBinding(journal)
@@ -80,7 +81,7 @@ def test_instantiation_uses_membership_at_event_time_not_arrival(tmp_path):
             ("rule", "Каждый студент читает.", event),
             ("member", "Иван — студент.", membership),
         ):
-            step = Driver().process(text, Turn(source, event_point=point))[-1]
+            step = complete_clause().process(text, Turn(source, event_point=point))[-1]
             _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
             assert report.applied
         before = store.ledger.f_visible()
@@ -129,7 +130,11 @@ def test_relative_event_time_is_local_to_answer(tmp_path):
         {k: m[k] for k in ("kind", "version", "schema_version", "entries", "dependency_versions")}
     )
     release, _ = sign_test_release(m)
-    d = Driver()
+    class TimeRole:
+        def select_options(self,text,question,options):
+            return str(options.index("TIME")+1)
+
+    d = Driver(TimeRole())
     d.process("Что ты читал?", Turn("q", "A", "B"))
     unanchored = d.process("Книгу, которую Иван вчера купил.", Turn("u","B","A",reply_to="q"))[-1]
     state, rejected = commit_answer(d,unanchored,store,binding,release,NativeSelector())

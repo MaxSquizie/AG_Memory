@@ -24,6 +24,9 @@ class Step:
     pair_checks: int = 0
     reading_checks: int = 0
     metrics: tuple[SolverMetrics, ...] = ()
+    speaker: str | None = None
+    addressee: str | None = None
+    time_anchor: str | None = None
 
 
 class Driver:
@@ -54,7 +57,7 @@ class Driver:
                 decision = recover(prefix, decision, turn, text, (*previous, *steps), self.selector)
             steps.append(Step(prefix.tokens, boundary, decision, turn.event_point, turn.scope,
                               prefix.domains, prefix.arcs, prefix.pair_checks, prefix.reading_checks,
-                              (opened.last_metrics, closed.last_metrics)))
+                              (opened.last_metrics, closed.last_metrics), turn.speaker, turn.addressee, turn.time_anchor))
             if decision.query:
                 questions[decision.source] = decision.query
             if decision.answer and decision.admissible:

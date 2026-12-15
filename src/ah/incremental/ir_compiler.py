@@ -18,18 +18,32 @@ class FrontierGrammar:
     step: Step
     relative_host: int | None = None
 
+    def spellings(self):
+        return {i:f.correction for i,f in enumerate(self.step.decision.reading.morphology) if f.correction}
+
+    def memory_templates(self,store,release):
+        from .templates import snapshot
+        return snapshot(store,release,self.evidence())
+
     def evidence(self):
         decision = self.step.decision
         reading = decision.reading
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
-        if any(a.label not in ROLES and a.label != "neg" and not (self.relative_host is not None and a.label == "advmod") for a in reading.arcs):
+        def supported(a):
+            if a.label == "case":
+                return a.head in dict(decision.roles)
+            if a.label in {"obl","advmod"}:
+                return a.dependent in dict(decision.roles)
+            return a.label in ROLES or a.label=="neg"
+        if not all(map(supported,reading.arcs)):
             raise ValueError("SCOPE_NOT_COVERED")
         return {
             "source": list(decision.source),
             "event_point": self.step.event_point,
             "scope": asdict(decision.scope) if decision.scope else None,
             "tokens": [[t.surface, t.start, t.end] for t in self.step.tokens],
+            "roles": list(decision.roles),
             "forms": [[f.lemma, f.pos, sorted(f.grammemes), f.source, f.correction] for f in reading.morphology],
             "arcs": [[a.head, a.label, a.dependent, a.rule] for a in reading.arcs],
             "probes": [asdict(p) for p in decision.probes],
@@ -47,7 +61,7 @@ class FrontierGrammar:
             child.semantic["owned_token_refs"] = [t.token_id for t in state.evidence[self.relative_host:]]
 
         for token, form in zip(state.evidence, self.step.decision.reading.morphology):
-            if form.pos != "NPRO" or form.person not in {"3per", None} or form.lemma not in {"он", "она", "оно", "они"}:
+            if form.pos != "NPRO" or "3per" not in form.grammemes:
                 continue
             if token.token_id in state.observation.get("entity_bindings", {}):
                 continue
@@ -62,6 +76,10 @@ class FrontierGrammar:
                     "rule_ids": ["ADR1_UNRESOLVED_PRONOUN"], "resource_sha256": release.sha256,
                 }
                 state.diag("NO_ANTECEDENT", token.token_id)
+
+    def finish(self, state, release, selector):
+        from .semantics import finish
+        return finish(state, release, selector)
 
     def __call__(self, state, release, request):
         evidence = self.evidence()
@@ -80,7 +98,11 @@ class FrontierGrammar:
             matches = [v for v in ev.variants if v.lemma == form.lemma and v.pos == form.pos
                        and (not form.case or MorphProvider._CASE_MAP.get(form.case) in v.cases)
                        and (not form.number or v.number == form.number)
-                       and (not form.gender or v.gender == form.gender)]
+                       and (not form.gender or v.gender == form.gender)
+                       and v.features.issubset(form.grammemes)
+                       and (not form.transitivity or form.transitivity in v.features)
+                       and (not form.tense or MorphProvider._TENSE.get(form.tense)==v.tense)
+                       and (not form.mood or MorphProvider._MOOD.get(form.mood)==v.mood)]
             if len(matches) != 1:
                 raise ProtocolError("MORPHOLOGY_UNRESOLVED")
             ids.append(ev.token_id)
@@ -111,15 +133,17 @@ class FrontierGrammar:
             for arc in reading.arcs:
                 if arc.head != root:
                     continue
-                if arc.label == "advmod":
+                if arc.label == "advmod" and dict(self.step.decision.roles).get(arc.dependent)=="TIME":
                     time = node("TIME", arc.dependent)
                     edges.append(TEdge("TIME_SCOPE", predicate, time))
+                elif arc.dependent in dict(self.step.decision.roles):
+                    edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), dict(self.step.decision.roles)[arc.dependent]))
                 elif arc.label == "neg":
                     body = operator("NOT", (arc.dependent,), (body,))
                 else:
                     edges.append(TEdge("ARGUMENT", predicate, entity(arc.dependent), ROLES[arc.label]))
             parts.append(body)
-        if any(a.head not in reading.roots for a in reading.arcs):
+        if any(a.head not in reading.roots and a.label != "case" for a in reading.arcs):
             raise ProtocolError("UNSUPPORTED_NESTING")
         body = parts[0] if len(parts) == 1 or self.relative_host is not None else operator(scope.operator, scope.markers, parts)
         if scope and scope.binder is not None:
@@ -178,6 +202,8 @@ def commit_frontier(step, text, store, binding, release, selector, *, version=1,
                           morph=morph, version=version, grammar=grammar,
                           raw_input={"source_id": source, "range": [start, end],
                                      **revision, "context_receipts": list(reads), "reference_probes": list(reference_probes),
+                                     "time_anchor":step.time_anchor,
+                                     "context_snapshot": {"user_ref":step.speaker,"self_ref":step.addressee},
                                      "discourse_scope": step.discourse_scope,
                                      "entity_bindings": bindings, "entity_binding_grounds": grounds})
 
@@ -200,7 +226,7 @@ def commit_answer(driver, step, store, binding, release, selector):
         s.decision.query and s.decision.query.span == expectation.span and s.decision.query.query == expectation.query))
     reading = original.decision.reading
     role, = expectation.query.requested_roles
-    gap, = (a for a in reading.arcs if ROLES[a.label] == role.value and a.dependent_reading.lemma in {"что", "кто"})
+    gap, = (a for a in reading.arcs if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что","кто"})
     q0, q1 = expectation.span
     _, a0, a1 = answer.source
     source = question_text[q0:q1] + "\n" + answer_text[a0:a1]
@@ -224,6 +250,9 @@ def commit_answer(driver, step, store, binding, release, selector):
         resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
     composite = replace(step, tokens=tokens, decision=replace(answer, reading=resolved,
                         source=(turn.source, 0, len(source))))
+    if relative_host is not None:
+        roles=tuple((idx+relative_host,role) for idx,role in answer.roles)
+        composite=replace(composite,decision=replace(composite.decision,roles=roles))
     grammar = FrontierGrammar(composite, relative_host)
     release.validate_store(store._store)
     return interpret_full(source, load_decision_schema(), selector, store, binding, release=release,
@@ -253,5 +282,6 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     return interpret_full(text, load_decision_schema(), selector, store, binding, release=release,
                           grammar=FrontierGrammar(composite), raw_input={
                               "source_id": source, "range": [start, end], "discourse_scope": step.discourse_scope,
+                              "context_snapshot":{"user_ref":step.speaker,"self_ref":step.addressee},
                               "ellipsis_ground": {"antecedent": list(recovery.antecedent),
                                                   "fragments": [list(p) for p in recovery.fragments]}})

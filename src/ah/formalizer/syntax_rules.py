@@ -519,15 +519,20 @@ def _identity(match, state):
     return 'syntax:' + digest([match.rule['rule_id'], match.window, {name: [state.evidence[i].token_id, _plain_variant(v)] for name, (i, v) in match.assignment.items()}])
 
 
-def run_srl(state, release, morph):
+def populate_variants(state,morph,spellings=None):
     from .pipeline import MorphProvider
     provider = morph or MorphProvider()
     state.morphology_manifest=(provider.provenance() if callable(getattr(provider,'provenance',None)) else
         {'provider':type(provider).__module__+'.'+type(provider).__qualname__,
          'authority':'DECLARED_SOURCE_ADAPTER','provider_version':getattr(provider,'version',None)})
-    for token in state.evidence:
+    for index,token in enumerate(state.evidence):
         from .morph_evidence import partition
-        token.variants = partition(token, provider.analyze(token.span))
+        spelling = spellings.get(index,token.span) if spellings else token.span
+        token.variants = partition(token, provider.analyze(spelling))
+
+
+def run_srl(state, release, morph):
+    populate_variants(state,morph)
     try:
         found = enumerate_matches(state, release.entries('SyntaxRules'), 'SRL', release.entries('ProposalPolicy')[0], release)
     except SearchLimit as exc:

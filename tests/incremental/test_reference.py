@@ -12,7 +12,7 @@ from ah.ignition import IgnitionEngine
 from tools.formalizer_v7_test_support import NativeSelector, native_fixture, sign_test_release
 
 
-def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_path):
+def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_path, complete_clause):
     store, binding, release = native_fixture(tmp_path / "ledger")
     manifest = deepcopy(release.manifest)
     policy = {"window_size": 128, "hard_features": ["gender", "number"], "ranking_criteria": ["EXPLICIT_REF"],
@@ -25,7 +25,7 @@ def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_
         ("kind", "version", "schema_version", "entries", "dependency_versions")})
     release, _ = sign_test_release(manifest)
     source = "Иван спит."
-    step = Driver().process(source, Turn("old"))[-1]
+    step = complete_clause().process(source, Turn("old"))[-1]
     _, report = commit_frontier(step, source, store, binding, release, NativeSelector())
     entity = store.ledger.data["nodes"][report.node_refs[0]]["actants"]["SUBJECT"]
     tags = [[f"other:{i}", 1] for i in range(128)]
@@ -37,7 +37,7 @@ def test_addressed_read_past_128_is_replayable_and_does_not_decide_identity(tmp_
     ignition = IgnitionEngine(store._core, IgnitionSettings(event_transfer=0, plasticity=PlasticitySettings(enabled=False)), WorkspaceSettings(.02))
     ignition.seed(store._core.ref(entity), .8)
     text = "Он читает."
-    target = Driver().process(text, Turn("target"))[-1]
+    target = complete_clause().process(text, Turn("target"))[-1]
     parent = WorkingSet(store, release, ignition, "attention", tags)
     origin = parent.reader
     parent.reader = origin.fork("reading")

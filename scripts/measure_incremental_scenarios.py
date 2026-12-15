@@ -17,16 +17,16 @@ CASES = [
     ("Иван не пришёл.", "NEG", ""),
     ("Иван читает книгу.", "ATOM", ""),
     ("Книгу читает Иван.", "ATOM", ""),
-    ("Иван положил", "END_OF_TEXT", ""),
+    ("Иван положил", "DEFER", "2"),
     ("Иван положил книгу", "ATOM", ""),
     ("Иван положил книгу на", "END_OF_TEXT", ""),
     ("Иван положил книгу на стол.", "AMBIGUOUS", "?"),
     ("Иван положил книгу на стол.", "NO_ALTERNATIVE", "0"),
     ("Иван положил книгу на стол.", "PROBE_NO_ANSWER", "99"),
-    ("Иван положил книгу на стол.", "SCOPE_NOT_COVERED", "1"),
+    ("Иван положил книгу на стол.", "ATOM", ("1", "LOCATION")),
     ("Иван положил книгу на стол.", "SCOPE_NOT_COVERED", "2"),
     ("Иван читает книгу. А Мария — журнал.", "ELLIPSIS", ""),
-    ("Иван читает. А Мария пишет.", "FULL", ""),
+    ("Иван читает. А Мария пишет.", "FULL", ("1", "1")),
     ("Иван любит свою мать. Мария — тоже.", "DEFER", "?"),
     ("Если Иван придёт, Мария обрадуется. А Пётр — тоже.", "DEFER", "?"),
     ("Что ты читал?", "QUERY", ""),
@@ -43,7 +43,13 @@ CASES = [
 
 def run(index, text, expected, reply, directory):
     selector = Mock()
-    selector.select.return_value = reply
+    replies = iter(reply if isinstance(reply,tuple) else (reply,reply))
+    def respond(prompt):
+        answer = next(replies)
+        if answer.isdigit() or answer=="?":
+            return answer
+        return next(line.split(".")[0] for line in prompt.splitlines() if line.endswith(". "+answer))
+    selector.select.side_effect = respond
     driver = Driver(selector if reply else None)
     store, binding, release = native_fixture(directory / str(index))
     tracemalloc.reset_peak()
@@ -131,7 +137,7 @@ def run(index, text, expected, reply, directory):
     errors = []
     if any(not s.boundary and s.decision.admissible for s in steps):
         errors.append("premature")
-    if selector.select.call_count != (2 if reply == "99" else int(bool(reply))):
+    if selector.select.call_count != (len(reply) if isinstance(reply,tuple) else 2 if reply == "99" else int(bool(reply))):
         errors.append("probe_count")
     if result:
         for word, i, j in result["evidence"]["tokens"]:
@@ -146,12 +152,12 @@ def run(index, text, expected, reply, directory):
             errors.append("support")
     elif store.ledger.f_visible():
         errors.append("unexpected_write")
-    if any(e.closes_on == "obj" for s in steps for e in s.decision.expectations):
-        if not any(
-            s.decision.expectations and s.tokens[-1].surface.lower() == "положил"
-            for s in steps
-        ):
-            errors.append("valency")
+    for step in steps:
+        for wait in step.decision.expectations:
+            if wait.closes_on == "obj" and (wait.blocks_frontier or not all(
+                f.transitivity == "tran" for f in step.domains[wait.token]
+            )):
+                errors.append("valency")
     return dict(
         text=text,
         expected=expected,

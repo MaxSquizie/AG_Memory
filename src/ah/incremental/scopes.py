@@ -3,7 +3,6 @@ from dataclasses import dataclass, replace
 from ah.russian_grammar.rules import attribute_agrees
 
 from .compiler import Reading, compile_prefix
-from .expectations import constrain
 from .prefix_pairs import Arc, PrefixPairs, finite
 
 
@@ -22,11 +21,11 @@ def marker(forms, lemma, pos):
     return next(iter(matches)) if len(matches) == 1 else None
 
 
-def clause(prefix, indices, keys, version):
+def clause(prefix, indices):
     local = PrefixPairs()
     for i in indices:
         local.append(prefix.tokens[i], prefix.domains[i])
-    compiled = constrain(compile_prefix(local, closed=True), keys, version)
+    compiled = compile_prefix(local, closed=True)
     solved = compiled.solve()
     if solved.count != 1:
         return None
@@ -35,11 +34,11 @@ def clause(prefix, indices, keys, version):
     return dict(zip(indices, reading.morphology)), arcs, indices[reading.roots[0]]
 
 
-def compose(prefix, keys, version):
+def compose(prefix):
     domains = prefix.domains
     conjunction = marker(domains[0], "а", "CONJ")
     if conjunction and any(any(finite(v) for v in group) for group in domains[1:]):
-        part = clause(prefix, list(range(1, len(domains))), keys, version)
+        part = clause(prefix, list(range(1, len(domains))))
         if part:
             local, edges, root = part
             if any(a.label == "nsubj" for a in edges):
@@ -91,7 +90,7 @@ def compose(prefix, keys, version):
             return None
         if roots and operator == "AND" and subject is not None and all(finite(v) for v in domains[start]):
             indices.insert(0, subject)
-        part = clause(prefix, indices, keys, version)
+        part = clause(prefix, indices)
         if part is None:
             return None
         local, edges, root = part

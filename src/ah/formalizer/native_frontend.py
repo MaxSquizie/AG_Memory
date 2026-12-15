@@ -286,7 +286,7 @@ def _grammar_frames(state,release,selector=None,grammar=None):
     source=tuple(e.token_id for e in state.evidence)
     request=StructureProposalRequest('syntax:'+state.source_uid,'',source,allowed_node_kinds=frozenset({'PREDICATE','ENTITY','BOUND_VAR','TIME','WH','COUNT_REQUEST','NUMERAL',*OPERATORS}),
         allowed_edge_kinds=frozenset({'ARGUMENT','OPERAND','ATTITUDE','BIND','TIME_SCOPE','QUERY_SLOT'}),allowed_role_ids=frozenset(x['role_id'] for x in release.entries('RoleRegistry')),
-        max_nodes=p['max_nodes'],max_edges=p['max_edges'],max_depth=p['max_depth'],required_operators=_required_operators(state,release))
+        max_nodes=p['max_nodes'],max_edges=p['max_edges'],max_depth=p['max_depth'],required_operators=_required_operators(state,release) if grammar is None else ())
     try:
         provider = propose_graphs if grammar is None else grammar
         hypotheses,provenance,morph_bindings=provider(state,release,request)
@@ -665,10 +665,20 @@ def _run_native(text,selector,release,observation,morph=None,context_reader=None
     state.resource_snapshot={'snapshot_id':release.sha256,'release_version':release.manifest['version']}
     state.context_facts=tuple(observation.get('context_facts',()))
     for diagnostic in observation.get('rx_diagnostics',()): state.diag(diagnostic,'bounded optional experience retrieval')
-    run_srl(state,release,morph)
+    if grammar is None:
+        run_srl(state,release,morph)
+    else:
+        from .syntax_rules import populate_variants
+        populate_variants(state,morph,grammar.spellings())
     t1(state,morph=morph,preserve_variants=True,shared_form_expansion=False)
     from .regions import build_regions, reference_goal
     state.region_forest=build_regions(text,state.evidence,state.source_uid)
+    if grammar is not None:
+        if observation.get('clarification_generation'):
+            raise ValueError('INCREMENTAL_CLARIFICATION_UNSUPPORTED')
+        state.frames=_grammar_frames(state,release,grammar=grammar)
+        grammar.bind_mentions(state,release)
+        return grammar.finish(state,release,selector)
     from .probe_windows import configure, enter as enter_probe_window
     configure(state,selector,release)
     from .composition_session import session
@@ -758,12 +768,8 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
             state.clarification_candidates.remove(row)
     else:
         region_mode=observation.get('structural_contract')=='region_probes'
-        state.frames=_grammar_frames(state,release,selector if region_mode else None,grammar)
-        if grammar is not None:
-            grammar.bind_mentions(state, release)
+        state.frames=_grammar_frames(state,release,selector if region_mode else None)
         for frame in state.frames:
-            if grammar is not None and observation['frontier_evidence'].get('event_point') is not None:
-                frame.semantic['explicit_region'] = {'kind': 'POINT', 'point': observation['frontier_evidence']['event_point']}
             if any(a<frame.source_range[1] and frame.source_range[0]<b for a,b in
                    (scope['header_range'] for scope in state.document_scopes)):
                 frame.semantic['structural_rejection']='DOCUMENT_HEADER_NOT_EVENT'

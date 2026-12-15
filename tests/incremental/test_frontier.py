@@ -3,7 +3,6 @@ from unittest.mock import Mock
 
 import pytest
 
-from ah.incremental import frontier
 from ah.incremental.diagnostics import CODES, issue
 from ah.incremental.driver import Driver, Turn
 
@@ -12,7 +11,7 @@ def test_completion_is_reversible_until_boundary_and_attachment_requires_evidenc
     text = "Иван положил книгу на стол"
     driver = Driver()
     steps = driver.process(text, Turn("s"))
-    assert [s.decision.complete for s in steps] == [False, False, True, False, True, True]
+    assert [s.decision.complete for s in steps] == [False, True, True, False, True, True]
     assert all(s.decision.continuable and not s.decision.admissible for s in steps)
     assert [tuple(e.closes_on for e in s.decision.expectations) for s in steps[:4]] == [
         ("attachment",), ("obj",), (), ("case",)]
@@ -20,8 +19,13 @@ def test_completion_is_reversible_until_boundary_and_attachment_requires_evidenc
     for index in (1, 3):
         prefix = text[:steps[index].tokens[-1].end]
         terminal = driver.process(prefix, Turn(str(index)))[-1].decision
-        assert terminal.issues[0].subcode == "END_OF_TEXT" and not terminal.admissible
-        assert steps[index].decision.issues[0].subcode == "PENDING_CONTROL"
+        assert not terminal.admissible
+        if index==3:
+            assert terminal.issues[0].subcode=="END_OF_TEXT"
+            assert steps[index].decision.issues[0].subcode=="PENDING_CONTROL"
+        else:
+            assert terminal.issues[0].subcode=="SLOT_UNDECIDED"
+            assert not steps[index].decision.admissible
     alternatives = set()
     for response, code in (("1", None), ("2", None), ("?", "AMBIGUOUS"), ("0", "NO_ALTERNATIVE"),
                            ("1.", "PROBE_NO_ANSWER")):
@@ -30,7 +34,7 @@ def test_completion_is_reversible_until_boundary_and_attachment_requires_evidenc
         driver = Driver(selector)
         result = driver.process(text, Turn("s"))[-1].decision
         assert driver.process(text, Turn("s"))[-1].decision is result
-        assert selector.select.call_count == (2 if response == "1." else 1)
+        assert selector.select.call_count == (2 if response in {"1.","1"} else 1)
         if code:
             assert not result.admissible and code in (result.issues[0].code, result.issues[0].subcode)
         else:
@@ -58,17 +62,18 @@ def test_questions_require_address_participants_and_scope_and_keep_all_answers()
         driver.process("Фильм.", replace(turn, source="first"))
 
 
-def test_boundary_preserves_negation_and_never_licenses_missing_frame(monkeypatch):
+def test_boundary_preserves_negation_and_never_licenses_missing_frame():
     steps = Driver().process("Иван спит. Иван не пришёл", Turn("s"))
     positive, negative = [s.decision for s in steps if s.boundary]
     assert positive.admissible and negative.admissible
     assert negative.source[1] > positive.source[2]
     assert [a.label for a in negative.reading.arcs].count("neg") == 1
-    for error, code in ((OSError(), "FRAME_MISSING"), (ValueError(), "SLOT_UNDECIDED")):
-        monkeypatch.setattr(frontier, "requirements", Mock(side_effect=error))
-        result = Driver().process("Иван положил.", Turn("s"))[-1].decision
-        assert not result.admissible and result.issues[0].subcode == code
-        assert result.issues[0].disposition == "DEFER"
+    for response, code in (("2","SCOPE_NOT_COVERED"), ("?","AMBIGUOUS"), ("0","NO_ALTERNATIVE")):
+        selector = Mock()
+        selector.select.return_value = response
+        result = Driver(selector).process("Иван положил.", Turn("s"))[-1].decision
+        assert not result.admissible and code in (result.issues[0].code,result.issues[0].subcode)
+    assert not Driver().process("Иван положил.", Turn("s"))[-1].decision.admissible
     for parent, children in CODES.items():
         for name in children or {parent}:
             diagnostic = issue(name, ("s", 0, 1), "rule")

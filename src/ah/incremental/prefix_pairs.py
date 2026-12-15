@@ -2,7 +2,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import product
 
-from ah.russian_grammar.case_arguments import _lexicon
 from ah.russian_grammar.morphology import CASE_EQUIVALENTS
 from ah.russian_grammar.parser import Occurrence
 from ah.russian_grammar.prepositions import GOVERNMENT
@@ -39,12 +38,10 @@ def relations(head: Morph, dependent: Morph):
         if dependent.pos in NOMINAL:
             if dependent.case == "nomn" and subject_agrees(dependent, head):
                 yield "nsubj", "subject_agreement"
-            government, roles = _lexicon()
-            if dependent.case in government.get(head.lemma, ()):
-                role = roles.get((head.lemma, dependent.case))
-                yield {"object": "obj", "recipient": "iobj"}.get(role, "obl"), "bare_government"
-            elif dependent.case in {"accs", "acc2"} and head.transitivity == "tran":
+            if dependent.case in {"accs", "acc2"} and head.transitivity == "tran":
                 yield "obj", "direct_object"
+            if dependent.case in {"datv", "ablt"} and "Af-p" not in dependent.grammemes:
+                yield "obl", "oblique_case"
             if dependent.case in PP_CASES:
                 yield "obl", "pp"
     if head.pos in NOMINAL:

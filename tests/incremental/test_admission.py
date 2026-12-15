@@ -12,17 +12,18 @@ from ah.incremental.ir_compiler import commit_frontier
 from tools.formalizer_v7_test_support import NativeSelector, native_fixture, role, test_release as release_for
 
 
-def test_conflict_masks_all_matching_paths_only_until_addressed_resolution(tmp_path):
+def test_conflict_masks_all_matching_paths_only_until_addressed_resolution(tmp_path, complete_clause, register_symbols):
     path = tmp_path / "ledger"
     core = AHCore()
     release = release_for(core, [(key, lemma, "VERB", [role("SUBJECT")], "STATE", meaning)
                                  for key, lemma, meaning in (("READ", "читать", "Read a text"), ("SLEEP", "спать", "Be asleep"), ("WALK", "гулять", "Take a walk"))])
+    register_symbols(core, release)
     journal = JournalChannel(path)
     store = IncrementalStore(core.store, journal, core)
     binding = InterpretationRunBinding(journal)
 
     def commit(source, text, grounds=(), point=None):
-        step = Driver().process(text, Turn(source, event_point=point))[-1]
+        step = complete_clause().process(text, Turn(source, event_point=point))[-1]
         refs = ((0, person, grounds),) if grounds else ()
         return commit_frontier(step, text, store, binding, release, NativeSelector(), references=refs)[1]
 
@@ -57,10 +58,10 @@ def test_conflict_masks_all_matching_paths_only_until_addressed_resolution(tmp_p
     assert first[0] in store.ledger.paths()
 
 
-def test_completion_requires_licensed_source_and_keeps_old_node(tmp_path):
+def test_completion_requires_licensed_source_and_keeps_old_node(tmp_path, complete_clause):
     store, binding, release = native_fixture(tmp_path / "ledger")
     text = "Иван читает."
-    step = Driver().process(text, Turn("s", scope="room"))[-1]
+    step = complete_clause().process(text, Turn("s", scope="room"))[-1]
     _, first = commit_frontier(step, text, store, binding, release, NativeSelector())
     uid, = first.node_refs
     support, = store.ledger.paths()
