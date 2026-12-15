@@ -23,6 +23,7 @@ def nested(prefix, parse, choose, regions):
     leaves = []
     pending = []
     series = []
+    binders = {}
 
     def conj(i, lemma):
         return marker(domains[i], lemma, "CONJ")
@@ -74,6 +75,36 @@ def nested(prefix, parse, choose, regions):
                 )
                 regions.append(Region("relative", tuple(range(right, hi)), right, evidence=hosts))
                 return
+            if tokens[mid].surface == "," and any(right <= j < hi for j in heads):
+                polar = tuple(j for j in range(right, hi) if marker(domains[j], "ли", "PRCL"))
+                wh = any(
+                    not v.correction
+                    and (
+                        v.pos == "NPRO"
+                        and v.lemma == "кто"
+                        or "Ques" in v.grammemes
+                        and not conj(right, "когда")
+                        and not conj(right, "что")
+                        or v.pos == "ADJF"
+                        and v.lemma == "какой"
+                    )
+                    for v in domains[right]
+                )
+                if conj(right, "что") and not any(
+                    a.label == "nsubj" and right < a.dependent < hi and right < a.head < hi
+                    for a in prefix.arcs
+                ):
+                    wh = True
+                if polar or wh:
+                    regions.append(
+                        Region(
+                            "indirect_question",
+                            tuple(range(right, hi)),
+                            polar[0] if polar else right,
+                            evidence=("EXISTS" if polar else "FILL_ROLE", lo, mid),
+                        )
+                    )
+                    return
             if conj(right, "что"):
                 forms[right] = conj(right, "что")
                 return join("CONTENT", right, lo, mid, right + 1, hi)
@@ -121,6 +152,12 @@ def nested(prefix, parse, choose, regions):
             return join(op, mid, lo, mid, mid + 1, hi)
         ids = tuple(range(lo, hi))
         omitted = set()
+        quant = lo + int(bool(marker(domains[lo], "не", "PRCL")))
+        if quant < hi and any(
+            v.lemma == "каждый" and v.pos == "ADJF" and not v.correction for v in domains[quant]
+        ):
+            binders[len(leaves)] = (quant, lo)
+            omitted.update(range(lo, quant + 1))
         for i in range(lo + 1, hi - 1):
             link = conj(i, "и")
             if not link or i - 1 in omitted:
@@ -154,13 +191,36 @@ def nested(prefix, parse, choose, regions):
         return
     roots = []
     arcs = []
-    for ids in leaves:
+    for n, ids in enumerate(leaves):
         part = parse(ids)
         if not part:
             return
         assigned, edges, root = part
         if not any(a.label == "nsubj" for a in edges):
             return
+        if n in binders:
+            from ah.russian_grammar.rules import attribute_agrees
+
+            quant, begin = binders[n]
+            target = quant + 1
+            if (
+                not any(a.label == "nsubj" and a.dependent == target for a in edges)
+                or assigned[target].pos != "NOUN"
+            ):
+                return
+            variants = [
+                v
+                for v in domains[quant]
+                if v.lemma == "каждый"
+                and v.pos == "ADJF"
+                and not v.correction
+                and attribute_agrees(v, assigned[target])
+            ]
+            if len(variants) != 1:
+                return
+            (forms[quant],) = variants
+            if begin < quant:
+                forms[begin] = marker(domains[begin], "не", "PRCL")
         forms.update(assigned)
         roots.append(root)
         arcs.extend(edges)
@@ -182,7 +242,13 @@ def nested(prefix, parse, choose, regions):
     def resolve(node):
         op = node.operator
         if op == "ATOM":
-            return Branch(op, node.anchors, root=roots[node.root])
+            body = Branch(op, node.anchors, root=roots[node.root])
+            if node.root in binders:
+                quant, begin = binders[node.root]
+                body = Branch("FORALL", (quant,), (body,))
+                if begin < quant:
+                    body = Branch("NOT", (begin,), (body,))
+            return body
         i = node.anchors[0]
         left = resolve(node.children[0])
         right = resolve(node.children[1])
@@ -194,7 +260,11 @@ def nested(prefix, parse, choose, regions):
                     "clause",
                     ("AND", "BEFORE", "AFTER", "DURING", "CAUSE", "EXPLANATION"),
                 ),
-                "TEMPORAL": ("temporal", ("BEFORE", "AFTER", "DURING", "CONDITION")),
+                "TEMPORAL": (
+                    "temporal",
+                    ("BEFORE", "AFTER", "DURING", "CONDITION")
+                    + (("indirect_question",) if conj(i, "когда") else ()),
+                ),
                 "MIXED": (
                     "scope",
                     ("Conjunction inside disjunction", "Different scope"),

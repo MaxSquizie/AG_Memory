@@ -289,6 +289,15 @@ class FrontierGrammar:
             for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
+
+        def universal(binder, subject, body):
+            variable = node("BOUND_VAR", binder)
+            edges.append(TEdge("BIND", variable, entity(subject)))
+            restriction = node("PREDICATE", subject)
+            edges.append(TEdge("ARGUMENT", restriction, entity(subject), "SUBJECT"))
+            implication = operator("IMPLIES", (binder,), (restriction, body))
+            return operator("FORALL", (binder,), (variable, implication))
+
         if scope and scope.tree:
             by_root = dict(zip(reading.roots, parts, strict=True))
 
@@ -296,6 +305,9 @@ class FrontierGrammar:
                 if tree.operator == "ATOM":
                     return by_root[tree.root]
                 children = tuple(emit(child) for child in tree.children)
+                if tree.operator == "FORALL":
+                    (binder,) = tree.anchors
+                    return universal(binder, binder + 1, children[0])
                 if tree.operator in {"CONTENT", "QUOTE"}:
                     parent, child = children
                     if nodes[parent].kind != "PREDICATE":
@@ -314,12 +326,7 @@ class FrontierGrammar:
         if scope and scope.operator in {"POSSIBLE", "NECESSARY"}:
             body = operator(scope.operator, scope.markers, (body,))
         if scope and scope.binder is not None:
-            variable = node("BOUND_VAR", scope.binder)
-            edges.append(TEdge("BIND", variable, entity(scope.subject)))
-            restriction = node("PREDICATE", scope.subject)
-            edges.append(TEdge("ARGUMENT", restriction, entity(scope.subject), "SUBJECT"))
-            implication = operator("IMPLIES", (scope.binder,), (restriction, body))
-            quantified = operator("FORALL", (scope.binder,), (variable, implication))
+            quantified = universal(scope.binder, scope.subject, body)
             if scope.negation is not None:
                 operator("NOT", (scope.negation,), (quantified,))
         hid = "incremental:" + digest(evidence)

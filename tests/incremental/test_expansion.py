@@ -177,6 +177,7 @@ def test_open_expectations_match_complete_projection_under_reordering():
 
 def test_designation_requires_full_group_and_explicit_confirmation():
     from ah.incremental.ir_compiler import FrontierGrammar
+
     for name in ("Научный центр", "Новый центр"):
         for reply in ("1", "2", "?"):
             text = f"{name} (НЦ) работает."
@@ -188,3 +189,31 @@ def test_designation_requires_full_group_and_explicit_confirmation():
                 assert evidence["regions"][0]["members"] == (0, 1, 3)
         text = f"{name} (ЦН) работает."
         assert not Driver(Choices(designation="1")).process(text, Turn("s"))[-1].decision.admissible
+
+
+def test_embedded_questions_cannot_be_promoted_to_conjunction():
+    for clause in ("кто работает", "работает ли врач", "где работает врач", "что случилось"):
+        step = Driver(Choices(clause="1", completeness="1", role="1")).process(
+            "Он спросил, " + clause + ".", Turn("s")
+        )[-1]
+        assert not step.decision.admissible
+        assert step.decision.regions[0].kind == "indirect_question"
+        assert not step.decision.probes
+
+
+def test_nested_quantifier_keeps_negation_inside_consequent(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    text = "Если Иван спит, не каждый студент работает."
+    step = Driver().process(text, Turn("s"))[-1]
+    store, b, r = native_fixture(tmp_path / "bound")
+    _, report = commit_frontier(step, text, store, b, r, NativeSelector())
+    (outer,) = report.node_refs
+    assert store.ledger.f_visible() == {outer}
+    nodes = store.ledger.data["nodes"]
+    left, right = nodes[outer]["operands"]
+    assert nodes[right]["function_id"] == "NOT"
+    (bound,) = nodes[right]["operands"]
+    assert nodes[bound]["function_id"] == "FORALL"
+    assert left not in nodes[bound]["operands"]

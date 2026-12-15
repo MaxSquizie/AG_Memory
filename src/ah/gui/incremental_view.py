@@ -57,6 +57,7 @@ LABELS = {
     "INTENTION": "Намерение",
     "PHASE": "Фаза действия",
     "OTHER_DEPENDENT_ACTION": "Другое зависимое действие",
+    "indirect_question": "Косвенный вопрос",
     "CONTENT": "Переданное содержание",
     "QUOTE": "Цитата",
     "series": "Однородные члены",
@@ -495,12 +496,15 @@ class Inspector(QWidget):
                         f"{step.tokens[arc.head].surface} → {step.tokens[arc.dependent].surface}   ·   {label(arc.label)}"
                     )
         if d.scope:
+
             def render_scope(branch):
                 if branch.root is not None:
                     return step.tokens[branch.root].surface
                 return label(branch.operator) + " (" + ", ".join(map(render_scope, branch.children)) + ")"
 
-            rows.append("Структура · " + (render_scope(d.scope.tree) if d.scope.tree else label(d.scope.operator)))
+            rows.append(
+                "Структура · " + (render_scope(d.scope.tree) if d.scope.tree else label(d.scope.operator))
+            )
         for region in d.regions:
             members = tuple(dict.fromkeys(region.members))
             if index in members or region.head == index:
@@ -524,9 +528,9 @@ class Inspector(QWidget):
             )
             rows.extend(["", q, "Выбор · " + choice])
             if probe.span[0] <= token.start < probe.span[1]:
-                rows.append("Основания · " + ", ".join(label(g) for g in probe.grounds if len(g)<60))
-                if reply in map(str, range(1,len(opts)+1)):
-                    rows.extend("× " + opt for j,opt in enumerate(opts,1) if j != int(reply))
+                rows.append("Основания · " + ", ".join(label(g) for g in probe.grounds if len(g) < 60))
+                if reply in map(str, range(1, len(opts) + 1)):
+                    rows.extend("× " + opt for j, opt in enumerate(opts, 1) if j != int(reply))
             if "→" in probe.effect:
                 rows.append("Осталось разборов · " + probe.effect)
             if choice == "Нет ответа":
