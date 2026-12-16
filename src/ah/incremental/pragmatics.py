@@ -87,7 +87,7 @@ def interpret(turn, step, text, selector, conversation):
             kind = "QUESTION"
         elif not d.admissible and any(
             any("impr" in f.grammemes and not f.correction for f in domain)
-            and not any("indc" in f.grammemes and not f.correction for f in domain)
+            and all("impr" in f.grammemes for f in domain if not f.correction)
             for domain in step.domains
         ):
             kind = "REQUEST"

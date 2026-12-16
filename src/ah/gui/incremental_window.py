@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDockWidget,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -17,22 +18,36 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSplitter,
     QTabWidget,
+    QTextBrowser,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from . import incremental_actions
 from ah.incremental.admission import IncrementalStore
 from ah.incremental.driver import Driver, Turn
-from ah.incremental.runtime import MemorySession
 from ah.incremental.reference import merged_into
+from ah.incremental.runtime import MemorySession
 from ah.incremental.server import Endpoint
 
+from . import incremental_actions, incremental_settings
 from .incremental_connection import Connection, OnlineSelector
 from .incremental_view import Inspector, localize, reasons
 from .incremental_view import label as local_label
+
+
+class Dialogue(QTextBrowser):
+    def appendPlainText(self, text):
+        from html import escape
+        if not text:
+            self.append("<br>")
+            return
+        title, sep, body = text.partition(" · ")
+        color = {"АГент": "#82e2b2", "Пользователь": "#85caff", "Собеседник": "#c5afff",
+                 "Без записи": "#ffbf87", "Ошибка": "#ff9999", "Записано": "#82e2b2"}.get(title, "#bcc9db")
+        content = escape(sep + body).replace("\n", "<br>")
+        self.append(f'<span style="color:{color}"><b>{escape(title)}</b></span>{content}')
 
 
 class ManualSelector:
@@ -107,9 +122,15 @@ class IncrementalWindow(QMainWindow):
             getattr(cfg, "lmstudio_model", "") or "",
             getattr(cfg, "lmstudio_api_key", "") or "",
         )
+        warning = ""
+        try:
+            self.endpoint = incremental_settings.load(self.endpoint)
+        except (OSError, ValueError, TypeError):
+            warning = "Настройки не прочитаны. Проверьте подключение."
         self.outcomes = {}
+        self.failures = []
         self.reports_by_source = {}
-        self.setWindowTitle("AG Memory · Инкрементальный разбор")
+        self.setWindowTitle("AG Memory · Диалог")
         self.resize(1220, 760)
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
@@ -117,9 +138,15 @@ class IncrementalWindow(QMainWindow):
         header = QHBoxLayout()
         title = QLabel("AG   /   Память")
         title.setStyleSheet("font-weight:600; font-size:18px; color:#7ec9ff;")
+        self.server_label = title
+        title.setTextFormat(Qt.PlainText)
+        title.setMinimumWidth(60)
+        title.setMaximumWidth(250)
+        title.setToolTip(self.endpoint.model or self.endpoint.url)
+        title.setText(self.endpoint.model or self.endpoint.url)
         header.addWidget(title)
         header.addStretch()
-        self.backend = QCheckBox("Отправлять пробы модели")
+        self.backend = QCheckBox("Модель")
         self.backend.setChecked(True)
         self.backend.setToolTip("Снимите отметку, чтобы выбирать варианты вручную")
         self.settings = QPushButton("Сервер и модель…")
@@ -127,24 +154,42 @@ class IncrementalWindow(QMainWindow):
         header.addWidget(self.backend)
         header.addWidget(self.settings)
         main.addLayout(header)
-        panes = QSplitter()
-        main.addWidget(panes)
+        self.chat_dock = QDockWidget("Диалог", self)
+        self.chat_dock.setObjectName("dialogue")
         left = QWidget()
         chat = QVBoxLayout(left)
-        chat.setContentsMargins(0, 0, 8, 0)
-        panes.addWidget(left)
+        chat.setContentsMargins(6, 4, 6, 6)
+        self.chat_dock.setWidget(left)
+        self.addDockWidget(Qt.LeftDockWidgetArea, self.chat_dock)
+        self.menuBar().addMenu("Вид").addAction(self.chat_dock.toggleViewAction())
+        self.resizeDocks([self.chat_dock], [470], Qt.Horizontal)
         self.inspector = Inspector()
-        panes.addWidget(self.inspector)
-        panes.setSizes([420, 740])
+        main.addWidget(self.inspector, 3)
+        self.context_view = QPlainTextEdit(readOnly=True)
+        self.context_view.setPlaceholderText("Здесь появятся контекст, решения модели и источники ответа.")
+        main.addWidget(self.context_view, 1)
+        self.inspector.fragments.currentIndexChanged.connect(self.show_context)
         badge = QLabel(
             "Диалог" + ("   ·   Тестовая память" if "TEST_ONLY" in services.formalizer_status else "")
         )
         badge.setToolTip(services.formalizer_status)
         chat.addWidget(badge)
-        self.chat = QPlainTextEdit(readOnly=True)
-        self.chat.setPlaceholderText("Здесь появятся сообщения и результаты записи.")
+        self.chat = Dialogue()
+        self.chat.setOpenLinks(False)
+        self.chat.setPlaceholderText("Сообщите факт, затем задайте вопрос со знаком «?».")
+        if memory:
+            from itertools import islice
+            recent = list(islice(reversed(memory.conversation.entries.values()), 20))
+            for row in reversed(recent):
+                if row["turn"]["scope"] != "default":
+                    continue
+                for f in row["fragments"]:
+                    if not memory.conversation.live(f):
+                        continue
+                    _, a, b = f["source"]
+                    self.chat.appendPlainText("Из истории · " + row["text"][a:b])
         chat.addWidget(self.chat, 3)
-        self.status = QLabel("Готово к разбору")
+        self.status = QLabel(warning or "Готово")
         self.status.setTextFormat(Qt.PlainText)
         self.status.setWordWrap(True)
         chat.addWidget(self.status)
@@ -156,7 +201,10 @@ class IncrementalWindow(QMainWindow):
         conflict.addWidget(self.accept)
         chat.addLayout(conflict)
         self.input = QPlainTextEdit()
-        self.input.setPlaceholderText("Введите текст…   Ctrl + Enter для разбора")
+        self.input.setMaximumHeight(94)
+        self.input.setMinimumHeight(54)
+        self.input.setPlaceholderText("Сообщение или вопрос…   Ctrl + Enter")
+        self.input.textChanged.connect(self.update_send)
         chat.addWidget(self.input, 1)
         row = QHBoxLayout()
         self.speaker = QComboBox()
@@ -168,7 +216,7 @@ class IncrementalWindow(QMainWindow):
         self.reply.setToolTip("К какому вопросу относится ответ")
         self.shortcut = QShortcut(QKeySequence("Ctrl+Return"), self.input)
         self.shortcut.activated.connect(self.submit)
-        send = QPushButton("Разобрать")
+        send = QPushButton("Отправить")
         self.send = send
         send.setStyleSheet("background:#226abc;color:white;font-weight:600;padding:9px 16px;")
         send.clicked.connect(self.submit)
@@ -202,16 +250,47 @@ class IncrementalWindow(QMainWindow):
             lambda item, *_: self.raw.setPlainText(item.text(2) if item else "")
         )
         self.trace.itemDoubleClicked.connect(self.inspect)
+        if hasattr(services, "graph_inspector"):
+            from .node_inspector import NodeInspectorWidget
+            from .workspace_viewer import WorkspaceViewerWidget
+            self.workspace = WorkspaceViewerWidget()
+            self.node_card = NodeInspectorWidget(services, self)
+            panel = QSplitter(Qt.Vertical)
+            panel.addWidget(self.workspace)
+            panel.addWidget(self.node_card)
+            self.workspace.node_selected.connect(self.node_card.set_node)
+            self.tabs.addTab(panel, "Активная память")
+            self.tabs.currentChanged.connect(self.update_workspace)
         if self.driver.memory:
             incremental_actions.install(self,header,diagnostics)
         else:
             incremental_actions.reset(self)
         self.refresh()
 
+    def update_workspace(self, *_):
+        if self.tabs.currentIndex() == 3 and hasattr(self, "workspace"):
+            snap = self.services.graph_inspector.snapshot()
+            self.workspace.refresh(snap, self.services.config.workspace.threshold, force=True)
+
+    def update_send(self):
+        if not self.input.toPlainText():
+            self.original = None
+        self.send.setText("Спросить" if self.input.toPlainText().rstrip().endswith("?") else "Отправить")
+
+    def show_context(self, *_):
+        if not self.driver.memory or not self.inspector.fragments.count():
+            return
+        from ah.incremental.contextual import describe
+        step = self.inspector.groups[self.inspector.fragments.currentIndex()][-1]
+        item = self.driver.memory.outcomes.get(step.decision.source)
+        self.context_view.setPlainText(describe(item) if item else "")
+
     def configure(self):
         dialog = Connection(self, self.endpoint)
         if dialog.exec() == QDialog.Accepted:
             self.endpoint = dialog.endpoint()
+            self.server_label.setToolTip(self.endpoint.model or self.endpoint.url)
+            self.server_label.setText(self.endpoint.model or self.endpoint.url)
             self.status.setText(
                 "Сервер · " + self.endpoint.url + " · " + (self.endpoint.model or "автовыбор")
             )
@@ -292,6 +371,15 @@ class IncrementalWindow(QMainWindow):
             widget.setEnabled(False)
         try:
             steps = self.driver.process(text, turn)
+            if self.driver.memory:
+                from ah.incremental.probes import Probe
+                for step in steps:
+                    if step.boundary:
+                        item = self.driver.memory.outcomes[step.decision.source]
+                        if self.backend.isChecked():
+                            item.model = self.driver.selector.session.model or ""
+                        self.inspector.references[step.decision.source] = (
+                            *item.probes, *(Probe(**p) for p in item.act.get("probes", ())))
             self.inspector.append(text, steps)
             if not steps:
                 self.status.setText("В тексте нет слов для разбора")
@@ -319,7 +407,8 @@ class IncrementalWindow(QMainWindow):
                 self.chat.appendPlainText(status)
                 self.status.setText(status)
         except (ValueError, RuntimeError, OSError, LookupError, TypeError) as exc:
-            self.status.setText(f"Без записи · {exc}")
+            self.failures.append((text, str(exc)))
+            self.status.setText(f"Ошибка обработки · {exc}")
             self.chat.appendPlainText(self.status.text())
         finally:
             self.busy = False
@@ -330,7 +419,8 @@ class IncrementalWindow(QMainWindow):
         if self.backend.isChecked():
             online = self.driver.selector
             if online.session.model:
-                self.chat.appendPlainText(f"Проб модели · {online.calls}   /   {online.session.model}")
+                self.server_label.setText(online.session.model)
+                self.server_label.setToolTip(online.session.model + " · " + self.endpoint.url)
 
     def apply_step(self, step, text):
         d = step.decision
@@ -338,10 +428,18 @@ class IncrementalWindow(QMainWindow):
             from ah.incremental.pragmatics import FUNCTIONS
             item=self.driver.memory.outcomes[d.source]
             kind=item.act["function"]
+            if kind == "CORRELATION":
+                return "Связь в истории · " + " ↔ ".join(p["degree"] + " " + p["predicate"] for p in item.act["parts"]) + " · без утверждения отдельных фактов"
+            if kind == "HYPOTHESIS" and item.act.get("edge"):
+                return "Условное следствие · в истории, без утверждения факта"
             if kind not in {"ASSERTION","UNDECIDED","QUESTION"}:
                 return "Реплика · "+FUNCTIONS[kind]+" · без утверждения факта"
+            if kind == "QUESTION" and item.act.get("quotation"):
+                return "АГент · Цитата из памяти — «" + item.act["quotation"] + "»"
             if kind=="QUESTION" and not d.query:
-                return "Вопрос · без утверждения факта"
+                if item.matches:
+                    return "АГент · " + " / ".join(dict.fromkeys(hit.answer[0][1] for hit in item.matches))
+                return "АГент · Не удалось найти подтверждённый ответ. Уточните вопрос."
             if kind=="UNDECIDED" and d.admissible:
                 return "Без записи · неясна функция реплики"
         if d.query:
@@ -349,8 +447,8 @@ class IncrementalWindow(QMainWindow):
                 hits = self.driver.memory.outcomes[d.source].matches
                 if hits:
                     values = dict.fromkeys(", ".join(a[1] for a in hit.answer) or hit.evidence for hit in hits)
-                    return "Найдено в памяти · " + " / ".join(values)
-            return "Открыт вопрос · " + d.query.query.predicate.surface
+                    return "АГент · " + " / ".join(values)
+            return "АГент · В памяти нет подтверждённого ответа. Вопрос оставлен открытым."
         if not d.admissible:
             return "Без записи · " + ", ".join(reasons(d))
         if not self.store:
@@ -359,7 +457,7 @@ class IncrementalWindow(QMainWindow):
             return "Без записи · " + self.services.formalizer_status
         outcome = self.driver.memory.outcomes[d.source]
         if outcome.probes:
-            self.inspector.references[d.source] = tuple(outcome.probes)
+            self.inspector.references.setdefault(d.source, tuple(outcome.probes))
             self.inspector.render()
         if outcome.error:
             raise ValueError(outcome.error)
@@ -379,6 +477,7 @@ class IncrementalWindow(QMainWindow):
         )
 
     def refresh(self, *args):
+        self.update_workspace()
         self.graph.clear()
         self.trace.clear()
         self.source.clear()

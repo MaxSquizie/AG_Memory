@@ -97,6 +97,9 @@ class Driver:
             selector = self.selector
             if boundary and self.memory:
                 self.memory.begin(text, turn, prefix, end or prefix.tokens[-1].end)
+                if getattr(type(selector), "automatic", False):
+                    from .contextual import prepare
+                    prepare(self.memory, selector, turn, prefix, steps, text)
                 if (
                     self.memory.conversation.feedback
                     and not turn.replacement

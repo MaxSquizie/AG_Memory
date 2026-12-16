@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
-    QInputDialog,
+    QLabel,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -20,17 +20,43 @@ from ah.incremental.speech import proposals
 
 def select_edit(window):
     text = window.input.toPlainText()
+    if not text.strip():
+        history = window.driver.memory.conversation.entries
+        if not history:
+            window.status.setText("Сначала введите сообщение.")
+            window.input.setFocus()
+            return
+        text = next(reversed(history.values()))["text"]
     variants = proposals(text)
-    if not variants:
-        window.status.setText("Нет вариантов. Можно исправить ввод вручную.")
-        return
-    options = [f"{e.kind} · {value}" for value, e in variants.items()]
-    value, ok = QInputDialog.getItem(
-        window, "Варианты ввода", "Применить перед разбором", options, 0, False
+    options = [
+        "Редактировать исходный текст",
+        *[f"{e.kind} · {value}" for value, e in variants.items()],
+    ]
+    dialog = QDialog(window)
+    dialog.setWindowTitle("Варианты ввода")
+    dialog.resize(600, 270)
+    form = QFormLayout(dialog)
+    choices = QComboBox()
+    choices.addItems(options)
+    form.addRow("Вариант", choices)
+    editor = QPlainTextEdit(text)
+    form.addRow(editor)
+    choices.currentIndexChanged.connect(
+        lambda i: editor.setPlainText([text, *variants][i])
     )
-    if ok:
+    if not variants:
+        form.addRow(QLabel("Автоисправлений нет. Можно изменить текст вручную."))
+    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons.button(QDialogButtonBox.Ok).setText("Вставить в поле ввода")
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    form.addRow(buttons)
+    if dialog.exec() == QDialog.Accepted and editor.toPlainText().strip():
         window.original = window.original or text
-        window.input.setPlainText(list(variants)[options.index(value)])
+        window.input.setPlainText(editor.toPlainText())
+        window.input.setFocus()
+        window.status.setText("Черновик новой реплики. История не изменена.")
+    dialog.deleteLater()
 
 
 def export(window):
@@ -54,6 +80,9 @@ def export(window):
                         {k: p[k] for k in ("span", "slot", "options", "effect")}
                         for p in f["probes"]
                     ],
+                    model=result.model if result else "",
+                    matches=f["matches"],
+                    context=result.context if result else [],
                     trace=result.trace if result else [],
                     active=result.active if result else [],
                 )
@@ -232,11 +261,85 @@ def install(window, header, diagnostics):
     reset(window)
     for label, callback, layout in (
         ("Варианты ввода", select_edit, header),
-        ("Контекст и история", manage, header),
-        ("Экспорт разбора…", export, diagnostics),
+        ("История и правки", manage, header),
+        ("Отчёт диалога · Markdown", report, diagnostics),
+        ("Экспорт разбора · JSON", export, diagnostics),
     ):
         button = QPushButton(label)
         button.clicked.connect(
             lambda checked=False, fn=callback: fn(window) if not window.busy else None
         )
         layout.addWidget(button)
+
+
+def session_report(window):
+    from dataclasses import asdict
+
+    from ah.incremental.contextual import describe
+
+    lines = ["# АГ-память · отчёт диалога", ""]
+    for i, (address, status) in enumerate(window.outcomes.items(), 1):
+        source, a, b = address
+        row = window.driver.memory.conversation.entries.get(source)
+        item = window.driver.memory.outcomes.get(address)
+        if not row or not item:
+            continue
+        fragment = next(f for f in row["fragments"] if tuple(f["source"]) == address)
+        raw = row["text"]
+        end = b
+        while end < len(raw) and raw[end] in ".?!":
+            end += 1
+        lines.extend([f"## {i}. {raw[a:end]}", "", status, ""])
+        if row["turn"].get("original"):
+            lines.append("Исходный ввод · " + row["turn"]["original"])
+        lines.extend(
+            [
+                describe(item),
+                "Адрес · " + str(address),
+                "Запись · " + str(fragment["tag"] or "нет"),
+            ]
+        )
+        if fragment["tag"]:
+            log = window.driver.memory.conversation
+            lines.append(
+                "Состояние при экспорте · "
+                + ("активно" if log.live(fragment) else "отозвано")
+            )
+        if item.model:
+            lines.append("Модель · " + item.model)
+        if fragment["issues"]:
+            lines.append(
+                "Диагностика · " + ", ".join(dict.fromkeys(fragment["issues"]))
+            )
+        for p in [
+            *row["boundary_probes"],
+            *fragment["probes"],
+            *item.act.get("probes", ()),
+            *(asdict(v) for v in item.probes),
+        ]:
+            from .incremental_view import localize
+
+            question, options = localize(p["question"], p["options"])
+            lines.extend(["", "- " + question])
+            for k, option in enumerate(options, 1):
+                mark = "✓" if p["responses"] and p["responses"][-1] == str(k) else " "
+                lines.append(f"  - {mark} {k}. {option}")
+            lines.append("  - Ответ · " + " / ".join(p["responses"]))
+        lines.append("")
+    if window.failures:
+        lines.extend(["## Ошибки обработки", ""])
+        for text, error in window.failures:
+            lines.extend([text, error, ""])
+    return "\n".join(lines)
+
+
+def report(window):
+    target, _ = QFileDialog.getSaveFileName(
+        window, "Отчёт диалога", "AG-dialogue.md", "Markdown (*.md)"
+    )
+    if target:
+        try:
+            Path(target).write_text(session_report(window), encoding="utf-8")
+            window.status.setText("Отчёт сохранён · " + target)
+        except OSError as exc:
+            window.status.setText(str(exc))

@@ -68,6 +68,7 @@ class ModelSession:
         self.endpoint = endpoint
         self.model = None
         self.structured = True
+        self.context = []
 
     def select_probe(self, text, probe):
         return self.select_options(
@@ -90,6 +91,7 @@ class ModelSession:
             {
                 "text": text,
                 "site": site,
+                "memory_context": self.context,
                 "question": question,
                 "options": {str(i): option for i, option in enumerate(options, 1)},
             },

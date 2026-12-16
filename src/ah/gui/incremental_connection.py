@@ -1,5 +1,8 @@
+import os
+
 from PySide6.QtCore import QEventLoop, QThread
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QFormLayout,
@@ -12,6 +15,8 @@ from PySide6.QtWidgets import (
 from ah.incremental.server import Endpoint, ModelSession
 from ah.llm.lmstudio_client import LMStudioClientError
 
+from . import incremental_settings
+
 
 class Request(QThread):
     def __init__(self, fn):
@@ -22,7 +27,14 @@ class Request(QThread):
     def run(self):
         try:
             self.result = self.fn()
-        except (RuntimeError, ValueError, OSError, TypeError, KeyError, AttributeError) as exc:
+        except (
+            RuntimeError,
+            ValueError,
+            OSError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             self.error = exc
 
     def execute(self):
@@ -41,6 +53,8 @@ class Request(QThread):
 
 
 class OnlineSelector:
+    automatic = True
+
     def __init__(self, endpoint, status):
         self.session = ModelSession(endpoint)
         self.status = status
@@ -66,12 +80,25 @@ class Connection(QDialog):
         self.url.addItems(["http://127.0.0.1:1234", "http://127.0.0.1:8888"])
         self.url.setCurrentText(endpoint.url)
         form.addRow("Адрес сервера", self.url)
-        form.addRow(QLabel("LM Studio · порт 1234     /     Unsloth Studio · порт 8888"))
+        form.addRow(
+            QLabel("LM Studio · порт 1234     /     Unsloth Studio · порт 8888")
+        )
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.Password)
-        self.key.setPlaceholderText("Если требуется · только на время сеанса")
+        self.key.setPlaceholderText("Если требуется")
         self.key.setText(endpoint.key)
         form.addRow("Ключ API", self.key)
+        cfg = incremental_settings.settings()
+        self.remember = QCheckBox(
+            "Сохранить ключ в профиле Windows (DPAPI)"
+            if os.name == "nt"
+            else "Сохранить ключ открытым текстом в личном конфиге"
+        )
+        self.remember.setChecked(cfg.value("remember", os.name == "nt", bool))
+        form.addRow(self.remember)
+        location = QLabel(cfg.fileName())
+        location.setWordWrap(True)
+        form.addRow("Конфигурация", location)
         self.model = QComboBox()
         self.model.addItem("Автоматически", "")
         if endpoint.model:
@@ -89,7 +116,7 @@ class Connection(QDialog):
         form.addRow(self.info)
         refresh = QPushButton("Проверить подключение")
         refresh.clicked.connect(self.discover)
-        save = QPushButton("Применить")
+        save = QPushButton("Сохранить")
         save.clicked.connect(self.apply)
         form.addRow(refresh, save)
 
@@ -101,13 +128,17 @@ class Connection(QDialog):
 
     def endpoint(self):
         return Endpoint(
-            self.url.currentText().strip(), self.model.currentData(), self.key.text(), self.timeout.value()
+            self.url.currentText().strip(),
+            self.model.currentData(),
+            self.key.text(),
+            self.timeout.value(),
         )
 
     def apply(self):
         try:
             self.endpoint().client()
-        except ValueError as exc:
+            incremental_settings.save(self.endpoint(), self.remember.isChecked())
+        except (ValueError, OSError) as exc:
             self.info.setText(str(exc))
             return
         self.accept()
@@ -125,9 +156,18 @@ class Connection(QDialog):
             if endpoint.model in models:
                 self.model.setCurrentIndex(self.model.findData(endpoint.model))
             self.info.setText(
-                "Доступных моделей · " + str(len(models)) + ("   Выберите одну." if len(models) > 1 else "")
+                "Доступных моделей · "
+                + str(len(models))
+                + ("   Выберите одну." if len(models) > 1 else "")
             )
-        except (RuntimeError, ValueError, OSError, TypeError, KeyError, AttributeError) as exc:
+        except (
+            RuntimeError,
+            ValueError,
+            OSError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             self.info.setText(str(exc))
         finally:
             self.setEnabled(True)

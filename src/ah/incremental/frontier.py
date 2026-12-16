@@ -167,8 +167,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         if alternative:
             return Decision(source, continuable, True, 1, (), (), query=alternative)
     structured = None
+    if terminal and boundary != "?" and not result.exists:
+        from .degrees import coordinated
+        structured = coordinated(prefix, choose, regions)
     if (
-        terminal
+        not structured and not probes and not issues and terminal
         and boundary != "?"
         and not result.exists
         and any(t.surface in {",", ";", ":"} for t in tokens)

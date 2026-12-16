@@ -18,6 +18,9 @@ class Outcome:
     error: str = ""
     replayed: bool = False
     matches: tuple = ()
+    context: list = field(default_factory=list)
+    previous: dict | None = None
+    model: str = ""
     active: tuple = ()
     act: dict = field(default_factory=dict)
     dependencies: set = field(default_factory=set)
@@ -131,7 +134,28 @@ class MemorySession:
 
         turn = driver.history[d.source[0]][0]
         result.act = interpret(turn, step, text, driver.selector, self.conversation)
+        automatic = getattr(type(driver.selector), "automatic", False)
+        if turn.function == "AUTO" and step.boundary != "?":
+            from .degrees import correlation
+            pair = correlation(step)
+            if pair:
+                result.act.update(function="CORRELATION", parts=pair)
+                return
+        discourse = (result.previous and not turn.previous_source and not turn.replacement
+                     and result.act["function"] == "ASSERTION"
+                     and any(f.pos in {"ADVB", "CONJ"} and not f.correction for f in step.domains[0]))
+        if automatic and turn.function == "AUTO" and (result.act["function"] == "UNDECIDED" or discourse):
+            from .contextual import decide
+            decide(driver.selector, step, text, result)
         if result.act["function"] not in {"ASSERTION", "QUESTION"}:
+            return
+        if result.act["function"] == "QUESTION" and not d.query:
+            from .degrees import comparison_answer
+            if ws.reader.validate_context_receipts(result.reads)["status"] == "CURRENT":
+                result.matches = comparison_answer(self, turn, step, set(result.active))
+            if automatic and not result.matches and ws.reader.validate_context_receipts(result.reads)["status"] == "CURRENT":
+                from .contextual import decide
+                decide(driver.selector, step, text, result)
             return
         if d.query:
             from .recall import lookup
@@ -174,6 +198,9 @@ class MemorySession:
                         result.matches = lookup(
                             self, d.query, set(result.active), tense, references
                         )
+            if automatic and not result.matches and not d.query.alternatives and ws.reader.validate_context_receipts(result.reads)["status"] == "CURRENT":
+                from .contextual import decide
+                decide(driver.selector, step, text, result)
             return
         if not d.admissible or result.act["function"] != "ASSERTION":
             return

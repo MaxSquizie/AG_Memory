@@ -197,6 +197,13 @@ def reasons(decision):
 
 def localize(question, options):
     from ah.incremental.pragmatics import FUNCTIONS
+    if question.startswith("Is there clear evidence"):
+        return "Есть ли признаки переносного смысла или отношения автора?", [FUNCTIONS.get(v,v) for v in options]
+    if question.startswith("Which single quoted statement"):
+        return "Какая цитата из активной памяти прямо отвечает на вопрос?", options
+    if question.startswith("How is the current clause"):
+        from ah.incremental.pragmatics import RELATIONS
+        return "Как связаны соседние реплики?", [RELATIONS.get(v,"Условное следствие") for v in options]
     if "Which communicative function is supported" in question:
         return "Какую функцию выполняет реплика? Если оснований мало, выберите «Неясно».",[FUNCTIONS.get(v,v) for v in options]
     if question.startswith("Do two independent utterances"):

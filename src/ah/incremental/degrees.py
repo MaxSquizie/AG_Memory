@@ -97,3 +97,198 @@ def compare(prefix, choose, regions):
     return Reading(
         tuple(forms[j] for j in range(len(domains))), tuple(arcs), (root,), ()
     ), Scope("ATOM", (), (root,))
+
+
+def coordinated(prefix, choose, regions):
+    from dataclasses import replace
+
+    from .prefix_pairs import PrefixPairs
+
+    tokens, domains = prefix.tokens, prefix.domains
+    if len(tokens) < 6 or not any(
+        f.case == "nomn" and f.pos in {"NOUN", "NPRO"} for f in domains[0]
+    ):
+        return
+    pairs, markers, links = [], [], []
+    i = 1
+    while i + 1 < len(tokens):
+        if not any(f.pos == "COMP" and not f.correction for f in domains[i]):
+            return
+        if not any(f.case == "gent" and not f.correction for f in domains[i + 1]):
+            return
+        pairs.append((0, i, i + 1))
+        i += 2
+        if i == len(tokens):
+            break
+        if tokens[i].surface == ",":
+            markers.append(i)
+            i += 1
+        if i < len(tokens):
+            link = next(
+                (
+                    f
+                    for f in domains[i]
+                    if f.pos == "CONJ"
+                    and not f.correction
+                    and f.lemma in {"и", "а", "но", "или", "либо"}
+                ),
+                None,
+            )
+            if link:
+                links.append((i, link))
+                markers.append(i)
+                i += 1
+        if not markers or markers[-1] != i - 1:
+            return
+    if i != len(tokens) or not links or markers[-1] >= pairs[-1][1]:
+        return
+    logic = {"OR" if f.lemma in {"или", "либо"} else "AND" for _, f in links}
+    if len(logic) != 1:
+        return
+    forms = {i: domains[i][0] for i in markers}
+    forms.update(links)
+    arcs, roots, parts = [], [], []
+    for indices in pairs:
+        local = PrefixPairs()
+        for j in indices:
+            local.append(tokens[j], (forms[j],) if j in forms else domains[j])
+        sub = []
+
+        def select(a, b, slot, question, options, indices=indices):
+            return choose(indices[a], indices[b], slot, question, options)
+
+        result = compare(local, select, sub)
+        if not result:
+            return
+        reading, _ = result
+        forms.update(zip(indices, reading.morphology))
+        roots.append(indices[1])
+        arcs.extend(
+            replace(a, head=indices[a.head], dependent=indices[a.dependent])
+            for a in reading.arcs
+        )
+        parts.append(
+            Region(
+                "comparison",
+                indices,
+                indices[1],
+                evidence=(*sub[0].evidence[:2], 0, indices[2]),
+            )
+        )
+    regions.extend(parts)
+    if any(f.lemma in {"а", "но"} for _, f in links):
+        regions.append(
+            Region("contrast", tuple(markers), roots[0], evidence=tuple(roots))
+        )
+    return Reading(
+        tuple(forms[j] for j in range(len(tokens))), tuple(arcs), tuple(roots), ()
+    ), Scope(logic.pop(), tuple(markers), tuple(roots))
+
+
+def comparison_answer(session, turn, step, active):
+    from .recall import Match
+
+    if len(step.tokens) != 3:
+        return ()
+    domains = step.domains
+    if not any(f.pos == "COMP" and not f.correction for f in domains[1]):
+        return ()
+    gaps = [
+        i
+        for i in (0, 2)
+        if any(
+            f.pos == "NPRO" and f.lemma in {"кто", "что"} and not f.correction
+            for f in domains[i]
+        )
+    ]
+    if len(gaps) != 1:
+        return ()
+    gap = gaps[0]
+    known = 2 - gap
+    cases = ("nomn", None, "gent")
+    if not all(
+        any(f.case == cases[i] and not f.correction for f in domains[i]) for i in (0, 2)
+    ):
+        return ()
+    ledger = session.store.ledger
+    hits = []
+    for sid in sorted(ledger.paths()):
+        support = ledger.data["supports"][sid]
+        uid = support["conclusion_ref"]
+        if uid not in active or support.get("discourse_scope", "default") != turn.scope:
+            continue
+        node = ledger.data["nodes"][uid]
+        prop = node.get("proposition", {})
+        if (
+            node.get("function_id")
+            or not node.get("polarity", True)
+            or prop.get("modality")
+        ):
+            continue
+        tag = tuple(support.get("source_tag") or ())
+        if len(tag) != 2:
+            continue
+        for q in prop.get("qualifications", ()):
+            if q["kind"] != "comparison" or len(q["words"]) != 3:
+                continue
+            words = [w[0] for w in q["words"]]
+            if any(
+                words[i].casefold() != step.tokens[i].surface.casefold()
+                for i in (known, 1)
+            ):
+                continue
+            from .morphology import analyzer
+
+            if any(
+                any(p.tag.POS == "NPRO" for p in analyzer().parse(words[i]))
+                for i in (0, 2)
+            ):
+                continue
+            evidence = (session.binding.input_snapshot(*tag) or {}).get("text", "")
+            hits.append(
+                Match(
+                    uid,
+                    sid,
+                    tag,
+                    turn.scope,
+                    ((("SUBJECT" if gap == 0 else "COMPARISON"), words[gap], uid),),
+                    evidence,
+                )
+            )
+    return tuple(hits)
+
+
+def correlation(step):
+    domains = step.domains
+    if len(domains) < 7 or not any(
+        f.pos == "CONJ" and f.lemma == "чем" for f in domains[0]
+    ):
+        return
+    cuts = [
+        i
+        for i in range(3, len(domains) - 3)
+        if step.tokens[i].surface == ","
+        and any(f.pos == "CONJ" and f.lemma == "тем" for f in domains[i + 1])
+    ]
+    if len(cuts) != 1:
+        return
+    cut = cuts[0]
+    parts = []
+    for start, stop in ((1, cut), (cut + 2, len(domains))):
+        heads = [
+            i
+            for i in range(start, stop)
+            if any(finite(f) and not f.correction for f in domains[i])
+        ]
+        if len(heads) != 1 or not any(
+            f.pos == "COMP" and not f.correction for f in domains[start]
+        ):
+            return
+        parts.append(
+            {
+                "degree": step.tokens[start].surface,
+                "predicate": step.tokens[heads[0]].surface,
+                "span": (step.tokens[start].start, step.tokens[stop - 1].end),
+            }
+        )
+    return parts

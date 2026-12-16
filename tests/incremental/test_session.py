@@ -233,3 +233,60 @@ def test_pending_domain_reopens_only_from_matching_confirmation_once(session):
     assert not log.reconsider(d, event)
     log.withdraw(d, source, actors[0], log.preview(source, actors[0]))
     assert not log.affected(event) and not d.memory.store.ledger.f_visible()
+
+
+def test_coordinated_degrees_require_live_support_in_same_scope(session):
+    reopen, actors = session
+    driver = reopen()
+
+    def run(source, text, scope="default"):
+        step = driver.process(text, Turn(source, *actors, scope=scope))[-1]
+        return step.decision.source, driver.memory.outcomes[step.decision.source]
+
+    address, result = run("a", "Мария старше Ивана, но младше Анны.")
+    assert result.report and result.report.applied, result.error
+    assert {m.answer[0][1] for m in run("b", "Кто старше Ивана?")[1].matches} == {"Мария"}
+    assert {m.answer[0][1] for m in run("c", "Мария младше кого?")[1].matches} == {"Анны"}
+    assert not run("d", "Кто старше Анны?")[1].matches
+    assert not run("e", "Кто старше Ивана?", "private")[1].matches
+    log = driver.memory.conversation
+    log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
+    assert not run("f", "Кто старше Ивана?")[1].matches
+
+
+def test_model_can_quote_only_active_sources_and_can_abstain(session):
+    from types import SimpleNamespace
+
+    class Online(Select):
+        automatic = True
+
+        def __init__(self):
+            super().__init__()
+            self.session = SimpleNamespace(context=[])
+            self.vote = "?"
+
+        def select_probe(self, text, probe):
+            if probe.slot == "evidence":
+                assert set(probe.options) <= {v["text"] for v in self.session.context}
+                return self.vote
+            return super().select_probe(text, probe)
+
+    reopen, actors = session
+    driver = reopen()
+    selector = driver.selector = Online()
+
+    def run(source, text, scope="default"):
+        step = driver.process(text, Turn(source, *actors, scope=scope))[-1]
+        return step.decision.source, driver.memory.outcomes[step.decision.source]
+
+    address, record = run("a", "Иван читает книгу.")
+    assert record.report.applied
+    question = "Расскажи, кто читает книгу?"
+    assert not run("b", question)[1].act.get("quotation")
+    selector.vote = "1"
+    item = run("c", question)[1]
+    assert item.act.get("quotation") == "Иван читает книгу", (item.active,item.context,item.act)
+    assert not run("d", question, "private")[1].context
+    log = driver.memory.conversation
+    log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
+    assert not run("e", question)[1].context
