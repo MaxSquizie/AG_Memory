@@ -167,3 +167,22 @@ def test_unsupported_schema_falls_back_once_per_session(local_server):
     local_server.replies = iter([422, "1", "?"])
     assert [session.select_options("x", "?", ["a"]) for _ in range(2)] == ["1", "?"]
     assert ["response_format" in body for _, body, _ in local_server.calls[-3:]] == [True, False, False]
+
+
+def test_agent_and_parser_use_separate_credentials_and_protocols(local_server):
+    from ah.agent.dialogue_response import respond
+
+    server = local_server
+    server.replies = iter(["1", "Ответ из памяти.", "?"])
+    parser = ModelSession(Endpoint(server.endpoint.url, key="parser-test"))
+    agent = Endpoint(server.endpoint.url, key="agent-test")
+    assert parser.select_options("ввод", "choose", ("a", "b")) == "1"
+    answer, _ = respond(agent, {"current_input": "Вопрос?", "recent_dialogue": ["история"]})
+    assert answer == "Ответ из памяти."
+    assert parser.select_options("ввод", "choose", ("a", "b")) == "?"
+    calls = [v for v in server.calls if not isinstance(v, str)]
+    assert [v[2] for v in calls] == ["Bearer parser-test", "Bearer agent-test", "Bearer parser-test"]
+    assert "response_format" not in calls[1][1]
+    for _, body, _ in calls[::2]:
+        assert "response_format" in body
+        assert "история" not in str(body) and answer not in str(body)

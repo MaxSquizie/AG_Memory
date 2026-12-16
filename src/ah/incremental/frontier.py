@@ -178,7 +178,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     ):
         structured = nested(prefix, parse, choose, regions)
     if terminal and boundary != "?" and not structured and not regions and not probes and not issues:
-        structured = compose(prefix, narrow)
+        structured = compose(prefix, narrow, choose if selector and not result.exists else None)
     if (
         terminal
         and boundary != "?"

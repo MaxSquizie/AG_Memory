@@ -7,8 +7,8 @@ from PySide6.QtCore import QSettings
 from ah.incremental.server import Endpoint
 
 
-def settings():
-    return QSettings(QSettings.IniFormat, QSettings.UserScope, "AGMemory", "dialog")
+def settings(profile="dialog"):
+    return QSettings(QSettings.IniFormat, QSettings.UserScope, "AGMemory", profile)
 
 
 def protected(value, encrypt):
@@ -30,8 +30,8 @@ def protected(value, encrypt):
         ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(output.data))
 
 
-def save(endpoint, remember):
-    cfg = settings()
+def save(endpoint, remember, profile="dialog"):
+    cfg = settings(profile)
     key = endpoint.key if remember else ""
     if key and os.name == "nt":
         key = protected(key, True)
@@ -45,8 +45,8 @@ def save(endpoint, remember):
         raise OSError("Не удалось сохранить " + cfg.fileName())
 
 
-def load(default):
-    cfg = settings()
+def load(default, profile="dialog"):
+    cfg = settings(profile)
     if not cfg.contains("url"):
         return default
     key = cfg.value("key", "", str)

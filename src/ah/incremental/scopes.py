@@ -38,7 +38,7 @@ def clause(prefix, indices, narrow=None, fixed=None):
     return dict(zip(indices, reading.morphology, strict=True)), arcs, indices[reading.roots[0]]
 
 
-def nominal_clause(prefix, narrow):
+def nominal_clause(prefix, narrow, choose=None):
     domains = prefix.domains
     if len(domains) < 2:
         return None
@@ -67,6 +67,9 @@ def nominal_clause(prefix, narrow):
             and f.person in {"1per", "2per", "3per"}
             and f.grammemes.intersection({"1per", "2per", "3per"})
         )
+    implicit = start == 1 and not chosen["morph", 0]
+    if implicit and choose:
+        chosen["morph", 0] = tuple(f for f in left if f.pos == "NOUN")
     root = len(domains) - 1
     if start > root or not chosen["morph", 0]:
         return None
@@ -84,6 +87,8 @@ def nominal_clause(prefix, narrow):
         )
     if not all(chosen.values()):
         return None
+    if implicit and choose(0, root, "predication", "Does the second noun phrase predicate a class or identity of the first, with a zero copula?", ("Nominal assertion", "Single noun phrase or fragment")) != 0:
+        return
     compiled = Compiled(chosen, tuple(factors), prefix.versions, ())
     solved = compiled.solve()
     if solved.count > 1 and narrow:
@@ -102,7 +107,7 @@ def nominal_clause(prefix, narrow):
     return Reading(forms, tuple(edges), (root,), ()), Scope("ATOM", tuple(range(1, start)), (root,))
 
 
-def compose(prefix, narrow=None):
+def compose(prefix, narrow=None, choose=None):
     domains = prefix.domains
     conjunction = marker(domains[0], "а", "CONJ")
     if conjunction and any(any(finite(v) for v in group) for group in domains[1:]):
@@ -111,7 +116,7 @@ def compose(prefix, narrow=None):
             local, edges, root = part
             if any(a.label == "nsubj" for a in edges):
                 return Reading((conjunction, *local.values()), edges, (root,), ()), Scope("ATOM", (0,), (root,))
-    nominal = nominal_clause(prefix, narrow)
+    nominal = nominal_clause(prefix, narrow, choose)
     if nominal:
         return nominal
     forms = {}

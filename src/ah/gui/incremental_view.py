@@ -201,7 +201,9 @@ def localize(question, options):
         return "Есть ли признаки переносного смысла или отношения автора?", [FUNCTIONS.get(v,v) for v in options]
     if question.startswith("Which single quoted statement"):
         return "Какая цитата из активной памяти прямо отвечает на вопрос?", options
-    if question.startswith("How is the current clause"):
+    if question.startswith("Does the second noun phrase"):
+        return "Вторая именная группа обозначает класс или тождество первой?", ["Именное утверждение", "Словосочетание или фрагмент"]
+    if "How is the current clause" in question:
         from ah.incremental.pragmatics import RELATIONS
         return "Как связаны соседние реплики?", [RELATIONS.get(v,"Условное следствие") for v in options]
     if "Which communicative function is supported" in question:

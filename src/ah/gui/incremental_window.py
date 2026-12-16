@@ -32,7 +32,7 @@ from ah.incremental.runtime import MemorySession
 from ah.incremental.server import Endpoint
 
 from . import incremental_actions, incremental_settings
-from .incremental_connection import Connection, OnlineSelector
+from .incremental_connection import Connection, OnlineSelector, Request
 from .incremental_view import Inspector, localize, reasons
 from .incremental_view import label as local_label
 
@@ -48,6 +48,8 @@ class Dialogue(QTextBrowser):
                  "Без записи": "#ffbf87", "Ошибка": "#ff9999", "Записано": "#82e2b2"}.get(title, "#bcc9db")
         content = escape(sep + body).replace("\n", "<br>")
         self.append(f'<span style="color:{color}"><b>{escape(title)}</b></span>{content}')
+        self.moveCursor(QTextCursor.End)
+        self.ensureCursorVisible()
 
 
 class ManualSelector:
@@ -127,6 +129,12 @@ class IncrementalWindow(QMainWindow):
             self.endpoint = incremental_settings.load(self.endpoint)
         except (OSError, ValueError, TypeError):
             warning = "Настройки не прочитаны. Проверьте подключение."
+        self.agent_endpoint = None
+        self.responses = {}
+        try:
+            self.agent_endpoint = incremental_settings.load(None, "agent")
+        except (OSError, ValueError, TypeError):
+            warning = "Настройки агента не прочитаны"
         self.outcomes = {}
         self.failures = []
         self.reports_by_source = {}
@@ -146,13 +154,22 @@ class IncrementalWindow(QMainWindow):
         title.setText(self.endpoint.model or self.endpoint.url)
         header.addWidget(title)
         header.addStretch()
-        self.backend = QCheckBox("Модель")
+        self.backend = QCheckBox("Пробы")
         self.backend.setChecked(True)
         self.backend.setToolTip("Снимите отметку, чтобы выбирать варианты вручную")
-        self.settings = QPushButton("Сервер и модель…")
+        self.settings = QPushButton("Парсер…")
         self.settings.clicked.connect(self.configure)
         header.addWidget(self.backend)
         header.addWidget(self.settings)
+        self.agent_enabled = QCheckBox("Ответы")
+        self.agent_settings = QPushButton("Агент…")
+        self.agent_enabled.setToolTip("Передавать агенту текущий ввод, до 10 предыдущих реплик, активные источники и результаты вывода")
+        self.agent_settings.setToolTip("Отдельное подключение для диалога. Ключ парсера не используется.")
+        self.agent_settings.clicked.connect(self.configure_agent)
+        self.agent_enabled.setChecked(bool(self.agent_endpoint) and incremental_settings.settings("agent").value("enabled", True, bool))
+        self.agent_enabled.toggled.connect(self.toggle_agent)
+        header.addWidget(self.agent_enabled)
+        header.addWidget(self.agent_settings)
         main.addLayout(header)
         self.chat_dock = QDockWidget("Диалог", self)
         self.chat_dock.setObjectName("dialogue")
@@ -176,6 +193,11 @@ class IncrementalWindow(QMainWindow):
         chat.addWidget(badge)
         self.chat = Dialogue()
         self.chat.setOpenLinks(False)
+        self.agent_label = QLabel()
+        self.agent_label.setTextFormat(Qt.PlainText)
+        self.agent_label.setWordWrap(True)
+        chat.addWidget(self.agent_label)
+        self.update_agent_label()
         self.chat.setPlaceholderText("Сообщите факт, затем задайте вопрос со знаком «?».")
         if memory:
             from itertools import islice
@@ -285,6 +307,62 @@ class IncrementalWindow(QMainWindow):
         item = self.driver.memory.outcomes.get(step.decision.source)
         self.context_view.setPlainText(describe(item) if item else "")
 
+    def update_agent_label(self):
+        target = self.agent_endpoint
+        name = (target.model or target.url) if target else "настройте подключение в «Агент…»"
+        self.agent_label.setText(("Агент · " if self.agent_enabled.isChecked() else "Ответы выключены · ") + name)
+
+    def toggle_agent(self, enabled):
+        if enabled and self.agent_endpoint is None:
+            self.configure_agent()
+            if self.agent_endpoint is None:
+                self.agent_enabled.setChecked(False)
+                return
+        incremental_settings.settings("agent").setValue("enabled", self.agent_enabled.isChecked())
+        self.update_agent_label()
+
+    def configure_agent(self):
+        dialog = Connection(self, self.agent_endpoint or Endpoint("http://127.0.0.1:1234"), "agent")
+        if dialog.exec() == QDialog.Accepted:
+            self.agent_endpoint = dialog.endpoint()
+            self.agent_enabled.setChecked(True)
+            self.update_agent_label()
+        dialog.deleteLater()
+
+    def generate_reply(self, turn, text, steps):
+        from ah.agent.dialogue_response import respond
+        from ah.incremental.agent_input import build_input
+        memory = self.driver.memory
+        payload = build_input(memory, turn, text, steps, self.responses)
+        dependencies = set()
+        if memory:
+            for step in steps:
+                if not step.boundary:
+                    continue
+                item = memory.outcomes[step.decision.source]
+                dependencies.update(tuple(v["tag"]) for v in item.context if not v.get("discourse_only"))
+                dependencies.update(tuple(hit.tag) for hit in item.matches)
+                if item.proof:
+                    dependencies.update(tuple(memory.store.ledger.data["supports"][sid]["source_tag"]) for sid in item.proof["supports"])
+        entry = self.responses[turn.source] = dict(payload=payload, dependencies=sorted(dependencies))
+        self.status.setText("Агент формирует ответ…")
+        endpoint = self.agent_endpoint
+        try:
+            answer, model = Request(lambda: respond(endpoint, payload)).execute()
+        except (ValueError, RuntimeError, OSError, LookupError, TypeError, AttributeError) as exc:
+            entry["error"] = str(exc)
+            for step in steps:
+                status = self.outcomes.get(step.decision.source, "")
+                if step.boundary and status.startswith("АГент · "):
+                    self.chat.appendPlainText("Память · " + status.removeprefix("АГент · "))
+            self.status.setText("Агент не ответил · " + str(exc))
+            self.chat.appendPlainText(self.status.text())
+            return
+        entry.update(answer=answer, model=model)
+        self.agent_label.setText("Агент · " + model)
+        self.chat.appendPlainText("АГент · " + answer)
+        self.status.setText("Ответ получен · " + model)
+
     def configure(self):
         dialog = Connection(self, self.endpoint)
         if dialog.exec() == QDialog.Accepted:
@@ -361,6 +439,8 @@ class IncrementalWindow(QMainWindow):
             self.input,
             self.send,
             self.settings,
+            self.agent_enabled,
+            self.agent_settings,
             self.backend,
             self.reply,
             self.speaker,
@@ -369,6 +449,8 @@ class IncrementalWindow(QMainWindow):
         )
         for widget in controls:
             widget.setEnabled(False)
+        steps = ()
+        generate = self.agent_enabled.isChecked() and self.speaker.currentIndex() == 0
         try:
             steps = self.driver.process(text, turn)
             if self.driver.memory:
@@ -404,13 +486,20 @@ class IncrementalWindow(QMainWindow):
                         text[first:last] + (step.boundary if step.boundary in ".?!" else "")
                     )
                 self.outcomes[step.decision.source] = status
-                self.chat.appendPlainText(status)
+                if not generate or not status.startswith("АГент · "):
+                    self.chat.appendPlainText(status)
                 self.status.setText(status)
         except (ValueError, RuntimeError, OSError, LookupError, TypeError) as exc:
             self.failures.append((text, str(exc)))
             self.status.setText(f"Ошибка обработки · {exc}")
             self.chat.appendPlainText(self.status.text())
         finally:
+            try:
+                if generate:
+                    self.generate_reply(turn, text, steps)
+            except (ValueError, RuntimeError, OSError, LookupError, TypeError, AttributeError) as exc:
+                self.status.setText("Ошибка контекста агента · " + str(exc))
+                self.failures.append((text, self.status.text()))
             self.busy = False
             for widget in controls:
                 widget.setEnabled(True)
@@ -434,8 +523,8 @@ class IncrementalWindow(QMainWindow):
                 return "Условное следствие · в истории, без утверждения факта"
             if kind not in {"ASSERTION","UNDECIDED","QUESTION"}:
                 return "Реплика · "+FUNCTIONS[kind]+" · без утверждения факта"
-            if kind == "QUESTION" and item.act.get("quotation"):
-                return "АГент · Цитата из памяти — «" + item.act["quotation"] + "»"
+            if item.proof:
+                return "АГент · Да. " + " + ".join(item.proof["premises"])
             if kind=="QUESTION" and not d.query:
                 if item.matches:
                     return "АГент · " + " / ".join(dict.fromkeys(hit.answer[0][1] for hit in item.matches))
@@ -699,7 +788,7 @@ class IncrementalWindow(QMainWindow):
             uid = support["conclusion_ref"]
             node = ledger.data["nodes"][uid]
             args = node.get("actants", {})
-            if self.mode.currentIndex() == 2 and not active.intersection([uid, *args.values()]):
+            if self.mode.currentIndex() == 2 and not active.intersection([uid, *(v for v in args.values() if isinstance(v, str))]):
                 continue
             snapshot = self.adapter._binding.input_snapshot(*support["source_tag"]) or {}
             text = snapshot.get("text", "")
@@ -735,6 +824,9 @@ class IncrementalWindow(QMainWindow):
                 *args.items(),
                 *(("Операнд", u) for u in node.get("operands", ())),
             ]:
+                if isinstance(target, dict):
+                    QTreeWidgetItem(parent, [local_label(role), "Связанная переменная", str(target)])
+                    continue
                 element = self.store._store.get_element_any_domain(target)
                 name = target
                 if element and getattr(element, "meta", {}).get("referential_placeholder"):

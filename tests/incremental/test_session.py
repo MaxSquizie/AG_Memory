@@ -254,39 +254,46 @@ def test_coordinated_degrees_require_live_support_in_same_scope(session):
     assert not run("f", "Кто старше Ивана?")[1].matches
 
 
-def test_model_can_quote_only_active_sources_and_can_abstain(session):
-    from types import SimpleNamespace
-
-    class Online(Select):
-        automatic = True
-
-        def __init__(self):
-            super().__init__()
-            self.session = SimpleNamespace(context=[])
-            self.vote = "?"
-
-        def select_probe(self, text, probe):
-            if probe.slot == "evidence":
-                assert set(probe.options) <= {v["text"] for v in self.session.context}
-                return self.vote
-            return super().select_probe(text, probe)
+def test_agent_sources_are_live_scoped_and_separate_from_parser(session):
+    from ah.incremental.agent_input import build_input
 
     reopen, actors = session
     driver = reopen()
-    selector = driver.selector = Online()
 
     def run(source, text, scope="default"):
-        step = driver.process(text, Turn(source, *actors, scope=scope))[-1]
-        return step.decision.source, driver.memory.outcomes[step.decision.source]
+        turn = Turn(source, *actors, scope=scope)
+        steps = driver.process(text, turn)
+        return steps[-1].decision.source, build_input(driver.memory, turn, text, steps, {})
 
     address, record = run("a", "Иван читает книгу.")
-    assert record.report.applied
+    assert record["fragments"][0]["recorded"]
     question = "Расскажи, кто читает книгу?"
-    assert not run("b", question)[1].act.get("quotation")
-    selector.vote = "1"
-    item = run("c", question)[1]
-    assert item.act.get("quotation") == "Иван читает книгу", (item.active,item.context,item.act)
-    assert not run("d", question, "private")[1].context
+    item = run("b", question)[1]
+    assert [v["text"] for v in item["active_sources"]] == ["Иван читает книгу"]
+    assert "evidence" not in driver.selector.calls
+    other = run("d", question, "private")[1]
+    assert not other["active_sources"] and not other["recent_dialogue"]
     log = driver.memory.conversation
     log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
-    assert not run("e", question)[1].context
+    after = run("e", question)[1]
+    assert not after["active_sources"]
+    assert "Иван читает книгу." not in [v["text"] for v in after["recent_dialogue"]]
+
+
+def test_universal_requires_matching_argument_and_live_membership(session):
+    reopen, actors = session
+    driver = reopen()
+
+    def run(source, text):
+        step = driver.process(text, Turn(source, *actors))[-1]
+        return step.decision.source, driver.memory.outcomes[step.decision.source]
+
+    assert run("rule", "Каждый ученик играет в теннис.")[1].report.applied
+    address, membership = run("member", "Борис ученик.")
+    assert membership.report.applied
+    assert run("positive", "Борис играет в теннис?")[1].proof
+    assert not run("object", "Борис играет в шахматы?")[1].proof
+    assert not run("subject", "Иван играет в теннис?")[1].proof
+    log = driver.memory.conversation
+    log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
+    assert not run("after", "Борис играет в теннис?")[1].proof

@@ -82,6 +82,8 @@ def export(window):
                     ],
                     model=result.model if result else "",
                     matches=f["matches"],
+                    proof=result.proof if result else None,
+                    agent=window.responses.get(f["source"][0]),
                     context=result.context if result else [],
                     trace=result.trace if result else [],
                     active=result.active if result else [],
@@ -326,6 +328,23 @@ def session_report(window):
                 lines.append(f"  - {mark} {k}. {option}")
             lines.append("  - Ответ · " + " / ".join(p["responses"]))
         lines.append("")
+    for source, row in window.responses.items():
+        lines.extend(
+            [
+                "## Агент · " + row.get("model", "ошибка"),
+                "",
+                "Ввод · " + row["payload"]["current_input"],
+                "",
+                "Контекст агента",
+                "",
+                "```json",
+                json.dumps(row["payload"], ensure_ascii=False, indent=2),
+                "```",
+                "",
+                "Ответ · " + row.get("answer", row.get("error", "")),
+                "",
+            ]
+        )
     if window.failures:
         lines.extend(["## Ошибки обработки", ""])
         for text, error in window.failures:

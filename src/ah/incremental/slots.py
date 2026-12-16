@@ -134,6 +134,10 @@ def validate_slots(decision, tokens, text, selector):
             and (r.value not in used or r in {ActantRole.TIME,ActantRole.DURATION,ActantRole.LOCATION,ActantRole.CAUSE,ActantRole.PURPOSE,ActantRole.AMOUNT,ActantRole.HOW_TO})
             and not (r == ActantRole.OBJECT and any(a.head == arc.head and a.label == "obj" for a in reading.arcs))
         )
+        if arc.label == "advmod" and arc.head_reading.lemma == "быть" and not any(
+            a.label == "nsubj" and a.head == arc.head for a in reading.arcs
+        ):
+            options = ("STATE", *options)
         if arc.label == "advmod" or arc.rule == "measure":
             options = (*options, "FREQUENCY", "DEGREE")
         if arc.head_reading.pos=="PRTS" and arc.dependent_reading.case=="ablt":

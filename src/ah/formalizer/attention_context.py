@@ -204,6 +204,9 @@ class AttentionContextReader:
                     events.append(dict(kind="QUERY_RECALL",templates=sorted(focus)))
                 for offset in range(self.engine.settings.context_query_ticks):
                     self._read_tick(request["decision_ref"],focus if not offset else ())
+                if request.get("query_seed") and state.observation.get("structural_contract") == "incremental":
+                    from ah.incremental.deduction import recall_links
+                    recall_links(self, request)
                 events.append({'kind': 'CONTEXT_GOAL', 'decision_ref': request['decision_ref']})
                 from .coreference import freeze_context
                 active = {r.uid for r in self.engine.workspace_refs()}

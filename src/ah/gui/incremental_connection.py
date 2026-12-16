@@ -70,9 +70,12 @@ class OnlineSelector:
 
 
 class Connection(QDialog):
-    def __init__(self, parent, endpoint):
+    def __init__(self, parent, endpoint, profile="dialog"):
         super().__init__(parent)
-        self.setWindowTitle("Подключение к модели")
+        self.profile = profile
+        self.setWindowTitle(
+            "Агент · ответы" if profile == "agent" else "Парсер · пробы"
+        )
         self.setMinimumWidth(490)
         form = QFormLayout(self)
         self.url = QComboBox()
@@ -88,7 +91,7 @@ class Connection(QDialog):
         self.key.setPlaceholderText("Если требуется")
         self.key.setText(endpoint.key)
         form.addRow("Ключ API", self.key)
-        cfg = incremental_settings.settings()
+        cfg = incremental_settings.settings(profile)
         self.remember = QCheckBox(
             "Сохранить ключ в профиле Windows (DPAPI)"
             if os.name == "nt"
@@ -137,7 +140,9 @@ class Connection(QDialog):
     def apply(self):
         try:
             self.endpoint().client()
-            incremental_settings.save(self.endpoint(), self.remember.isChecked())
+            incremental_settings.save(
+                self.endpoint(), self.remember.isChecked(), self.profile
+            )
         except (ValueError, OSError) as exc:
             self.info.setText(str(exc))
             return

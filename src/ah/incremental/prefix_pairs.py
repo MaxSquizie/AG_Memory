@@ -49,6 +49,8 @@ def relations(head: Morph, dependent: Morph):
     if finite(head):
         if dependent.pos == "PRCL" and dependent.lemma == "не":
             yield "neg", "predicate_negation"
+        if dependent.pos == "COMP":
+            yield "advmod", "comparative_adverb"
         if dependent.pos == "ADVB":
             yield "advmod", "adverbial"
         if dependent.pos in NOMINAL:
