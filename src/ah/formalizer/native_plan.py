@@ -26,7 +26,7 @@ def build_plan(state,release,store):
         else: op_by_id[oid]=StoreOp(kind,payload,(frag,))
         return oid
 
-    def node_for(fid,frag,structural=False,active=None):
+    def node_for(fid,frag,structural=False,active=None,negative_mood=False):
         active=set() if active is None else active
         if fid in active: raise ValueError('CYCLIC_PROPOSITION_ARGUMENT')
         active=active|{fid}
@@ -137,6 +137,15 @@ def build_plan(state,release,store):
             emit('ENSURE_LEXICAL_FORMS',{'surface':surface,'lemma':lemma,
                 'source_ref':token_ref,'source_tag':tag},frag)
         predicate_surface,predicate_lemma=selected_forms(f,e)
+        if state.observation.get("structural_contract")=="incremental":
+            from ah.incremental.qualifications import attributes
+            attributes_for_frame=attributes(state.observation["frontier_evidence"], f.predicate_token_ref)
+            for attr in attributes_for_frame:
+                if attr["kind"]!="implicit_subject" or attr["values"][0] not in {"1per","2per"}:continue
+                if f.semantic.get("quoted") or "SUBJECT" in roles:raise ValueError("DEICTIC_REFERENCE_UNKNOWN")
+                key="user_ref" if attr["values"][0]=="1per" else "self_ref"
+                who=state.observation.get("context_snapshot",{}).get(key)
+                if who and store.has_uid(who):roles["SUBJECT"]=who
         if selected['sense_kind']=='KNOWN':
             schema_roles=description_schema_roles(selected,roles)
             mapping=next((m for m in release.entries('TemplateMap') if m['sense_id']==sense and set(m.get('roles',()))==schema_roles),None)
@@ -155,6 +164,9 @@ def build_plan(state,release,store):
                 **({'predicate_lemma':predicate_lemma} if predicate_lemma else {}),
                 'roles':sorted(description_schema_roles(selected,roles)),'semantic_status':'UNLINKED','source_ref':f.predicate_token_ref,'source_tag':tag},frag)
         content={'predicate':sense or tid,'actants':roles}
+        if state.observation.get("structural_contract") == "incremental":
+            if attributes_for_frame:
+                content["qualifications"] = attributes_for_frame
         ck=digest(content); mode=selected['state_class']; open_=selected['sense_kind']=='OPEN_LEXICAL'
         identity=[ck]
         if open_: identity.extend([state.source_uid,f.predicate_token_ref])
@@ -197,6 +209,14 @@ def build_plan(state,release,store):
                 **content_time(frames[child['frame_ref']],target,tag),
                 **({'scope_assumption':child['scope_assumption']} if child.get('scope_assumption') else {}),
                 **({'host_path':host_path} if len(host_path)>1 else {})}))
+        if state.observation.get("structural_contract")=="incremental" and any(a["kind"]=="conditional_mood" for a in attributes_for_frame):
+            from ah.incremental.qualifications import wrap
+            if negative_mood:
+                child=nid
+                nid='G:'+digest(['NOT',[child]])
+                emit('ENSURE_FUNCTION',dict(uid=nid,function_id='NOT',operands=[child],content_key=ck,polarity=False),frag)
+                emit('MATERIALIZE_USAGE_LINK',dict(link_id='usage:'+digest([child,nid,0,'OPERATOR']),node_ref=child,parent_ref=nid,position=0,kind='OPERATOR'),frag)
+            nid,ck=wrap(emit,frag,tag,nid,attributes_for_frame,state.observation["frontier_evidence"]["source"][1],roles.get("SUBJECT"))
         nodes[fid]=nid
         return nid,ck
 
@@ -207,6 +227,11 @@ def build_plan(state,release,store):
         if 'bound_var' in tree: return tree,digest(tree)
         if 'frame_ref' in tree: return node_for(tree['frame_ref'],frag,True,active)
         fid=tree['operator']
+        if fid=="NOT" and state.observation.get("structural_contract")=="incremental" and len(tree["operands"])==1:
+            ref=tree["operands"][0].get("frame_ref")
+            from ah.incremental.qualifications import attributes
+            if ref and any(a["kind"]=="conditional_mood" for a in attributes(state.observation["frontier_evidence"],frames[ref].predicate_token_ref)):
+                return node_for(ref,frag,True,active,negative_mood=True)
         children=[tree_node(t,frag,active) for t in tree['operands']]
         if fid in {'AND','OR','XOR'}: children.sort(key=lambda item:item[0])
         ops=[n for n,c in children]
@@ -235,7 +260,10 @@ def build_plan(state,release,store):
         sid='support:'+digest([tag,frag,uid,kind,rule,premises])
         bindings=[op.payload['binding_id'] for op in op_by_id.values() if op.op_type=='SET_IDENTITY_BINDING' and frag in op.fragment_refs]
         raw={'record_id':sid,'conclusion_ref':uid,'kind':kind,'source_tag':tag,'binding_refs':bindings}
-        if kind=='ROOT': raw['ground_type']='O'
+        if kind=='ROOT':
+            raw['ground_type']='O'
+            if state.observation.get("structural_contract")=="incremental" and state.observation.get("reading_support_refs"):
+                raw["reading_support_refs"]=state.observation["reading_support_refs"]
         else: raw.update(rule_id=rule,premise_support_refs=list(premises))
         if formula_ref is not None: raw['formula_ref']=formula_ref
         emit('ADD_ROOT_SUPPORT' if kind=='ROOT' else 'ADD_DERIVED_SUPPORT',raw,frag)
@@ -378,6 +406,11 @@ def build_plan(state,release,store):
         except (ValueError,KeyError) as exc:
             del nominal_links[nominal_before:]
             op_by_id=before; blocked.add(frag); diagnostics.append(str(exc)+':'+frag)
+    if state.observation.get("structural_contract")=="incremental" and state.observation.get("replaces_observation"):
+        if len(fragments)!=1 or blocked or not hasattr(store,"valid_replacement"):
+            return (),(),("INVALID_REPLACEMENT",),nodes
+        old=state.observation["replaces_observation"]
+        emit("SUPERSEDE_VERSION",dict(source_tag=old,replacement_tag=tag,trigger_ref=digest([old,tag]),addressed_edit=True),fragments[0])
     previous=state.observation.get('supersedes_version')
     if previous is not None and fragments:
         if not isinstance(previous,int) or isinstance(previous,bool) or not 0<previous<state.interpretation_version or not state.observation.get('trigger_ref'):

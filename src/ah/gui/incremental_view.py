@@ -196,7 +196,16 @@ def reasons(decision):
 
 
 def localize(question, options):
+    from ah.incremental.pragmatics import FUNCTIONS
+    if "Which communicative function is supported" in question:
+        return "Какую функцию выполняет реплика? Если оснований мало, выберите «Неясно».",[FUNCTIONS.get(v,v) for v in options]
+    if question.startswith("Do two independent utterances"):
+        return "Разделить высказывание перед "+question.split("before ")[-1].split(" at ")[0]+"?",["Две независимые мысли","Одна конструкция"]
     translations = (
+        ("Which form fits the comparison?","Какая форма подходит для сравнения?"),
+        ("Which comparison is supported by the text?","Как направлено сравнение?"),
+        ("Which action does this modifier qualify?","К какому действию относится уточнение?"),
+        ("Does the same subject govern both clauses?","Один субъект для обеих частей?"),
         (
             "Does the same object also belong to the other predicate?",
             "Относится ли дополнение к обоим сказуемым?",
@@ -278,7 +287,7 @@ def localize(question, options):
     )
     values = []
     for option in options:
-        value = label(option)
+        value = {"Higher degree of the named property":"Больше выражен признак","Lower degree of the named property":"Меньше выражен признак","Undetermined direction":"Направление неизвестно","Prepositional reading":"Предлог","Independent nominal predication":"Самостоятельное именное сказуемое","FREQUENCY":"Частота","DEGREE":"Степень","DESIRE":"Желание","Shared subject":"Общий субъект","Different or unknown subject":"Другой или неизвестный субъект"}.get(option,label(option))
         if question.startswith("Which structure includes ") and " · " in option:
             rel, rest = option.split(" · ", 1)
             value = label(rel) + " · " + rest

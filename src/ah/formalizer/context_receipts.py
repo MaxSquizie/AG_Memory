@@ -19,7 +19,8 @@ def validate(reader,receipts):
     store=reader.store
     try:
         with store._journal.atomic(),store._store._lock:
-            snapshot=store._journal.verified_snapshot(payload_kinds={'CONTEXT_READ','canonical_unit'})
+            options={"context_run":reader.run_id} if getattr(store._journal,"reuse_verified_prefix",False) else {}
+            snapshot=store._journal.verified_snapshot(payload_kinds={'CONTEXT_READ','canonical_unit'},**options)
             current=store._store._state.formalizer_state.get('wal_seq',0)
             if current>snapshot['head']:return outcome('UNAVAILABLE','SNAPSHOT_AHEAD_OF_JOURNAL')
             # Do not refresh/import canonical snapshots during a read-only

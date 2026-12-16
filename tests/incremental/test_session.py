@@ -1,0 +1,235 @@
+import pytest
+from test_reference import with_coreference
+
+from ah.config import IgnitionSettings, WorkspaceSettings
+from ah.ignition import IgnitionEngine
+from ah.incremental.admission import IncrementalStore
+from ah.incremental.driver import Driver, Turn
+from ah.incremental.learning import feedback
+from ah.incremental.runtime import MemorySession
+from ah.incremental.speech import InputStream
+from ah.model import Domain
+from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+
+class Select(NativeSelector):
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def select_probe(self, text, probe):
+        self.calls.append(probe.slot)
+        if probe.slot == "reference":
+            return "0"
+        if probe.slot == "role" and "LOCATION" in probe.options:
+            return str(probe.options.index("LOCATION") + 1)
+        return "1"
+
+
+@pytest.fixture
+def session(tmp_path):
+    a, b, r = native_fixture(tmp_path / "ledger")
+    store = IncrementalStore(a._store, a._journal, a._core)
+    actors = [a._core.add_entity(Domain.C).uid for _ in range(2)]
+    engine = IgnitionEngine(store._core, IgnitionSettings(), WorkspaceSettings(0.02))
+    release = with_coreference(r)
+
+    def reopen():
+        return Driver(Select(), memory=MemorySession(store, b, release, engine))
+
+    return reopen, actors
+
+
+def test_packet_replay_and_question_address(session):
+    reopen, actors = session
+    first = reopen()
+    for i, verb in enumerate(("спит", "работает")):
+        stream = InputStream(first, Turn(str(i), *actors))
+        for letter in "Кто " + verb + "?":
+            stream.feed(letter)
+        step = stream.finish()[-1]
+        assert step.decision.query
+    engine = first.memory.ignition
+    tick = engine.tick_index
+    d = reopen()
+    d.process("Кто спит?", Turn("0", *actors))
+    assert engine.tick_index == tick
+    assert len(d.questions) == 2
+    answer = d.process("Иван.", Turn("a", *actors[::-1], reply_to="0"))[-1]
+    result = d.memory.outcomes[answer.decision.source]
+    assert result.report and result.report.applied, result.error
+    assert {k[0]: v.state for k, v in reopen().questions.items()} == {
+        "0": "ANSWERED",
+        "1": "OPEN",
+    }
+    log = d.memory.conversation
+    address = answer.decision.source
+    with pytest.raises(ValueError):
+        log.preview(address, actors[0])
+    log.withdraw(d, address, actors[1], log.preview(address, actors[1]))
+    assert all(v.state == "OPEN" for v in reopen().questions.values())
+
+
+def test_qualified_sources_and_atomic_replacement(session):
+    reopen, actors = session
+    d = reopen()
+    s = d.memory.store
+    for kind in (
+        "PROMISE",
+        "REQUEST",
+        "HEARSAY",
+        "IRONY",
+        "HYPOTHESIS",
+        "INDIRECT_REQUEST",
+    ):
+        d.process("Иван читает книгу.", Turn(kind, *actors, function=kind))
+        assert not s.ledger.f_visible()
+    z = d.process("Иван читает книгу.", Turn("old", *actors))[-1]
+    source = z.decision.source
+    visible = s.ledger.f_visible()
+    assert visible
+    with pytest.raises(ValueError):
+        d.process("Он спит.", Turn("other", *actors[::-1], replacement=source))
+    d.process("Иван", Turn("partial", *actors, replacement=source))
+    assert s.ledger.f_visible() == visible
+    d.process("Антон пишет письмо.", Turn("new", *actors, replacement=source))
+    assert s.ledger.f_visible() and s.ledger.f_visible().isdisjoint(visible)
+    for i, (query, answer) in enumerate(
+        [
+            ("Кто читает книгу?", []),
+            ("Кто писал письмо?", []),
+            ("Кто пишет письмо?", ["Антон"]),
+        ]
+    ):
+        q = d.process(query, Turn(str(i), *actors))[-1]
+        assert q.decision.query
+        assert [
+            a[1] for h in d.memory.outcomes[q.decision.source].matches for a in h.answer
+        ] == answer
+
+
+def test_withdrawing_confirmation_invalidates_only_dependent_readings(session):
+    reopen, actors = session
+    d = reopen()
+    log = d.memory.conversation
+    t = "На столе лежит книга."
+    key = d.process(t, Turn("a", *actors))[-1].decision.source
+    assert feedback(log, key, actors[0], True)
+    assert not feedback(log, key, actors[0], True)
+    d = reopen()
+    copy = d.process(t, Turn("b", *actors))[-1]
+    assert d.memory.outcomes[copy.decision.source].dependencies
+    assert "role" not in d.selector.calls
+    d.process("Мария работает.", Turn("c", *actors))
+    assert len(d.memory.store.ledger.f_visible()) == 3
+    log.withdraw(d, key, actors[0], log.preview(key, actors[0]))
+    assert len(d.memory.store.ledger.f_visible()) == 1
+
+
+def test_scoped_contrast_does_not_authorize_child_or_implicit_actor(session):
+    reopen, actors = session
+    d = reopen()
+    text = "Я бы сходил в магазин, но не хочу тратить деньги."
+
+    class Scope(Select):
+        def select_probe(self, text, p):
+            if p.slot == "modality":
+                return str(p.options.index("DESIRE") + 1)
+            return super().select_probe(text, p)
+
+    d.selector = Scope()
+    step = d.process(text, Turn("contrast", *actors))[-1]
+    result = d.memory.outcomes[step.decision.source]
+    assert result.report and result.report.applied, result.error
+    ledger = d.memory.store.ledger
+    nodes = ledger.data["nodes"]
+    live = ledger.f_visible()
+    assert {
+        nodes[uid].get("function_id") or nodes[uid]["proposition"].get("modality")
+        for uid in live
+    } == {"AND", "NOT", "CONDITIONAL"}
+    action = next(v for v in nodes.values() if v.get("lexical_anchor") == "тратить")
+    assert action["uid"] not in live and action["actants"]["SUBJECT"] == actors[0]
+    assert all(
+        nodes[uid].get("lexical_anchor") not in {"сходить", "хотеть", "тратить"}
+        for uid in live
+    )
+
+
+def test_addressed_withdrawal_of_nonfactual_act_is_durable(session):
+    reopen, actors = session
+    d = reopen()
+    key = d.process("Кто спит?", Turn("q", *actors))[-1].decision.source
+    log = d.memory.conversation
+    log.withdraw(d, key, actors[0], log.preview(key, actors[0]))
+    assert key not in reopen().questions
+    assert not d.memory.store.ledger.f_visible()
+
+
+def test_active_pronoun_requires_selection_and_cannot_bind_by_spelling(session):
+    reopen, actors = session
+    d = reopen()
+    d.process("Виктор создал XRUN.", Turn("a", *actors))
+    text = "Что он создал?"
+    key = d.process(text, Turn("b", *actors))[-1].decision.source
+    assert not d.memory.outcomes[key].matches
+
+    class Resolve(Select):
+        def select_probe(self, text, p):
+            if p.slot == "reference":
+                return str(
+                    next(
+                        i for i, v in enumerate(p.options, 1) if v.startswith("Виктор;")
+                    )
+                )
+            return super().select_probe(text, p)
+
+    d.selector = Resolve()
+    key = d.process(text, Turn("c", *actors))[-1].decision.source
+    assert [a[1] for h in d.memory.outcomes[key].matches for a in h.answer] == ["XRUN"]
+
+
+def test_object_control_preserves_one_controller_and_distinct_inner_object(session):
+    reopen, actors = session
+    d = reopen()
+    for i, text in enumerate(
+        ("Антон попросил Ивана закрыть дверь.", "Мария попросила Антона вымыть посуду.")
+    ):
+        step = d.process(text, Turn(str(i), *actors))[-1]
+        result = d.memory.outcomes[step.decision.source]
+        assert result.report and result.report.applied, result.error
+        ledger = d.memory.store.ledger
+        (root,) = result.report.node_refs
+        roles = ledger.data["nodes"][root]["actants"]
+        child = ledger.data["nodes"][roles["OBJECT"]]["actants"]
+        assert child["SUBJECT"] == roles["RECIPIENT"]
+        assert len({child["SUBJECT"], child["OBJECT"], roles["SUBJECT"]}) == 3
+        assert roles["OBJECT"] not in ledger.f_visible()
+
+
+def test_pending_domain_reopens_only_from_matching_confirmation_once(session):
+    reopen, actors = session
+    d = reopen()
+
+    class Wait(Select):
+        def select_probe(self, text, p):
+            if p.slot == "role":
+                return "?"
+            return super().select_probe(text, p)
+
+    d.selector = Wait()
+    text = "На столе лежит книга."
+    key = d.process(text, Turn("pending", *actors))[-1].decision.source
+    d.process(text, Turn("different", *actors, scope="other"))
+    d = reopen()
+    source = d.process(text, Turn("accepted", *actors))[-1].decision.source
+    log = d.memory.conversation
+    assert feedback(log, source, actors[0], True)
+    event = log.feedback[-1]
+    assert log.affected(event) == (key,)
+    ((_, steps),) = log.reconsider(d, event)
+    result = d.memory.outcomes[steps[-1].decision.source]
+    assert result.report.applied and result.dependencies
+    assert not log.reconsider(d, event)
+    log.withdraw(d, source, actors[0], log.preview(source, actors[0]))
+    assert not log.affected(event) and not d.memory.store.ledger.f_visible()

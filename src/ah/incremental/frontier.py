@@ -193,9 +193,15 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         updated = shared_objects(reading, scope, choose, regions)
         structured = (updated, scope) if updated else None
     if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
-        structured = short_predicate(prefix, narrow)
+        from .degrees import compare
+        structured = compare(prefix, choose, regions)
+        if not structured and not probes and not issues:
+            structured = short_predicate(prefix, narrow)
     if terminal and boundary != "?" and not structured and not probes and not result.exists:
-        structured = infinitive(prefix, choose, regions)
+        from .composition import composition
+        structured = composition(prefix, narrow, choose, regions)
+        if not structured and not probes and not issues and not regions:
+            structured = infinitive(prefix, choose, regions)
     if terminal and not structured and not result.exists and not probes and not issues:
         regions.extend(dependent_regions(prefix, choose))
     if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:

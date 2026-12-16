@@ -47,6 +47,37 @@ class IncrementalStore(AHStoreAdapter):
     def inference_view(self, ledger):
         return AdmissionLedger(ledger.data, core=self._core)
 
+    def active_bindings(self, active, ledger, paths):
+        stamp = (id(ledger.data), ledger.data.get("wal_seq", 0))
+        if getattr(self, "_binding_stamp", None) != stamp:
+            from collections import defaultdict
+            targets = defaultdict(set)
+            premises = defaultdict(set)
+            for bid, row in ledger.data["bindings"].items():
+                targets[row["target_ref"]].add(bid)
+            for sid, support in ledger.data["supports"].items():
+                for bid in support.get("binding_refs", ()):
+                    premises[bid].add(sid)
+            self._targets, self._premises = targets, premises
+            self._binding_stamp = stamp
+        for bid in sorted({bid for uid in active for bid in self._targets.get(uid, ())}):
+            row = ledger.data["bindings"][bid]
+            live = [sid for sid in self._premises.get(bid, ()) if sid in paths
+                    and ledger.data["supports"][sid].get("source_tag") == row.get("source_tag")]
+            yield bid, row, sorted(live)
+
+    def valid_replacement(self, payload):
+        from ah.formalizer.run_binding import InterpretationRunBinding
+        from ah.formalizer.canonical_ledger import digest
+        binding=InterpretationRunBinding(self._journal)
+        old,new=payload["source_tag"],payload["replacement_tag"]
+        before,after=(binding.input_snapshot(*tag) or {} for tag in (old,new))
+        author=before.get("context_snapshot",{}).get("user_ref")
+        return (old[0]!=new[0] and author and author==after.get("context_snapshot",{}).get("user_ref")
+            and before.get("discourse_scope")==after.get("discourse_scope")
+            and after.get("replaces_observation")==old and payload["trigger_ref"]==digest([old,new])
+            and before.get("structural_contract")==after.get("structural_contract")=="incremental")
+
     def resolve(self, report_id, *, trigger_ref):
         if not trigger_ref:
             raise ValueError("DECLARED_TRIGGER_REQUIRED")

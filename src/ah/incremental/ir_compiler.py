@@ -249,7 +249,13 @@ class FrontierGrammar:
         for root in reading.roots:
             predicate = unit("PREDICATE", root)
             body = predicate
+            for region in self.step.decision.regions:
+                if region.kind=="control" and region.head==root and region.evidence[0] is not None and not any(a.head==root and a.label=="nsubj" for a in reading.arcs):
+                    edges.append(TEdge("ARGUMENT",predicate,entity(region.evidence[0]),"SUBJECT"))
+            qualifiers = {r.evidence[0] for r in self.step.decision.regions if r.kind=="qualifier" and r.head==root}
             for arc in reading.arcs:
+                if arc.dependent in qualifiers:
+                    continue
                 if arc.head != root or arc.label in {
                     "amod",
                     "cop",
@@ -308,7 +314,7 @@ class FrontierGrammar:
                 if tree.operator == "FORALL":
                     (binder,) = tree.anchors
                     return universal(binder, binder + 1, children[0])
-                if tree.operator in {"CONTENT", "QUOTE"}:
+                if tree.operator in {"CONTENT", "QUOTE","EMBED"}:
                     parent, child = children
                     if nodes[parent].kind != "PREDICATE":
                         raise ProtocolError("SCOPE_NOT_COVERED")
@@ -323,7 +329,7 @@ class FrontierGrammar:
                 if len(parts) == 1 or self.relative_host is not None
                 else operator(scope.operator, scope.markers, parts)
             )
-        if scope and scope.operator in {"POSSIBLE", "NECESSARY"}:
+        if scope and not scope.tree and scope.operator in {"POSSIBLE", "NECESSARY"}:
             body = operator(scope.operator, scope.markers, (body,))
         if scope and scope.binder is not None:
             quantified = universal(scope.binder, scope.subject, body)
@@ -352,6 +358,8 @@ def commit_frontier(
     trigger=None,
     reads=(),
     reference_probes=(),
+    replacement=None,
+    dependencies=(),
 ):
     grammar = FrontierGrammar(step)
     source, start, end = grammar.evidence()["source"]
@@ -420,7 +428,7 @@ def commit_frontier(
             relevant = [
                 r
                 for r in reads
-                if r["request"]["cue_token_refs"] == [ref]
+                if ref in r["request"]["cue_token_refs"]
                 and any(
                     row["entity_ref"] == entity and set(row["premise_support_refs"]) == set(supports)
                     for row in r["rows"]
@@ -486,6 +494,8 @@ def commit_frontier(
             "source_id": source,
             "range": [start, end],
             **revision,
+            **({"reading_support_refs":list(dependencies)} if dependencies else {}),
+            **({"replaces_observation":list(replacement)} if replacement else {}),
             **({"incremental_references": typed} if typed else {}),
             "context_receipts": list(reads),
             "reference_probes": list(reference_probes),

@@ -24,13 +24,16 @@ def freeze_context(store, release, source_tags, *, active_refs=None, incremental
     with store._journal.atomic(), store._store._lock:
         store._refresh(); ledger=store.ledger; paths=ledger.paths(); rows=[]
         # Index candidates by the explicitly permitted sources, not name search.
-        for bid,binding in sorted(ledger.data['bindings'].items()):
+        indexed_rows = incremental and active_refs is not None and hasattr(store, "active_bindings")
+        bindings = (store.active_bindings(active_refs, ledger, paths) if indexed_rows else
+                    ((bid, row, None) for bid, row in sorted(ledger.data['bindings'].items())))
+        for bid,binding,live_supports in bindings:
             if binding['status']!='LIVE': continue
             if active_refs is None and tuple(binding.get('source_tag',())) not in tags: continue
             if active_refs is not None and (binding['target_ref'] not in active_refs
                     or tags and tuple(binding.get('source_tag',())) not in tags): continue
             if any(s not in paths for s in binding.get('premise_support_refs',())): continue
-            supports=sorted(sid for sid,s in ledger.data['supports'].items()
+            supports=live_supports if indexed_rows else sorted(sid for sid,s in ledger.data['supports'].items()
                             if sid in paths and bid in s.get('binding_refs',())
                             and s.get('source_tag')==binding.get('source_tag'))
             if not supports: continue

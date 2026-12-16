@@ -91,8 +91,12 @@ class JournalChannel:
         if cached is not None and self._path.exists() and cached[0] == self._stamp():
             return cached[1]
         raw = self._path.read_bytes() if self._path.exists() else b''
-        chunks = raw.splitlines(keepends=True)
+        verified = getattr(self, "_verified_prefix", None)
         records = []; offset = 0
+        if verified and raw.startswith(verified[0]):
+            offset=len(verified[0])
+            records=list(verified[1])
+        chunks = raw[offset:].splitlines(keepends=True)
         for i, line in enumerate(chunks):
             if not line.endswith(b'\n'):
                 if i != len(chunks)-1 or not repair_tail:
@@ -111,8 +115,10 @@ class JournalChannel:
                 if checksum is not None and checksum != hashlib.sha256(canonical_json(body).encode()).hexdigest():
                     raise ValueError('checksum mismatch')
             except (ValueError, TypeError, UnicodeDecodeError) as exc:
-                raise JournalIntegrityError(f'INTEGRITY_ERROR: journal frame {i+1}: {exc}') from exc
+                raise JournalIntegrityError(f'INTEGRITY_ERROR: journal frame {len(records)+1}: {exc}') from exc
             records.append(rec); offset += len(line)
+        if getattr(self,"reuse_verified_prefix",False):
+            self._verified_prefix=(raw[:offset],tuple(records))
         if self._key in getattr(_LOCAL, 'held', {}):
             reads[self._key] = (self._stamp(), records)
         return records
@@ -138,13 +144,14 @@ class JournalChannel:
     def read_global_head(self):
         with self.atomic(): return len(self._read(repair_tail=True))
 
-    def verified_snapshot(self, *, payload_kinds=None):
+    def verified_snapshot(self, *, payload_kinds=None, context_run=None):
         """Read a verified stream without repairing tails or advancing head."""
         with self.atomic():
             records = self._read(repair_tail=False)
             kinds = frozenset(payload_kinds) if payload_kinds is not None else None
             return {'head': len(records), 'records': deepcopy([
-                r for r in records if kinds is None or r['payload'].get('kind') in kinds])}
+                r for r in records if (kinds is None or r['payload'].get('kind') in kinds)
+                and (context_run is None or r['payload'].get('kind')!='CONTEXT_READ' or r.get('run_id')==context_run)])}
 
     def scan_unprocessed(self, after_seq=0, channel=None, *, payload_kinds=None):
         with self.atomic():

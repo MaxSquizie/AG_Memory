@@ -401,6 +401,7 @@ class AHStoreAdapter(Store):
             draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             admission = self.inference_view(ledger) if hasattr(self, 'inference_view') else ledger
             stale=any(o.op_type=='SET_IDENTITY_BINDING' and any(p not in admission.paths() for p in o.payload.get('premise_support_refs',())) for o in plan_ops)
+            stale |= any(o.op_type=='ADD_ROOT_SUPPORT' and any(p not in admission.paths() for p in o.payload.get('reading_support_refs',())) for o in plan_ops)
             stale |= any(o.op_type=='ENSURE_ENTITY' and o.payload.get('reference_existing') and not self.has_uid(o.payload['uid']) for o in plan_ops)
             stale |= any(o.op_type=='ADD_ROOT_SUPPORT' and ledger.data['observations'].get(digest(o.payload['source_tag']),{}).get('status','LIVE')!='LIVE' for o in plan_ops)
             if decision.outcome==TerminalOutcome.STALE_SUPERSEDED or stale:
@@ -417,7 +418,8 @@ class AHStoreAdapter(Store):
             retirement_events=[]
             for p in retire:
                 if (not p.get('trigger_ref') or p.get('replacement_tag')!=[marker.observation_id,marker.interpretation_version]
-                    or p['source_tag'][0]!=marker.observation_id or not 0<p['source_tag'][1]<marker.interpretation_version
+                    or (not (hasattr(self,"valid_replacement") and self.valid_replacement(p)) if p.get("addressed_edit")
+                        else p['source_tag'][0]!=marker.observation_id or not 0<p['source_tag'][1]<marker.interpretation_version)
                     or ledger.data['observations'].get(digest(p['source_tag']),{}).get('status')!='LIVE'):
                     self.append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_SOURCE_STALE')
                     return CommitResult(self.read_global_head(),(),TerminalOutcome.STALE_SUPERSEDED)

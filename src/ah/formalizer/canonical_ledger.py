@@ -148,6 +148,7 @@ class CanonicalLedger:
                     continue
                 if any(self.data["assertions"].get(a,{}).get("status") != "LIVE" or self.data["assertions"][a]["support_record_id"] not in live for a in s.get("temporal_assertion_refs", ())):
                     continue
+                if any(p not in live for p in s.get("reading_support_refs",())):continue
                 if s["kind"] == "ROOT" and s.get("ground_type") in {"O","C","W"}:
                     new.add(rid)
                 elif s["kind"] == "DERIVED" and s.get("premise_support_refs") and all(p in live for p in s["premise_support_refs"]):

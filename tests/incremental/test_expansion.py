@@ -76,7 +76,7 @@ def test_modal_scope_cannot_publish_dependent_action(tmp_path):
     from tools.formalizer_v7_test_support import NativeSelector, native_fixture
 
     text = "Иван может читать книгу."
-    for choice, op in [("1", "POSSIBLE"), ("2", "NECESSARY"), ("3", None), ("?", None)]:
+    for choice, op in [("1", "POSSIBLE"), ("2", "NECESSARY"), ("3", "INTENTION"), ("?", None)]:
         step = Driver(Choices(modality=choice)).process(text, Turn(choice))[-1]
         assert step.decision.admissible == bool(op)
         if op:
@@ -85,7 +85,11 @@ def test_modal_scope_cannot_publish_dependent_action(tmp_path):
             (uid,) = report.node_refs
             assert store.ledger.f_visible() == {uid}
             root = store.ledger.data["nodes"][uid]
-            assert root["function_id"] == op and len(root["operands"]) == 1
+            if op=="INTENTION":
+                assert root["proposition"]["qualifications"][0]["values"][0]==op
+                assert root["actants"]["OBJECT"] in store.ledger.data["nodes"]
+            else:
+                assert root["function_id"] == op and len(root["operands"]) == 1
 
 
 def test_shared_object_requires_one_address_for_both_heads():
@@ -251,3 +255,19 @@ def test_unknown_arguments_keep_surface_and_scope_across_inversion_and_recovery(
         assert sum("futr" in f[2] for f in saved["forms"]) == 2
         ambiguous = Driver().process(f"{a} создаст {b}.", Turn("other"))[-1]
         assert not ambiguous.decision.admissible
+
+
+def test_conditional_wraps_polarity_and_does_not_assert_complement(tmp_path):
+    from ah.incremental.ir_compiler import commit_frontier
+    from tools.formalizer_v7_test_support import NativeSelector, native_fixture
+
+    for idx, text in enumerate(("Она бы не спала.", "Она не спала бы.", "Он бы работал.", "Он работал бы.")):
+        store, binding, release = native_fixture(tmp_path / str(idx))
+        step = Driver(Choices(morphology="2")).process(text, Turn(str(idx)))[-1]
+        _, report = commit_frontier(step, text, store, binding, release, NativeSelector())
+        (root,) = report.node_refs
+        assert store.ledger.f_visible() == {root}
+        nodes = store.ledger.data["nodes"]
+        assert nodes[root]["proposition"]["modality"] == "CONDITIONAL"
+        child = nodes[nodes[root]["actants"]["OBJECT"]]
+        assert (child.get("function_id") == "NOT") == (idx < 2)

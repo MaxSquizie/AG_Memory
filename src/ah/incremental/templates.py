@@ -15,9 +15,8 @@ def snapshot(store, release, evidence):
         if lemma in result:
             continue
         symbols = store.find_symbols_by_form(lemma)
-        if len(symbols) != 1:
-            continue
-        result[lemma] = [m for t in store.find_templates_by_predicate(symbols[0].uid) for m in registered[t.uid]]
+        result[lemma] = [m for symbol in sorted(symbols, key=lambda s: s.uid)
+                         for t in store.find_templates_by_predicate(symbol.uid) for m in registered[t.uid]]
     return result
 
 

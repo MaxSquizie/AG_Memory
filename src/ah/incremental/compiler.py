@@ -1,6 +1,6 @@
 from collections import defaultdict, deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from itertools import combinations, product
 
@@ -155,6 +155,14 @@ def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
         for marker in markers[arc.dependent, arc.dependent_reading]:
             if marker.label == "nummod" and arc.label != "obl":
                 continue
+            if marker.label=="nummod" and arc.label=="obl":
+                numeral=marker.dependent_reading
+                verb=arc.head_reading
+                if "Impe" not in verb.grammemes and numeral.case in {"nomn",None} and verb.person in {"3per",None} and (verb.number=="plur" or verb.gender=="neut"):
+                    incoming[arc.dependent].append(Attachment(replace(arc,label="nsubj",rule="counted_subject"),marker))
+                if numeral.case in {"accs",None} and verb.transitivity=="tran":
+                    incoming[arc.dependent].append(Attachment(replace(arc,label="obj",rule="counted_object"),marker))
+                if numeral.case=="nomn":continue
             if arc.head == marker.dependent:
                 continue
             if arc.label == "obl" or arc.head < marker.dependent:

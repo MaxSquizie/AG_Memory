@@ -24,23 +24,35 @@ class ReferenceChoice:
 
 def compatible(form, features):
     return all(
-        not getattr(form, name) or not features.get(name) or getattr(form, name) == features[name]
+        not getattr(form, name)
+        or not features.get(name)
+        or getattr(form, name) == features[name]
         for name in ("gender", "number")
     )
 
 
 def reference_sites(reading):
     for i, form in enumerate(reading.morphology):
-        if form.pos not in {"NPRO", "NOUN"} or form.person in {"1st", "2nd", "1per", "2per"}:
+        if form.pos not in {"NPRO", "NOUN"} or form.person in {
+            "1st",
+            "2nd",
+            "1per",
+            "2per",
+        }:
             continue
         if form.correction or unit_members(reading, i) != (i,):
             continue
-        if any(a.dependent == i and a.label in {"nsubj", "nsubj:pass", "obj", "iobj"} for a in reading.arcs):
+        if any(
+            a.dependent == i and a.label in {"nsubj", "nsubj:pass", "obj", "iobj"}
+            for a in reading.arcs
+        ):
             yield i
 
 
 def nominal_match(store, row, name, form, evidence):
-    binding = store.ledger.data["bindings"].get(row.get("memory_binding_ref", row.get("binding_ref")))
+    binding = store.ledger.data["bindings"].get(
+        row.get("memory_binding_ref", row.get("binding_ref"))
+    )
     if not binding:
         return False
     mention = binding.get("mention_ref")
@@ -57,14 +69,16 @@ def nominal_match(store, row, name, form, evidence):
     for token, saved in zip(tokens, evidence["forms"], strict=True):
         raw, start, end = token
         if mention == f"tok:{start - offset}:{end - offset}":
-            return raw.casefold() == name.casefold() or (saved[1] == "NOUN" and saved[0] == form.lemma)
+            return raw.casefold() == name.casefold() or (
+                saved[1] == "NOUN" and saved[0] == form.lemma
+            )
     span = evidence.get("mention_ranges", {}).get(binding.get("mention_ref"))
     if not span:
         return False
     for region in evidence.get("regions", ()):
-        if region["kind"] != "abbreviation" or tuple(n.casefold() for n in region["evidence"]) != (
-            name.casefold(),
-        ):
+        if region["kind"] != "abbreviation" or tuple(
+            n.casefold() for n in region["evidence"]
+        ) != (name.casefold(),):
             continue
         members = region["members"][:-1]
         if list(span) == [
@@ -77,6 +91,7 @@ def nominal_match(store, row, name, form, evidence):
 
 class WorkingSet:
     def __init__(self, store, release, ignition, run_id, sources, *, snapshots=None):
+        self.cache = {}
         self.snapshots = snapshots
         self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
         if any(
@@ -89,36 +104,53 @@ class WorkingSet:
         ):
             raise ValueError("COREF_SOURCE_INVALID")
         self.base = freeze_attention_base(store, ignition)
-        self.reader = AttentionContextReader(store, release, ignition, run_id, self.base)
+        self.reader = AttentionContextReader(
+            store, release, ignition, run_id, self.base
+        )
 
-    def candidates(self, step, text, index):
-        start, end = step.decision.source[1:]
+    def recall(self, source, scope, text, token):
+        start, end = source[1:]
+        address = f"tok:{token.start - start}:{token.end - start}"
+        key = digest([source, scope, text, address, self.reader.run_id])
+        if key in self.cache:
+            return self.cache[key]
         state = t0(text[start:end])
         t1(state, preserve_variants=True, shared_form_expansion=False)
+        if not any(t.token_id == address for t in state.evidence):
+            return {"rows": []}, ()
         state.observation = {
             "structural_contract": "incremental",
             "coreference_sources": self.sources,
         }
-        token = state.evidence[index]
-        form = step.decision.reading.morphology[index]
         request = {
             "kind": "REFERENCE",
-            "decision_ref": token.token_id + "|reference",
-            "region_ref": "root",
+            "decision_ref": address + "|reference",
+            "region_ref": scope,
             "source_range": (0, len(state.text)),
-            "cue_token_refs": [token.token_id],
+            "cue_token_refs": [address],
             "proof_goals": [],
             "source_tags": self.sources,
-            "source_digest": digest([text, step.decision.source, step.discourse_scope]),
+            "source_digest": digest([text, source, scope]),
         }
         result = self.reader.read(state, request)
+        self.cache[key] = result, tuple(state.context_reads)
+        return self.cache[key]
+
+    def candidates(self, step, text, index):
+        form = step.decision.reading.morphology[index]
+        result, receipts = self.recall(
+            step.decision.source, step.discourse_scope, text, step.tokens[index]
+        )
         choices = []
         name = step.tokens[index].surface
         evidence_by_source = {}
         for row in result["rows"]:
+            if tuple(row["source_tag"])==getattr(self,"excluded_tag",None):continue
             kind = row.get("reference_kind", "ENTITY")
             if kind == "EVENT" and not (
-                form.pos == "NPRO" and form.gender in {"neut", None} and form.number != "plur"
+                form.pos == "NPRO"
+                and form.gender in {"neut", None}
+                and form.number != "plur"
             ):
                 continue
             if kind == "GROUP" and form.number != "plur":
@@ -130,7 +162,8 @@ class WorkingSet:
             supports = tuple(row["premise_support_refs"])
             ledger = self.reader.store.ledger
             if not supports or any(
-                ledger.data["supports"][s].get("discourse_scope", "default") != step.discourse_scope
+                ledger.data["supports"][s].get("discourse_scope", "default")
+                != step.discourse_scope
                 for s in supports
             ):
                 continue
@@ -138,24 +171,33 @@ class WorkingSet:
                 if self.snapshots is None:
                     from ah.formalizer.run_binding import InterpretationRunBinding
 
-                    self.snapshots = InterpretationRunBinding(self.reader.store._journal)
+                    self.snapshots = InterpretationRunBinding(
+                        self.reader.store._journal
+                    )
                 tag = tuple(row["source_tag"])
                 if tag not in evidence_by_source:
                     snapshot = self.snapshots.input_snapshot(*tag) or {}
                     evidence_by_source[tag] = snapshot.get("frontier_evidence", {})
-                if not nominal_match(self.reader.store, row, name, form, evidence_by_source[tag]):
+                if not nominal_match(
+                    self.reader.store, row, name, form, evidence_by_source[tag]
+                ):
                     continue
             variants = [f for f in row["features"] or [{}] if compatible(form, f)]
             if not variants:
                 continue
             soft = bool(
-                form.animacy and all(f.get("animacy") and f["animacy"] != form.animacy for f in variants)
+                form.animacy
+                and all(
+                    f.get("animacy") and f["animacy"] != form.animacy for f in variants
+                )
             )
             roles = sorted(
                 {
                     role
                     for sid in supports
-                    for role, target in ledger.data["nodes"][ledger.data["supports"][sid]["conclusion_ref"]]
+                    for role, target in ledger.data["nodes"][
+                        ledger.data["supports"][sid]["conclusion_ref"]
+                    ]
                     .get("actants", {})
                     .items()
                     if target == row["entity_ref"]
@@ -173,16 +215,21 @@ class WorkingSet:
                     address,
                 )
             )
-        return tuple(choices), tuple(state.context_reads)
+        return tuple(choices), receipts
 
     def resolve(self, step, text, index, selector):
         choices, receipts = self.candidates(step, text, index)
         if not choices or selector is None:
             return (), receipts, None
         token = step.tokens[index]
-        labels = tuple(c.label + (" (animacy mismatch)" if c.soft_mismatch else "") for c in choices)
+        labels = tuple(
+            c.label + (" (animacy mismatch)" if c.soft_mismatch else "")
+            for c in choices
+        )
         if len(set(labels)) != len(labels):
-            labels = tuple(f"{label} [{c.address}]" for label, c in zip(labels, choices))
+            labels = tuple(
+                f"{label} [{c.address}]" for label, c in zip(labels, choices)
+            )
             if len(set(labels)) != len(labels):
                 return (), receipts, None
         probe, answer = ask(

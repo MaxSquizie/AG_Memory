@@ -20,7 +20,13 @@ class Recovery:
 def recover(prefix, decision, turn, text, history, selector):
     tokens = prefix.tokens
     start = int(tokens[0].surface.lower() == "а")
-    if len(tokens) < start + 3 or tokens[start + 1].surface not in {"—", "–", "-"}:
+    if len(tokens) < start + 2:
+        return decision
+    marked = tokens[start + 1].surface in {"—", "–", "-"}
+    if not marked and not (turn.reply_to or start):
+        return decision
+    rest = start + 1 + int(marked)
+    if len(tokens) <= rest:
         return decision
     if any(finite(f) for domain in prefix.domains for f in domain):
         return decision
@@ -31,7 +37,12 @@ def recover(prefix, decision, turn, text, history, selector):
     probes = []
     for step in history:
         d = step.decision
-        if not step.boundary or not d.admissible or not d.reading or step.discourse_scope != turn.scope:
+        if (
+            not step.boundary
+            or not d.admissible
+            or not d.reading
+            or step.discourse_scope != turn.scope
+        ):
             continue
         if turn.reply_to and d.source[0] != turn.reply_to:
             continue
@@ -49,25 +60,43 @@ def recover(prefix, decision, turn, text, history, selector):
             for token, domain, source in (
                 (tokens[start], prefix.domains[start], turn.source),
                 (verb, (d.reading.morphology[root],), d.source[0]),
-                *((tokens[i],prefix.domains[i],turn.source) for i in range(start+2,len(tokens))),
+                *(
+                    (tokens[i], prefix.domains[i], turn.source)
+                    for i in range(rest, len(tokens))
+                ),
             ):
                 pieces.append((source, token.start, token.end))
-                local.append(Occurrence(token.surface, offset, offset + len(token.surface)), domain)
+                local.append(
+                    Occurrence(token.surface, offset, offset + len(token.surface)),
+                    domain,
+                )
                 offset += len(token.surface) + 1
             parsed = clause(local, tuple(range(len(pieces))))
             if not parsed:
                 continue
             forms, arcs, head = parsed
-            if {(a.label,a.dependent) for a in arcs if a.head==head}!={("nsubj",0),("obj",len(pieces)-1)} or any(a.label!="amod" or a.head!=len(pieces)-1 for a in arcs if a.head!=head):
+            if {(a.label, a.dependent) for a in arcs if a.head == head} != {
+                ("nsubj", 0),
+                ("obj", len(pieces) - 1),
+            } or any(
+                a.label != "amod" or a.head != len(pieces) - 1
+                for a in arcs
+                if a.head != head
+            ):
                 continue
             reading = Reading(tuple(forms.values()), arcs, (head,), ())
-            candidates.append((label, Recovery(d.source, tuple(pieces), local.tokens, reading)))
+            candidates.append(
+                (label, Recovery(d.source, tuple(pieces), local.tokens, reading))
+            )
     options = tuple(label for label, _ in candidates) + tuple(uncertain)
     if not options:
         return decision
+    nominal = decision.admissible
+    if nominal:
+        options = (*options, "Independent nominal predication")
     chosen = 0
     reason = "SCOPE_NOT_COVERED"
-    if len(options) > 1 or uncertain:
+    if len(options) > 1 or uncertain or not marked:
         chosen = None
         reason = "AMBIGUOUS"
         if selector:
@@ -75,19 +104,29 @@ def recover(prefix, decision, turn, text, history, selector):
                 selector,
                 turn.source,
                 decision.source[1:],
-                text[decision.source[1]:decision.source[2]],
+                text[decision.source[1] : decision.source[2]],
                 "Which predicate supplies the missing head?",
-                options,slot="ellipsis",offset=decision.source[1],grounds=("prior_predicate","scope"),
+                options,
+                slot="ellipsis",
+                offset=decision.source[1],
+                grounds=("prior_predicate", "scope"),
             )
             probes.append(probe)
             if answer not in (None, "0", "?"):
                 chosen = int(answer) - 1
+                if nominal and chosen == len(options) - 1:
+                    return replace(decision, probes=(*decision.probes, *probes))
                 reason = "SCOPE_NOT_COVERED"
             elif answer != "?":
                 reason = "NO_ALTERNATIVE" if answer == "0" else "PROBE_NO_ANSWER"
     if chosen is None or chosen >= len(candidates):
         problem = issue(
-            reason, decision.source, options, "scope / inherited roles", terminal=True, defer=bool(uncertain)
+            reason,
+            decision.source,
+            options,
+            "scope / inherited roles",
+            terminal=True,
+            defer=bool(uncertain),
         )
         return replace(decision, issues=(problem,), probes=tuple(probes))
     return replace(
@@ -98,5 +137,9 @@ def recover(prefix, decision, turn, text, history, selector):
         issues=(),
         probes=tuple(probes),
         exclusions=(),
+        reading=None,
+        scope=None,
+        roles=(),
+        regions=(),
         recovery=candidates[chosen][1],
     )

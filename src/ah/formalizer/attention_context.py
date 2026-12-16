@@ -132,6 +132,14 @@ class AttentionContextReader:
         self.engine.tick_index = a['tick']
         self.read_token_refs.update(result['read_token_refs'])
 
+    def _read_tick(self, address, anchors=()):
+        result=self.engine.tick(include_pacemaker=False)
+        if hasattr(self,"trace"):
+            self.trace.append(dict(tick=result.tick,address=address,anchors=sorted(anchors),
+                links=[dict(source=p.source.uid,target=p.target.uid,relation=p.relation,amount=p.amount,weight=self.store._store.get_link(p.via_uid).weight if p.via_kind=="L" else None,via=p.via_uid,kind=p.via_kind) for p in result.propagations],
+                workspace=[r.uid for r in result.workspace]))
+        return result
+
     def read(self, state, request):
         state.require_structures_open('CONTEXT_GOAL')
         ordinal = self.ordinal
@@ -144,7 +152,9 @@ class AttentionContextReader:
             store._refresh()
             if memory_hash(store) != self.base['memory_hash']:
                 raise ContextReadError('CONTEXT_SNAPSHOT_STALE')
-            previous = [r['payload'] for r in store._journal.scan_unprocessed()
+            stream=(store._journal.verified_snapshot(payload_kinds={"CONTEXT_READ"},context_run=self.run_id)["records"]
+                if getattr(store._journal,"reuse_verified_prefix",False) else store._journal.scan_unprocessed())
+            previous = [r['payload'] for r in stream
                         if r.get('run_id') == self.run_id and r['payload'].get('kind') == 'CONTEXT_READ'
                         and r['payload'].get('ordinal') == ordinal]
             if previous:
@@ -162,6 +172,7 @@ class AttentionContextReader:
             events = []
             # Token-addressed progression is independent of transport chunks,
             # hypothesis counts, model calls and their duration.
+            reached=set()
             frontier = request['source_range'][1]
             for tid in (e.token_id for e in state.evidence if e.end <= frontier):
                 if tid in self.read_token_refs:
@@ -174,8 +185,10 @@ class AttentionContextReader:
                 for variant in e.variants:
                     refs.update(self.lexical_symbols.get((variant.lemma,variant.pos),()))
                 for uid in sorted(refs):
-                    self.engine.seed(store._core.ref(uid), 1.0)
-                self.engine.tick(include_pacemaker=False)
+                    self.engine.seed(store._core.ref(uid), request.get("sensory_seed", 1.0) if state.observation.get("structural_contract") == "incremental" else 1.0)
+                tick=self._read_tick(tid,refs)
+                if request.get("query_seed") and state.observation.get("structural_contract")=="incremental":
+                    reached.update(p.target.uid for p in tick.propagations if p.source.uid in refs and p.relation=="PREDICATE_TEMPLATE")
                 self.read_token_refs.add(tid)
                 events.append({'kind': 'READ_TOKEN', 'source_ref': tid})
                 if len(self.read_token_refs) % 128 == 0:
@@ -183,10 +196,14 @@ class AttentionContextReader:
             emit("reading", tokens_read=len(self.read_token_refs), tokens_total=len(state.evidence), tick=self.engine.tick_index)
             search_incomplete = False
             if request['kind'] in {'REFERENCE','IMPLICIT_ARGUMENT','SPATIAL_REFERENCE','NOMINAL_REFERENCE','STRUCTURE'}:
-                # A goal redistributes existing excitation; it injects no new
-                # semantic evidence and gives no fresh independent seed.
-                for _ in range(self.engine.settings.context_query_ticks):
-                    self.engine.tick(include_pacemaker=False)
+                from ah.integration.contracts import SeedReason
+                focus=reached.intersection(r.uid for r in self.engine.workspace_refs())
+                if focus and self.engine.settings.context_query_ticks:
+                    for uid in sorted(focus):
+                        self.engine.seed(store._core.ref(uid),request["query_seed"],reason=SeedReason.QUERY_RECALL)
+                    events.append(dict(kind="QUERY_RECALL",templates=sorted(focus)))
+                for offset in range(self.engine.settings.context_query_ticks):
+                    self._read_tick(request["decision_ref"],focus if not offset else ())
                 events.append({'kind': 'CONTEXT_GOAL', 'decision_ref': request['decision_ref']})
                 from .coreference import freeze_context
                 active = {r.uid for r in self.engine.workspace_refs()}

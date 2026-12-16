@@ -378,6 +378,11 @@ def _frames_for_hypotheses(state,hypotheses,release,provenance=None,morph_bindin
                     # A phrase is not its head word. A head-only attitude entry
                     # cannot license a multi-token lexical unit.
                     attitudes=[a for a in release.entries('AttitudeMap') if a['lemma'] in lemmas and a.get('argument_role')==edge.role_id and len(predicate_unit['anchor_refs'])==1]
+                    if not attitudes and state.observation.get("structural_contract")=="incremental" and edge.role_id=="OBJECT":
+                        regions=state.observation["frontier_evidence"].get("regions",())
+                        if any(r["kind"]=="attitude" and state.evidence[r["head"]].token_id==anchor.token_id for r in regions):
+                            propositions[edge.role_id]={"attitude":"EMBEDDED","holder_role":"SUBJECT"}
+                            continue
                     if not attitudes:
                         state.diag('ATTITUDE_UNKNOWN','proposition slot has no declared attitude')
                         propositions[edge.role_id]={'attitude':'UNKNOWN'}

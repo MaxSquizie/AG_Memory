@@ -22,8 +22,19 @@ class Turn:
     event_point: int | None = None
     time_anchor: str | None = None
     reply_span: tuple[int, int] | None = None
+    original: str | None = None
+    previous_source: str | None = None
+    previous_span: tuple[int,int] | None = None
+    replacement: tuple[str,int,int] | None = None
+    function: str = "AUTO"
+    relation: str = "NONE"
+    confidence: float | None = None
 
     def __post_init__(self):
+        if self.confidence is not None and not 0<=self.confidence<=1:
+            raise ValueError("Invalid confidence")
+        if self.relation!="NONE" and not self.previous_source:
+            raise ValueError("Missing relation target")
         if self.reply_span is not None and (not self.reply_to or not 0 <= self.reply_span[0] < self.reply_span[1]):
             raise ValueError("Invalid reply address")
         if self.event_point is not None and type(self.event_point) is not int:

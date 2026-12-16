@@ -12,6 +12,12 @@ def finish(state, release, selector):
     evidence = state.observation["frontier_evidence"]
     reports = set()
     for region in evidence.get("regions", ()):
+        if region["kind"]=="attitude":
+            parent=state.evidence[region["head"]].token_id
+            for frame in state.frames:
+                if frame.predicate_token_ref==parent:
+                    frame.semantic["proposition_args"]["OBJECT"].update(attitude="EMBEDDED",holder_role="SUBJECT")
+            continue
         if region["kind"] not in {"CONTENT", "QUOTE"}:
             continue
         marker = region["head"]

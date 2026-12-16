@@ -78,6 +78,12 @@ def validate_slots(decision, tokens, text, selector):
         form=reading.morphology[root]
         local=[a for a in reading.arcs if a.head==root]
         if not any(a.label in {"nsubj","nsubj:pass"} for a in local) and form.pos=="VERB" and not decision.recovery:
+            if "Impe" in form.grammemes:
+                regions.append(Region("implicit_subject",(root,),root,evidence=("Impersonal predication",)))
+                continue
+            if form.number=="sing" and form.person in {"1per","2per"}:
+                regions.append(Region("implicit_subject",(root,),root,evidence=(form.person,)))
+                continue
             options=["Subject omitted in context"]
             if form.number=="plur" and form.person in {"3per",None}:
                 options.append("Unspecified people")
@@ -95,6 +101,9 @@ def validate_slots(decision, tokens, text, selector):
             regions.append(Region("property",(root,),root))
     for arc in reading.arcs:
         if issues or arc.label not in {"obl", "advmod"} or arc.head not in reading.roots:
+            continue
+        if arc.rule in {"comparison_standard","comparison_degree"}:
+            roles.append((arc.dependent,"DEGREE" if arc.rule=="comparison_degree" else "COMPARISON"))
             continue
         indices = [
             arc.dependent,
@@ -122,9 +131,11 @@ def validate_slots(decision, tokens, text, selector):
             for r in ActantRole
             if r in allowed
             and r not in {ActantRole.SUBJECT, ActantRole.SURFACE_ARG, ActantRole.AUXILLIARY}
-            and r.value not in used
+            and (r.value not in used or r in {ActantRole.TIME,ActantRole.DURATION,ActantRole.LOCATION,ActantRole.CAUSE,ActantRole.PURPOSE,ActantRole.AMOUNT,ActantRole.HOW_TO})
             and not (r == ActantRole.OBJECT and any(a.head == arc.head and a.label == "obj" for a in reading.arcs))
         )
+        if arc.label == "advmod" or arc.rule == "measure":
+            options = (*options, "FREQUENCY", "DEGREE")
         if arc.head_reading.pos=="PRTS" and arc.dependent_reading.case=="ablt":
             if arc.rule=="passive_agent":
                 if "SUBJECT" in used:
@@ -152,7 +163,22 @@ def validate_slots(decision, tokens, text, selector):
         )
         if role:
             roles.append((arc.dependent, role))
+    for root in reading.roots:
+        local = {a.dependent:a for a in reading.arcs if a.head == root}
+        for dep, role in roles:
+            if dep not in local:
+                continue
+            if role in {"FREQUENCY","DEGREE","COMPARISON"} or sum(1 for j,r in roles if r==role and j in local)>1:
+                members = tuple(sorted(set(unit_members(reading,dep)) | {a.dependent for a in reading.arcs if a.head==dep and a.label=="case"}))
+                regions.append(Region("qualifier",members,root,evidence=(dep,role)))
+    for a in reading.arcs:
+        if a.label!="nummod":continue
+        parent=next((b for b in reading.arcs if b.dependent==a.head and b.head in reading.roots),None)
+        if parent:
+            members=unit_members(reading,a.head)
+            regions.append(Region("quantity",members,parent.head,evidence=(a.head,a.dependent,a.head_reading.lemma,a.dependent_reading.lemma)))
     content_heads={z.evidence[0] for z in decision.regions if z.kind in {"CONTENT","QUOTE"}}
+    content_heads.update(z.head for z in decision.regions if z.kind=="attitude")
     for root in reading.roots:
         form = reading.morphology[root]
         if root in content_heads:

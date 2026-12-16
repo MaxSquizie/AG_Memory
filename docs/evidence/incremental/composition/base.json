@@ -1,0 +1,243 @@
+[
+ {
+  "text": "Если Евгений сделает ALSAI, мир познает AGI",
+  "expected": "IMPLIES",
+  "forbidden": "independent operands",
+  "span": [
+   0,
+   43
+  ],
+  "trees": 384,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "RULE_GAP",
+   "RULE_GAP"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я обычно всегда с какой-то целью иду",
+  "expected": "distinct modifiers",
+  "forbidden": "dropped qualifier",
+  "span": [
+   0,
+   36
+  ],
+  "trees": 16,
+  "admitted": false,
+  "issues": [
+   "SLOT_UNDECIDED"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я бы в книжный сходил",
+  "expected": "conditional, unnamed destination",
+  "forbidden": "actual visit",
+  "span": [
+   0,
+   21
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я бы сходил в магазин, но не хочу тратить деньги.",
+  "expected": "contrast, negated attitude",
+  "forbidden": "purchase",
+  "span": [
+   0,
+   48
+  ],
+  "trees": 40,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "RULE_GAP",
+   "RULE_GAP"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я не хочу тратить деньги",
+  "expected": "outer negation",
+  "forbidden": "expense",
+  "span": [
+   0,
+   24
+  ],
+  "trees": 3,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я хочу не тратить деньги",
+  "expected": "inner negation",
+  "forbidden": "absence of expense",
+  "span": [
+   0,
+   24
+  ],
+  "trees": 2,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED"
+  ],
+  "options": []
+ },
+ {
+  "text": "На набережной куча раз был",
+  "expected": "unconfirmed correction",
+  "forbidden": "silent correction",
+  "span": [
+   0,
+   26
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT"
+  ],
+  "options": []
+ },
+ {
+  "text": "На набережной кучу раз был",
+  "expected": "measure",
+  "forbidden": "exact count",
+  "span": [
+   0,
+   26
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "NO_PARSE_VERIFIED"
+  ],
+  "options": []
+ },
+ {
+  "text": "Иван спит. Мария работает.",
+  "expected": "independent",
+  "forbidden": "causality",
+  "span": [
+   0,
+   9
+  ],
+  "trees": 2,
+  "admitted": true,
+  "issues": [],
+  "options": []
+ },
+ {
+  "text": "Иван спит. Мария работает.",
+  "expected": "independent",
+  "forbidden": "causality",
+  "span": [
+   11,
+   25
+  ],
+  "trees": 1,
+  "admitted": true,
+  "issues": [],
+  "options": []
+ },
+ {
+  "text": "Я бы в книжный сходил, но что-то не хочется деньги тратить.",
+  "expected": "contrast",
+  "forbidden": "actual visit",
+  "span": [
+   0,
+   58
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "RULE_GAP",
+   "RULE_GAP"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я обычно всегда с какой-то целью иду, я бы в книжный сходил, но чето не хочется деньги тратить",
+  "expected": "uncertain boundary",
+  "forbidden": "invented subject",
+  "span": [
+   0,
+   94
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED",
+   "RULE_GAP",
+   "RULE_GAP"
+  ],
+  "options": []
+ },
+ {
+  "text": "Я обычно всегда с какой-то целью иду, я бы в книжный сходил.",
+  "expected": "uncertain boundary",
+  "forbidden": "actual visit",
+  "span": [
+   0,
+   59
+  ],
+  "trees": 0,
+  "admitted": false,
+  "issues": [
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "END_OF_TEXT",
+   "SCOPE_NOT_COVERED",
+   "SCOPE_NOT_COVERED"
+  ],
+  "options": []
+ }
+]

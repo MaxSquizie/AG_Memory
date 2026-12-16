@@ -23,15 +23,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import incremental_actions
 from ah.incremental.admission import IncrementalStore
 from ah.incremental.driver import Driver, Turn
-from ah.incremental.ir_compiler import (
-    FrontierGrammar,
-    commit_answer,
-    commit_ellipsis,
-    commit_frontier,
-)
-from ah.incremental.reference import WorkingSet, merged_into, reference_sites
+from ah.incremental.runtime import MemorySession
+from ah.incremental.reference import merged_into
 from ah.incremental.server import Endpoint
 
 from .incremental_connection import Connection, OnlineSelector
@@ -102,7 +98,8 @@ class IncrementalWindow(QMainWindow):
         if self.adapter:
             self.store = IncrementalStore(services.core.store, self.adapter._store._journal, services.core)
         self.manual = ManualSelector(self)
-        self.driver = Driver(require_commit=True)
+        memory = MemorySession(self.store, self.adapter._binding, self.adapter._release, services.ignition) if self.store and self.adapter._release else None
+        self.driver = Driver(require_commit=True, memory=memory)
         self.busy = False
         cfg = getattr(getattr(services, "config", None), "llm", None)
         self.endpoint = Endpoint(
@@ -205,6 +202,10 @@ class IncrementalWindow(QMainWindow):
             lambda item, *_: self.raw.setPlainText(item.text(2) if item else "")
         )
         self.trace.itemDoubleClicked.connect(self.inspect)
+        if self.driver.memory:
+            incremental_actions.install(self,header,diagnostics)
+        else:
+            incremental_actions.reset(self)
         self.refresh()
 
     def configure(self):
@@ -265,6 +266,7 @@ class IncrementalWindow(QMainWindow):
         turn = Turn(
             uuid4().hex,
             *actors,
+            original=self.original,previous_span=self.previous_span,previous_source=self.previous,replacement=self.replacement,function=self.function,relation=self.relation,
             reply_to=address[0] if address else None,
             reply_span=tuple(address[1:]) if address else None,
             time_anchor=datetime.now().astimezone().isoformat(),
@@ -295,6 +297,7 @@ class IncrementalWindow(QMainWindow):
                 self.status.setText("В тексте нет слов для разбора")
                 return
             self.input.clear()
+            incremental_actions.reset(self)
             for step in steps:
                 if not step.boundary:
                     continue
@@ -331,56 +334,38 @@ class IncrementalWindow(QMainWindow):
 
     def apply_step(self, step, text):
         d = step.decision
+        if self.driver.memory:
+            from ah.incremental.pragmatics import FUNCTIONS
+            item=self.driver.memory.outcomes[d.source]
+            kind=item.act["function"]
+            if kind not in {"ASSERTION","UNDECIDED","QUESTION"}:
+                return "Реплика · "+FUNCTIONS[kind]+" · без утверждения факта"
+            if kind=="QUESTION" and not d.query:
+                return "Вопрос · без утверждения факта"
+            if kind=="UNDECIDED" and d.admissible:
+                return "Без записи · неясна функция реплики"
         if d.query:
+            if self.driver.memory:
+                hits = self.driver.memory.outcomes[d.source].matches
+                if hits:
+                    values = dict.fromkeys(", ".join(a[1] for a in hit.answer) or hit.evidence for hit in hits)
+                    return "Найдено в памяти · " + " / ".join(values)
             return "Открыт вопрос · " + d.query.query.predicate.surface
         if not d.admissible:
             return "Без записи · " + ", ".join(reasons(d))
         if not self.store:
             return "Без записи · " + self.services.formalizer_status
-        selector = self.driver.selector
-        args = self.store, self.adapter._binding, self.adapter._release, selector
-        if d.answer:
-            state, report = commit_answer(self.driver, step, *args)
-        elif d.recovery:
-            state, report = commit_ellipsis(self.driver, step, *args)
-        else:
-            try:
-                FrontierGrammar(step).evidence()
-            except ValueError as exc:
-                return "Без записи · " + local_label(str(exc))
-            refs, reads, probes = [], [], []
-            sources = [
-                self.store.ledger.data["supports"][s]["source_tag"] for s in sorted(self.store.ledger.paths())
-            ]
-            for i in reference_sites(d.reading) if sources else ():
-                ws = WorkingSet(
-                    self.store,
-                    self.adapter._release,
-                    self.services.ignition,
-                    uuid4().hex,
-                    sources,
-                    snapshots=self.adapter._binding,
-                )
-                selected, receipts, probe = ws.resolve(step, text, i, selector)
-                refs.extend(selected)
-                reads.extend(receipts)
-                if probe:
-                    probes.append(probe)
-                    self.inspector.references[d.source] = tuple(probes)
-                    self.inspector.render()
-            state, report = commit_frontier(
-                step,
-                text,
-                *args,
-                references=refs,
-                reads=reads,
-                reference_probes=[asdict(p) for p in probes],
-            )
+        if not self.driver.memory:
+            return "Без записи · " + self.services.formalizer_status
+        outcome = self.driver.memory.outcomes[d.source]
+        if outcome.probes:
+            self.inspector.references[d.source] = tuple(outcome.probes)
+            self.inspector.render()
+        if outcome.error:
+            raise ValueError(outcome.error)
+        state, report = outcome.state, outcome.report
         self.reports_by_source[d.source] = (report, state.diagnostics)
         if report.applied:
-            for uid in report.node_refs:
-                self.services.ignition.seed(self.services.core.ref(uid), 1.0)
-            self.services.ignition.tick(include_pacemaker=False)
             return f"Записано · узлов {len(report.node_refs)}"
         return "Без записи · " + " · ".join(
             local_label(v)
@@ -515,6 +500,18 @@ class IncrementalWindow(QMainWindow):
                 (problem.subcode or problem.code, problem.grounds),
             )
             problem_row.setData(0, Qt.UserRole, (text, *problem.source_ref[1:]))
+        if step.boundary and self.driver.memory and d.source in self.driver.memory.outcomes:
+            result = self.driver.memory.outcomes[d.source]
+            detail("Функция",result.act["function"],result.act)
+            if result.dependencies:detail("Подтверждённый разбор",len(result.dependencies),result.dependencies)
+            for tick in result.trace:
+                detail("Возбуждение", f'{tick["address"]} · связей {len(tick["links"])}',tick)
+            for receipt in result.reads:
+                detail("Кандидаты",str(len(receipt["rows"])),receipt["rows"])
+            for hit in result.matches:
+                detail("Найдено",hit.evidence,hit)
+            if result.error:
+                detail("Ошибка записи",result.error,d.source)
         if step.boundary and d.source in self.reports_by_source:
             report, diagnostics = self.reports_by_source[d.source]
             snapshot = self.adapter._binding.input_snapshot(report.observation_id, report.version) or {}

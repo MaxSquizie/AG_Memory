@@ -1,0 +1,290 @@
+[
+  {
+    "mode": "default",
+    "i": 1,
+    "engine": "old",
+    "peak_bytes": 41455449
+  },
+  {
+    "mode": "default",
+    "i": 1,
+    "engine": "new",
+    "peak_bytes": 20640735
+  },
+  {
+    "mode": "default",
+    "i": 2,
+    "engine": "old",
+    "peak_bytes": 41454262
+  },
+  {
+    "mode": "default",
+    "i": 2,
+    "engine": "new",
+    "peak_bytes": 20640578
+  },
+  {
+    "mode": "default",
+    "i": 3,
+    "engine": "old",
+    "peak_bytes": 41457979
+  },
+  {
+    "mode": "default",
+    "i": 3,
+    "engine": "new",
+    "peak_bytes": 20643015
+  },
+  {
+    "mode": "default",
+    "i": 4,
+    "engine": "old",
+    "peak_bytes": 42312870
+  },
+  {
+    "mode": "default",
+    "i": 4,
+    "engine": "new",
+    "peak_bytes": 20690763
+  },
+  {
+    "mode": "default",
+    "i": 5,
+    "engine": "old",
+    "peak_bytes": 42313428
+  },
+  {
+    "mode": "default",
+    "i": 5,
+    "engine": "new",
+    "peak_bytes": 20690681
+  },
+  {
+    "mode": "default",
+    "i": 6,
+    "engine": "old",
+    "peak_bytes": 43555591
+  },
+  {
+    "mode": "default",
+    "i": 6,
+    "engine": "new",
+    "peak_bytes": 20688065
+  },
+  {
+    "mode": "default",
+    "i": 7,
+    "engine": "old",
+    "peak_bytes": 43565850
+  },
+  {
+    "mode": "default",
+    "i": 7,
+    "engine": "new",
+    "peak_bytes": 20692362
+  },
+  {
+    "mode": "default",
+    "i": 8,
+    "engine": "old",
+    "peak_bytes": 43560433
+  },
+  {
+    "mode": "default",
+    "i": 8,
+    "engine": "new",
+    "peak_bytes": 20688065
+  },
+  {
+    "mode": "default",
+    "i": 10,
+    "engine": "old",
+    "peak_bytes": 42315477
+  },
+  {
+    "mode": "default",
+    "i": 10,
+    "engine": "new",
+    "peak_bytes": 20684738
+  },
+  {
+    "mode": "default",
+    "i": 12,
+    "engine": "old",
+    "peak_bytes": 43558012
+  },
+  {
+    "mode": "default",
+    "i": 12,
+    "engine": "new",
+    "peak_bytes": 20687665
+  },
+  {
+    "mode": "default",
+    "i": 17,
+    "engine": "old",
+    "peak_bytes": 41456019
+  },
+  {
+    "mode": "default",
+    "i": 17,
+    "engine": "new",
+    "peak_bytes": 20643122
+  },
+  {
+    "mode": "default",
+    "i": 19,
+    "engine": "old",
+    "peak_bytes": 43555224
+  },
+  {
+    "mode": "default",
+    "i": 19,
+    "engine": "new",
+    "peak_bytes": 20688039
+  },
+  {
+    "mode": "reuse",
+    "i": 1,
+    "engine": "old",
+    "peak_bytes": 2950348
+  },
+  {
+    "mode": "reuse",
+    "i": 1,
+    "engine": "new",
+    "peak_bytes": 1350288
+  },
+  {
+    "mode": "reuse",
+    "i": 2,
+    "engine": "old",
+    "peak_bytes": 2949165
+  },
+  {
+    "mode": "reuse",
+    "i": 2,
+    "engine": "new",
+    "peak_bytes": 1350185
+  },
+  {
+    "mode": "reuse",
+    "i": 3,
+    "engine": "old",
+    "peak_bytes": 2953185
+  },
+  {
+    "mode": "reuse",
+    "i": 3,
+    "engine": "new",
+    "peak_bytes": 1352821
+  },
+  {
+    "mode": "reuse",
+    "i": 4,
+    "engine": "old",
+    "peak_bytes": 3807388
+  },
+  {
+    "mode": "reuse",
+    "i": 4,
+    "engine": "new",
+    "peak_bytes": 1399665
+  },
+  {
+    "mode": "reuse",
+    "i": 5,
+    "engine": "old",
+    "peak_bytes": 3807415
+  },
+  {
+    "mode": "reuse",
+    "i": 5,
+    "engine": "new",
+    "peak_bytes": 1399897
+  },
+  {
+    "mode": "reuse",
+    "i": 6,
+    "engine": "old",
+    "peak_bytes": 5049655
+  },
+  {
+    "mode": "reuse",
+    "i": 6,
+    "engine": "new",
+    "peak_bytes": 1396185
+  },
+  {
+    "mode": "reuse",
+    "i": 7,
+    "engine": "old",
+    "peak_bytes": 5058808
+  },
+  {
+    "mode": "reuse",
+    "i": 7,
+    "engine": "new",
+    "peak_bytes": 1400437
+  },
+  {
+    "mode": "reuse",
+    "i": 8,
+    "engine": "old",
+    "peak_bytes": 5054580
+  },
+  {
+    "mode": "reuse",
+    "i": 8,
+    "engine": "new",
+    "peak_bytes": 1396349
+  },
+  {
+    "mode": "reuse",
+    "i": 10,
+    "engine": "old",
+    "peak_bytes": 3810037
+  },
+  {
+    "mode": "reuse",
+    "i": 10,
+    "engine": "new",
+    "peak_bytes": 1393444
+  },
+  {
+    "mode": "reuse",
+    "i": 12,
+    "engine": "old",
+    "peak_bytes": 5052082
+  },
+  {
+    "mode": "reuse",
+    "i": 12,
+    "engine": "new",
+    "peak_bytes": 1396280
+  },
+  {
+    "mode": "reuse",
+    "i": 17,
+    "engine": "old",
+    "peak_bytes": 2950696
+  },
+  {
+    "mode": "reuse",
+    "i": 17,
+    "engine": "new",
+    "peak_bytes": 1352694
+  },
+  {
+    "mode": "reuse",
+    "i": 19,
+    "engine": "old",
+    "peak_bytes": 5049293
+  },
+  {
+    "mode": "reuse",
+    "i": 19,
+    "engine": "new",
+    "peak_bytes": 1396113
+  }
+]
