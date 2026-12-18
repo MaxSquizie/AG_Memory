@@ -17,6 +17,7 @@ from ah.config import PersistenceSettings
 from .canonical_ledger import CanonicalLedger, KnowledgeIdentityError, digest, simultaneous
 from .support_som import FACT_GROUNDS
 from .store_interface import AssertionStatus, CommitDecision, CommitResult, JournalRecord, MaterializationMarker, RecoveryReport, Store, StoreOp, TerminalOutcome
+from .write_permissions import WriteRole, WritePermissionError, authorize_plan, authorize_write
 
 
 class AHStoreAdapter(Store):
@@ -362,6 +363,11 @@ class AHStoreAdapter(Store):
         return tuple(applied),events
 
     def commit_transaction(self, plan_ops: Sequence[StoreOp], marker: MaterializationMarker, decision: CommitDecision):
+        # Write-permission boundary (P02.8): the plan is authored by the
+        # formalization mechanism, so it may only carry operations that role is
+        # allowed to emit. A plan carrying any other op is rejected before any
+        # state is touched.
+        authorize_plan(WriteRole.FORMALIZATION, plan_ops)
         with self._journal.atomic(), self._store._lock:
             self._refresh()
             terminals=self._terminal_records(); aid='batch:'+decision.batch_hash
@@ -494,7 +500,10 @@ class AHStoreAdapter(Store):
                 return self.read_global_head()
             return self._journal.append('resolution_log',{'kind':'terminal','assertion_id':assertion_id,'outcome':outcome.value,'reason':reason})
 
-    def retract(self, assertion_id, new_status=AssertionStatus.SUPERSEDED, reason=''):
+    def retract(self, assertion_id, new_status=AssertionStatus.SUPERSEDED, reason='', *, writer=WriteRole.REVISION):
+        # Write-permission boundary (P02.8): relevance changes belong to the
+        # revision mechanism only; any other writer is rejected before touching state.
+        authorize_write(writer, 'RETRACT')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             if assertion_id in ledger.data['assertions']:
@@ -512,7 +521,8 @@ class AHStoreAdapter(Store):
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','assertion_id':assertion_id,'reason':reason})
             return True
 
-    def retract_observation(self, observation_id, version, *, trigger_ref):
+    def retract_observation(self, observation_id, version, *, trigger_ref, writer=WriteRole.REVISION):
+        authorize_write(writer, 'RETRACT_OBSERVATION')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             old=ledger.data['observations'].get(digest([observation_id,version]))
@@ -523,7 +533,8 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
-    def supersede_observation(self,observation_id,version,*,trigger_ref):
+    def supersede_observation(self,observation_id,version,*,trigger_ref, writer=WriteRole.REVISION):
+        authorize_write(writer, 'SUPERSEDE_OBSERVATION')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             oid=digest([observation_id,version]); old=ledger.data['observations'].get(oid)
@@ -533,7 +544,8 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'SUPERSEDE','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
-    def retract_usage_link(self,link_id,*,trigger_ref):
+    def retract_usage_link(self,link_id,*,trigger_ref, writer=WriteRole.REVISION):
+        authorize_write(writer, 'RETRACT_USAGE_LINK')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             link=ledger.data['usage_links'][link_id]

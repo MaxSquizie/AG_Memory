@@ -3,6 +3,7 @@ from dataclasses import asdict
 from .canonical_ledger import CanonicalLedger,digest,region,region_data
 from .temporal_license import or_elimination_license,forall_inst_license,undated,LicenseResult,normalize
 from .store_interface import StoreOp
+from .write_permissions import WriteRole, authorize_plan
 
 
 def _spec(ledger,ref):
@@ -291,6 +292,9 @@ def execute(store,req,interleave=None):
             ops.append(StoreOp('ADD_DERIVED_SUPPORT',support))
             if W.kind!='UNDATED':
                 ops.append(StoreOp('ADD_TIME_ASSERTION',{'assertion_id':'assertion:'+digest([sid,region_data(W)]),'target_ref':target,'support_record_id':sid,'region':region_data(W),'anchor':None,'witness_ref':next((ledger.data['assertions'][aid].get('witness_ref') for aid in req.temporal_premise_assertion_refs if digest(ledger.data['assertions'][aid]['region'])==digest(region_data(W))),None),'provenance':{'source':{'kind':'GOAL_RUN','goal_run_id':req.goal_run_id},'support':{'kind':'DERIVED','rule_id':req.rule_id,'premise_support_refs':sorted(req.premise_support_ids)}}}))
+            # Write-permission boundary (P02.8): the goal channel is the inference
+            # mechanism, so it may only emit operations the INFERENCE role owns.
+            authorize_plan(WriteRole.INFERENCE, ops)
             _,events=store._apply(draft,ops)
             ledger.data['goal_paths'][key]={'support_record_id':sid,'conclusion_ref':target}
             outcome='APPLIED'

@@ -105,9 +105,13 @@
 
 <a name="p02-8"></a>
 
-**P02.8. Разграничение прав записи**
+**P02.8. Разграничение прав записи ✅ Выполнено**
 
 Разрешить механизму формализации записывать полученные сведения, механизму логического вывода — доказанные следствия, механизму пересмотра — изменять актуальность знаний. Остальным механизмам предоставить доступ только на чтение.
+
+`write_permissions.py` — матрица `WRITE_PERMISSIONS` (op_type → роли) и `authorize_write()/authorize_plan()`; fail-closed: неизвестный op_type не записываем никем.  
+`AHStoreAdapter.commit_transaction()` — план формализации авторизуется как `FORMALIZATION`; методы отзыва (`retract()/retract_observation()/supersede_observation()/retract_usage_link()`) — как `REVISION`.  
+`GoalChannel.execute()` — план вывода авторизуется как `INFERENCE` (доказанные следствия, без ROOT-оснований и фрагментов).
 
 <a name="p02-9"></a>
 
