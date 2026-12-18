@@ -92,6 +92,10 @@ def matches_time(assertion, *, point=None, window=None):
     return covers(TemporalRegion("CONTINUOUS", lo=lo, hi=hi), value) is True
 
 
+class KnowledgeIdentityError(ValueError):
+    pass
+
+
 class CanonicalLedger:
     def __init__(self, data=None, core=None):
         self._core=core
@@ -285,7 +289,7 @@ class CanonicalLedger:
         rid = raw["record_id"]
         existing = self.data["supports"].get(rid)
         if existing is not None and existing != raw:
-            raise ValueError("INTEGRITY_ERROR: support identity changed")
+            raise KnowledgeIdentityError("INTEGRITY_ERROR: support identity changed")
         self.data["supports"].setdefault(rid, raw)
 
     def add_assertion(self, raw):

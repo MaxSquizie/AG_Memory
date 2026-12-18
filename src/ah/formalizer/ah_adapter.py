@@ -14,7 +14,8 @@ from ah.core.journal import JournalChannel, JournalIntegrityError
 from ah.core.operations import AHCore
 from ah.core.persistence import JsonPersistence
 from ah.config import PersistenceSettings
-from .canonical_ledger import CanonicalLedger, digest, simultaneous
+from .canonical_ledger import CanonicalLedger, KnowledgeIdentityError, digest, simultaneous
+from .support_som import FACT_GROUNDS
 from .store_interface import AssertionStatus, CommitDecision, CommitResult, JournalRecord, MaterializationMarker, RecoveryReport, Store, StoreOp, TerminalOutcome
 
 
@@ -244,7 +245,11 @@ class AHStoreAdapter(Store):
                 continue
             if op.op_type=='ADD_ROOT_SUPPORT' or op.op_type=='ADD_DERIVED_SUPPORT':
                 if p['conclusion_ref'] not in ledger.data['nodes']: raise ValueError('SUPPORT_CONCLUSION_MISSING')
-                if p['kind']=='ROOT' and (op.op_type!='ADD_ROOT_SUPPORT' or not p.get('source_tag')): raise ValueError('INVALID_FACT_GROUND')
+                if op.op_type == 'ADD_ROOT_SUPPORT':
+                    if p.get('kind') != 'ROOT' or p.get('ground_type') not in FACT_GROUNDS or not p.get('source_tag'):
+                        raise KnowledgeIdentityError('INVALID_FACT_GROUND')
+                elif p.get('kind') != 'DERIVED':
+                    raise KnowledgeIdentityError('DERIVATION_FORM_MISMATCH')
                 if p['kind']=='ROOT' and ledger.data['observations'].get(digest(p['source_tag']),{}).get('status','LIVE')!='LIVE':
                     raise ValueError('STALE_PLAN: observation is no longer live')
                 if p['kind']=='DERIVED':
@@ -352,7 +357,7 @@ class AHStoreAdapter(Store):
                     if op.op_type in {'ENSURE_NODE','ENSURE_FUNCTION'}:
                         old=ledger.data['nodes'].get(uid)
                         spec={k:v for k,v in p.items() if k not in {'weight'}}
-                        if old and old.get('content_key')!=spec.get('content_key'): raise ValueError('INTEGRITY_ERROR: changed node content')
+                        if old and old.get('content_key')!=spec.get('content_key'): raise KnowledgeIdentityError('INTEGRITY_ERROR: changed node content')
                         ledger.data['nodes'].setdefault(uid,spec)
         return tuple(applied),events
 
@@ -398,6 +403,12 @@ class AHStoreAdapter(Store):
                 raise JournalIntegrityError('INTEGRITY_ERROR: journaled plan changed')
             if pending[0]['seq']!=match['seq']:
                 return CommitResult(match['seq'],(),TerminalOutcome.PENDING_ADMISSION_ORDER)
+            source = [marker.observation_id, marker.interpretation_version]
+            if any(op.op_type in {'DECLARE_FRAGMENT', 'ADD_ROOT_SUPPORT'} and op.payload.get('source_tag') != source
+                   for op in plan_ops):
+                outcome = TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
+                seq = self.append_terminal(aid, outcome, 'IDENTITY_CONFLICT: different observation')
+                return CommitResult(seq, (), outcome)
             draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             admission = self.inference_view(ledger) if hasattr(self, 'inference_view') else ledger
             stale=any(o.op_type=='SET_IDENTITY_BINDING' and any(p not in admission.paths() for p in o.payload.get('premise_support_refs',())) for o in plan_ops)
@@ -450,7 +461,13 @@ class AHStoreAdapter(Store):
                 if not more: break
                 selected.extend(more); required.update(d for o in more for d in o.deps)
             keep={id(o) for o in selected}
-            applied,events=self._apply(draft,[o for o in plan_ops if id(o) in keep])
+            selected_ops = [op for op in plan_ops if id(op) in keep]
+            try:
+                applied, events = self._apply(draft, selected_ops)
+            except KnowledgeIdentityError as exc:
+                outcome = TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
+                seq = self.append_terminal(aid, outcome, str(exc))
+                return CommitResult(seq, (), outcome)
             from .scope_validation import validate_asserted_scopes
             validate_asserted_scopes(ledger)
             ledger.data['markers'][marker_key]=decision.batch_hash

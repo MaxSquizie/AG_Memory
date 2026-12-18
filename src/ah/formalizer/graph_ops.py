@@ -14,6 +14,9 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from ah.core.supports import SupportRecord
+from .canonical_ledger import KnowledgeIdentityError
+from .support_som import FACT_GROUNDS, InvalidFactGround
 from ah.formalizer.ir_to_graph import OPERATOR_TO_FUNCTION, ROLE_MAP
 from ah.model import ActantRole, BoundVar, Domain, Property, Ref, VariableSort, TimeLiteral, CountLiteral
 
@@ -35,15 +38,27 @@ def _roles(payload_roles) -> tuple[ActantRole, ...]:
 
 def _get_or_create_template(core: Any, domain: Domain, pred_ref: Ref, roles: tuple[ActantRole, ...]) -> Ref:
     for t in core.store.find_templates_by_predicate(pred_ref.uid):
-        if tuple(t.roles) == tuple(roles):
+        if core.store.domain_of(t.uid) == domain and tuple(t.roles) == tuple(roles):
             return core.ref(t.uid)
     template = core.add_template(domain, pred_ref, roles)
     return core.ref(template.uid)
 
 
-def _operand(core: Any, value: str) -> Ref:
-    # default lexical resolution; an entity resolver can replace this without changing the op contract.
-    return _ensure_symbol(core, value)
+def _operand(core: Any, value: str | dict, domain: Domain = Domain.C) -> Ref:
+    if isinstance(value, str):
+        return _ensure_symbol(core, value)
+    form = value.get("form")
+    if not isinstance(form, str) or not form.strip():
+        raise ValueError("LEXICAL_FORM_INVALID")
+    if value["kind"] == "S":
+        return _ensure_symbol(core, form)
+    if value["kind"] != "M":
+        raise ValueError("ENTITY_REF_TYPE_MISMATCH")
+    if "uid" in value:
+        uid = ensure_entity(core, {"uid": value["uid"], "name": form, "domain": domain.value})
+    else:
+        uid = core.add_entity(domain, {"name": Property("name", form, "str")}).uid
+    return core.ref(uid)
 
 
 # -- handlers -----------------------------------------------------------------
@@ -59,12 +74,18 @@ def handle_add_template(core: Any, p: dict) -> None:
 
 
 def handle_add_hypernode(core: Any, p: dict) -> None:
+    grounds = tuple(p.get("supports", ()))
+    for ground in grounds:
+        if ground not in FACT_GROUNDS:
+            raise InvalidFactGround(ground)
     domain = Domain(p["domain"])
     pred_ref = _ensure_symbol(core, p["predicate_form"])
     roles = _roles(p.get("roles", ()))
     template_ref = _get_or_create_template(core, domain, pred_ref, roles)
-    actants = {ActantRole(k): _operand(core, v) for k, v in p.get("actants", {}).items()}
-    core.add_hypernode(domain, template_ref, actants, float(p.get("weight", 0.5)))
+    actants = {ActantRole(k): _operand(core, v, domain) for k, v in p.get("actants", {}).items()}
+    node, _ = core.add_hypernode(domain, template_ref, actants, float(p.get("weight", 0.5)))
+    for ground in grounds:
+        core.add_support(core.ref(node.uid), SupportRecord((), relation_id=f"GROUND:{ground}"))
 
 
 def handle_add_link(core: Any, p: dict) -> None:
@@ -81,7 +102,7 @@ def _value_token(core: Any, n) -> Ref:
 def handle_add_group(core: Any, p: dict) -> None:
     """Materialize a K-group (e.g. a COREF_CLUSTER): resolve member forms to Refs, then group them."""
     domain = Domain(p["domain"])
-    members = tuple(_operand(core, form) for form in p.get("member_forms", ()))
+    members = tuple(_operand(core, form, domain) for form in p.get("member_forms", ()))
     meta = {"kind": p["kind"]} if p.get("kind") else None
     core.add_group(domain, members, meta=meta)
 
@@ -99,7 +120,7 @@ def handle_add_scope(core: Any, p: dict) -> None:
     pred_ref = _ensure_symbol(core, p["base_predicate_form"])
     roles = _roles(p.get("base_roles", ()))
     template_ref = _get_or_create_template(core, domain, pred_ref, roles)
-    base_actants = {ActantRole(k): _operand(core, v) for k, v in p.get("base_actants", {}).items()}
+    base_actants = {ActantRole(k): _operand(core, v, domain) for k, v in p.get("base_actants", {}).items()}
     base_node, _ = core.add_hypernode(domain, template_ref, base_actants, 0.5)
     current = core.ref(base_node.uid)
 
@@ -153,7 +174,14 @@ def register_graph_handlers(adapter: Any) -> None:
 
 # Native operations carry typed references and preassigned stable IDs. They never
 # resolve an ENTITY argument to an S token or fabricate a known TemplateMap entry.
+def _check_domain(core, payload):
+    uid = payload['uid']
+    if 'domain' in payload and core.store.has_uid(uid) and core.store.domain_of(uid) != Domain(payload['domain']):
+        raise KnowledgeIdentityError('IDENTITY_CONFLICT: different domain')
+
+
 def ensure_entity(core,p):
+    _check_domain(core, p)
     uid=p['uid']
     from .spatial_entities import validate_entity
     validate_entity(p)
@@ -199,7 +227,10 @@ def ensure_entity(core,p):
             **({'qualitative_group':p['qualitative_group']} if p.get('qualitative_group') is not None else {}),
             **({'relative_place':p['relative_place']} if p.get('relative_place') is not None else {}),
             **({'referential_placeholder':p['referential_placeholder']} if p.get('referential_placeholder') is not None else {})},uid=uid)
-    elif core.store.kind_of(uid).value!='M': raise ValueError('ENTITY_REF_TYPE_MISMATCH')
+    elif core.store.kind_of(uid).value!='M': raise KnowledgeIdentityError('ENTITY_REF_TYPE_MISMATCH')
+    elif (p.get('name') and not p.get('reference_existing')
+          and core.store.get_element_any_domain(uid).properties.get('name') != Property('name', p['name'], 'str')):
+        raise KnowledgeIdentityError('IDENTITY_CONFLICT: different entity name')
     elif any(core.store.get_element_any_domain(uid).properties.get(k)!=v for k,v in scalar.items()):
         raise ValueError('SCALAR_VALUE_CONFLICT')
     elif implicit is not None and core.store.get_element_any_domain(uid).meta.get('implicit_participant')!=implicit:
@@ -228,9 +259,17 @@ def ensure_lexical_forms(core,p):
 
 
 def ensure_template(core,p):
+    _check_domain(core, p)
     uid=p['uid']
     if core.store.has_uid(uid):
-        if core.store.kind_of(uid).value!='T': raise ValueError('TEMPLATE_REF_TYPE_MISMATCH')
+        if core.store.kind_of(uid).value != 'T':
+            raise KnowledgeIdentityError('TEMPLATE_REF_TYPE_MISMATCH')
+        existing = core.store.get_template(uid)
+        if 'roles' in p and sorted(_roles(p['roles'])) != sorted(existing.roles):
+            raise KnowledgeIdentityError('IDENTITY_CONFLICT: different template roles')
+        predicate = p.get('predicate_lemma') or p.get('predicate_form')
+        if predicate is not None and predicate not in core.store.get_symbol(existing.predicate.uid).forms:
+            raise KnowledgeIdentityError('IDENTITY_CONFLICT: different template predicate')
         return uid
     if p.get('semantic_status')!='UNLINKED': raise ValueError('CANONICAL_MAPPING_MISSING')
     surface=p['predicate_form']
@@ -254,6 +293,7 @@ def native_operand(core,value):
 
 
 def ensure_node(core,p):
+    _check_domain(core, p)
     uid=p['uid']
     from .resources.registry import OpenTemplateInvalid
     roles=_roles(p['actants'])
@@ -261,11 +301,11 @@ def ensure_node(core,p):
     if set(roles)-set(template.roles):
         raise OpenTemplateInvalid('OPEN_TEMPLATE_INVALID: actants not allowed by template')
     if core.store.has_uid(uid):
-        if core.store.kind_of(uid).value!='N': raise ValueError('NODE_REF_TYPE_MISMATCH')
+        if core.store.kind_of(uid).value!='N': raise KnowledgeIdentityError('NODE_REF_TYPE_MISMATCH')
         old=core.store.get_hypernode(uid)
         actants={ActantRole(k):native_operand(core,v) for k,v in p['actants'].items()}
         if old.template!=core.ref(p['template_ref']) or dict(old.actants)!=actants:
-            raise ValueError('INTEGRITY_ERROR: node content changed')
+            raise KnowledgeIdentityError('INTEGRITY_ERROR: node content changed')
         return uid
     actants={ActantRole(k):native_operand(core,v) for k,v in p['actants'].items()}
     meta={'semantic_status':p.get('semantic_status','KNOWN'),'identity_key':p.get('identity_key'), 'temporal_mode':p.get('temporal_mode','UNKNOWN'),'source_tag':p.get('source_tag')}
@@ -278,6 +318,7 @@ def ensure_node(core,p):
 
 
 def ensure_function(core,p):
+    _check_domain(core, p)
     from .resources.registry import RegistryReject
     uid=p['uid']
     try:
@@ -294,15 +335,27 @@ def ensure_function(core,p):
     if fid in {'FORALL','EXISTS'} and len(operands)!=2: raise ValueError('QUANTIFIER_ARITY_INVALID')
     if core.store.has_uid(uid):
         old=core.store.get_element_any_domain(uid)
-        if getattr(old,'function_id',None)!=fid or old.operands!=operands: raise ValueError('INTEGRITY_ERROR: function content changed')
+        if getattr(old, 'function_id', None) != fid or old.operands != operands:
+            raise KnowledgeIdentityError('INTEGRITY_ERROR: function content changed')
     else: core.add_function(Domain(p.get('domain','C')),fid,operands,uid=uid)
     return uid
 
 
 def ensure_group(core,p):
-    if not core.store.has_uid(p['uid']):
-        core.add_group(Domain(p.get('domain','C')),tuple(core.ref(r) for r in p['members']),uid=p['uid'])
-    return p['uid']
+    _check_domain(core, p)
+    uid = p['uid']
+    members = tuple(sorted(p['members']))
+    if not members or len(members) != len(set(members)):
+        raise KnowledgeIdentityError('GROUP_MEMBERS_INVALID')
+    if core.store.has_uid(uid):
+        if core.store.kind_of(uid).value != 'K':
+            raise KnowledgeIdentityError('GROUP_REF_TYPE_MISMATCH')
+        group = core.store.get_element_any_domain(uid)
+        if tuple(sorted(ref.uid for ref in group.members)) != members:
+            raise KnowledgeIdentityError('IDENTITY_CONFLICT: different group members')
+    else:
+        core.add_group(Domain(p.get('domain', 'C')), tuple(core.ref(r) for r in members), uid=uid)
+    return uid
 
 
 def ensure_link(core,p):
