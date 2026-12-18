@@ -100,8 +100,8 @@ class AHStore:
     def formalizer_fact_visible(self, uid: str) -> bool | None:
         """None denotes legacy data; managed N/G require their own live proof."""
         if uid not in self._state.formalizer_state.get('nodes',{}): return None
-        from ah.formalizer.canonical_ledger import CanonicalLedger
-        return uid in CanonicalLedger(self._state.formalizer_state).f_visible()
+        from ah.formalizer.canonical_ledger import AdmissionLedger
+        return uid in AdmissionLedger(self._state.formalizer_state).f_visible()
 
     def clone(self) -> "AHStore":
         other = AHStore()

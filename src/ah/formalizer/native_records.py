@@ -32,3 +32,27 @@ def record_index(core,ledger):
             'negations':negations,'sources':source_supports,'report_nodes':report_nodes,'report_content':report_content}
     owner._native_query_records=(key,result)
     return result
+
+
+def knowledge_index(core, ledger):
+    data = ledger.data
+    bindings = data["bindings"]
+    usages = data["usage_links"]
+    events = data["events"]
+    key = tuple((id(rows), len(rows)) for rows in (bindings, usages, events))
+    cached = getattr(core, "_knowledge_records", None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    by_target = defaultdict(list)
+    by_node = defaultdict(list)
+    history = defaultdict(list)
+    for bid, row in bindings.items():
+        by_target[row["target_ref"]].append(bid)
+    for lid, row in usages.items():
+        for uid in {row["node_ref"], row["parent_ref"]}:
+            by_node[uid].append(lid)
+    for pos, event in enumerate(events):
+        history[event["node_id"]].append(pos)
+    result = by_target, by_node, history
+    core._knowledge_records = key, result
+    return result

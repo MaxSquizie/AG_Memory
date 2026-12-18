@@ -19,6 +19,7 @@ from ah.model import (
     Template,
 )
 
+from .knowledge import KnowledgeView, knowledge_view
 from .signatures import hypernode_signature
 from .supports import SupportLedger, SupportRecord
 from .store import AHStore, AHTransaction
@@ -646,6 +647,15 @@ class AHCore:
         for premise in support.premise_refs:
             validate_ref_exists(self.store, premise)
         return self.supports.add(conclusion.uid, support)
+
+    def read_knowledge(self, uid: str, *, point=None, window=None, audit=False) -> KnowledgeView | None:
+        adapter = getattr(self, "_formalizer_adapter", None)
+        with adapter.canonical_read() if adapter else self.store._lock:
+            return knowledge_view(self, uid, point=point, window=window, audit=audit)
+
+    def read_fact(self, uid: str, *, point=None, window=None) -> KnowledgeView | None:
+        view = self.read_knowledge(uid, point=point, window=window)
+        return view if view and view.fact_visible else None
 
     def resolve_supports(self, expression: Ref) -> tuple[SupportRecord, ...]:
         if not self.store.has_uid(expression.uid):

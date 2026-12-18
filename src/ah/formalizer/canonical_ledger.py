@@ -80,6 +80,18 @@ def incompatible(a,b,rules=()):
     return None
 
 
+def matches_time(assertion, *, point=None, window=None):
+    if point is None and window is None:
+        return True
+    value = normalize(region(assertion["region"]))
+    if point is not None:
+        return covers(value, TemporalRegion("POINT", point=point)) is True
+    lo, hi = window
+    if value.kind == "CONTINUOUS":
+        return value.lo is not None and value.hi is not None and max(lo, value.lo) <= min(hi, value.hi)
+    return covers(TemporalRegion("CONTINUOUS", lo=lo, hi=hi), value) is True
+
+
 class CanonicalLedger:
     def __init__(self, data=None, core=None):
         self._core=core
@@ -189,10 +201,11 @@ class CanonicalLedger:
         paths = self.paths()
         return {s["conclusion_ref"] for rid,s in self.data["supports"].items() if rid in paths}
 
-    def s_accessible(self):
+    def s_accessible(self, *, paths=None):
         from .refinement_host_path import live as nominal_path_live
-        accessible = self.f_visible()
-        paths = self.paths()
+        if paths is None:
+            paths = self.paths()
+        accessible = {self.data["supports"][sid]["conclusion_ref"] for sid in paths}
         while True:
             extra = {l["node_ref"] for l in self.data["usage_links"].values() if l["status"] == "LIVE" and l["parent_ref"] in accessible
                      and (l["kind"] != "NOMINAL" or l.get("root_support_ref") in paths and nominal_path_live(l,self))}
@@ -365,13 +378,7 @@ class CanonicalLedger:
             a=self.data["assertions"][aid]
             if not self.evidence_live({"record_id":aid}):
                 continue
-            r = normalize(region(a["region"]))
-            if point is not None:
-                ok = r.kind == "POINT" and r.point == point or r.kind == "CONTINUOUS" and covers(r,TemporalRegion("POINT",point=point)) is True
-            else:
-                lo,hi = window
-                ok = (r.kind == "POINT" and lo <= r.point <= hi or r.kind == "CONTINUOUS" and r.lo is not None and r.hi is not None and max(lo,r.lo) <= min(hi,r.hi) or r.kind == "EXISTENTIAL" and covers(TemporalRegion("CONTINUOUS",lo=lo,hi=hi),r) is True)
-            if ok:
+            if matches_time(a, point=point, window=window):
                 result["answer"]="YES"
                 break
         return result
@@ -389,15 +396,7 @@ class CanonicalLedger:
         for aid in self._query_index()['assertions'].get(support_id,()):
             a=self.data['assertions'][aid]
             if not self.evidence_live({'record_id':aid}): continue
-            r=normalize(region(a['region']))
-            if point is not None:
-                ok=covers(r,TemporalRegion('POINT',point=point)) is True
-            elif window is not None:
-                lo,hi=window
-                ok=(r.kind=='POINT' and lo<=r.point<=hi
-                    or r.kind=='CONTINUOUS' and r.lo is not None and r.hi is not None and max(lo,r.lo)<=min(hi,r.hi)
-                    or r.kind=='EXISTENTIAL' and covers(TemporalRegion('CONTINUOUS',lo=lo,hi=hi),r) is True)
-            else: ok=True
+            ok = matches_time(a, point=point, window=window)
             if ok: result['answer']='YES'; break
         return result
 
@@ -443,3 +442,40 @@ class CanonicalLedger:
                 if covers(r,wanted) is True:
                     result.update(answer='NO',evidence_ref=uid); return result
         return result
+
+
+class AdmissionLedger(CanonicalLedger):
+    def report_open(self, report):
+        return CanonicalLedger(self.data).report_open(report)
+
+    def exclusions(self):
+        excluded = []
+        for report in self.data["reports"].values():
+            if not self.report_open(report):
+                continue
+            for ref in report["evidence_refs"]:
+                rid = ref["record_id"]
+                if ref.get("kind") == "CANDIDATE":
+                    item = self.data["candidates"][rid]
+                    excluded.append((item["content_key"], item.get("region"), item.get("discourse_scope", "default")))
+                else:
+                    assertion = self.data["assertions"].get(rid)
+                    sid = assertion["support_record_id"] if assertion else rid
+                    node = self.data["nodes"][self.data["supports"][sid]["conclusion_ref"]]
+                    excluded.append((node["content_key"], assertion["region"] if assertion else None,
+                                     self.data["supports"][sid].get("discourse_scope", "default")))
+        return excluded
+
+    def paths(self):
+        excluded = self.exclusions()
+        if not excluded:
+            return super().paths()
+        live = {}
+        for sid, support in self.data["supports"].items():
+            key = self.data["nodes"][support["conclusion_ref"]].get("content_key")
+            regions = [a["region"] for a in self.data["assertions"].values()
+                       if a["support_record_id"] == sid and a["status"] == "LIVE"]
+            if not any(key == content and support.get("discourse_scope", "default") == scope and simultaneous(reg, area)
+                       for content, area, scope in excluded for reg in regions or [None]):
+                live[sid] = support
+        return CanonicalLedger({**self.data, "supports": live}).paths()

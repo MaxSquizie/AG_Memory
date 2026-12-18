@@ -1,42 +1,5 @@
 from ah.formalizer.ah_adapter import AHStoreAdapter
-from ah.formalizer.canonical_ledger import CanonicalLedger, simultaneous
-
-
-class AdmissionLedger(CanonicalLedger):
-    def report_open(self, report):
-        return CanonicalLedger(self.data).report_open(report)
-
-    def exclusions(self):
-        excluded = []
-        for report in self.data["reports"].values():
-            if not self.report_open(report):
-                continue
-            for ref in report["evidence_refs"]:
-                rid = ref["record_id"]
-                if ref.get("kind") == "CANDIDATE":
-                    item = self.data["candidates"][rid]
-                    excluded.append((item["content_key"], item.get("region"), item.get("discourse_scope", "default")))
-                else:
-                    assertion = self.data["assertions"].get(rid)
-                    sid = assertion["support_record_id"] if assertion else rid
-                    node = self.data["nodes"][self.data["supports"][sid]["conclusion_ref"]]
-                    excluded.append((node["content_key"], assertion["region"] if assertion else None,
-                                     self.data["supports"][sid].get("discourse_scope", "default")))
-        return excluded
-
-    def paths(self):
-        excluded = self.exclusions()
-        if not excluded:
-            return super().paths()
-        live = {}
-        for sid, support in self.data["supports"].items():
-            key = self.data["nodes"][support["conclusion_ref"]].get("content_key")
-            regions = [a["region"] for a in self.data["assertions"].values()
-                       if a["support_record_id"] == sid and a["status"] == "LIVE"]
-            if not any(key == content and support.get("discourse_scope", "default") == scope and simultaneous(reg, area)
-                       for content, area, scope in excluded for reg in regions or [None]):
-                live[sid] = support
-        return CanonicalLedger({**self.data, "supports": live}).paths()
+from ah.formalizer.canonical_ledger import AdmissionLedger
 
 
 class IncrementalStore(AHStoreAdapter):

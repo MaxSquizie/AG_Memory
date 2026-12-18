@@ -41,6 +41,9 @@ def test_conflict_masks_all_matching_paths_only_until_addressed_resolution(tmp_p
     assert dependent not in store.ledger.f_visible()
     assert store.ledger.data["supports"][first[0]]["status"] == "LIVE"
     assert dependent in CanonicalLedger(store.ledger.data).f_visible()
+    assert core.read_fact(dependent) is None
+    assert core.store.formalizer_fact_visible(dependent) is False
+    assert core.read_fact(p, point=10) is not None
     with pytest.raises(ValueError, match="REFERENCE_UNKNOWN"):
         commit("stale", "Иван гуляет.", first)
     assert commit("independent", "Иван гуляет.", base).node_refs == (dependent,)
