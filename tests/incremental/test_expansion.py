@@ -135,7 +135,8 @@ def test_reported_speech_keeps_quoted_speaker_and_nonasserted_content(tmp_path):
         assert (nodes[content]["actants"]["SUBJECT"] == nodes[root]["actants"]["SUBJECT"]) == (i == 0)
         store.recover_from_head()
         assert store.ledger.f_visible() == {root}
-        assert not Driver(Choices(source="?")).process(clause, Turn("x"))[-1].decision.admissible
+        independent = Driver().process(clause, Turn("x"))[-1].decision
+        assert independent.admissible and not independent.probes
 
 
 def test_questions_remain_open_without_role_fabrication():

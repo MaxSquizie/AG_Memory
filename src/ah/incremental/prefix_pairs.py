@@ -1,3 +1,4 @@
+from .grammar import small_count, numeral_pair
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import product
@@ -35,7 +36,7 @@ def counted_form(noun, numeral):
             return noun.case==numeral.case and noun.number=="plur"
         if numeral.gender and noun.gender and numeral.gender!=noun.gender and not (numeral.gender=="masc" and noun.gender=="neut"):
             return False
-        return noun.case=="gent" and noun.number==("sing" if numeral.lemma in {"два","три","четыре","оба","полтора"} else "plur")
+        return noun.case=="gent" and noun.number==("sing" if small_count(numeral) else "plur")
     if not numeral.lemma.isdecimal() or "NUMB" not in numeral.grammemes:
         return False
     last = int(numeral.lemma[-2:])
@@ -69,7 +70,7 @@ def relations(head: Morph, dependent: Morph):
                 yield "obl", "pp"
     if head.pos == "NOUN" and counted_form(head, dependent):
         yield "nummod", "numeral_agreement"
-    if head.pos=="NUMR" and dependent.pos=="NUMR" and head.case==dependent.case and dependent.lemma in {"двадцать","тридцать","сорок","пятьдесят","шестьдесят","семьдесят","восемьдесят","девяносто","сто","двести","триста","четыреста","пятьсот","шестьсот","семьсот","восемьсот","девятьсот"}:
+    if head.pos=="NUMR" and dependent.pos=="NUMR" and head.case==dependent.case and numeral_pair(dependent, head):
         yield "compound","numeral_part"
     if head.pos==dependent.pos=="NOUN" and head.case==dependent.case and head.number==dependent.number and head.grammemes & PROPER_NAME and dependent.grammemes & PROPER_NAME and not head.grammemes.intersection(dependent.grammemes,PROPER_NAME):
         yield "flat","proper_name"

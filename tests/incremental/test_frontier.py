@@ -68,11 +68,12 @@ def test_boundary_preserves_negation_and_never_licenses_missing_frame():
     assert positive.admissible and negative.admissible
     assert negative.source[1] > positive.source[2]
     assert [a.label for a in negative.reading.arcs].count("neg") == 1
-    for response, code in (("2","SCOPE_NOT_COVERED"), ("?","AMBIGUOUS"), ("0","NO_ALTERNATIVE")):
+    for response in ("1", "2", "?", "0"):
         selector = Mock()
         selector.select.return_value = response
         result = Driver(selector).process("Иван положил.", Turn("s"))[-1].decision
-        assert not result.admissible and code in (result.issues[0].code,result.issues[0].subcode)
+        assert not result.admissible and result.issues[0].subcode == "SLOT_UNDECIDED"
+        selector.select.assert_not_called()
     assert not Driver().process("Иван положил.", Turn("s"))[-1].decision.admissible
     for parent, children in CODES.items():
         for name in children or {parent}:

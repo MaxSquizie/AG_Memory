@@ -1,3 +1,4 @@
+from .grammar import ADDITIVE, ALTERNATIVE, CONTRAST
 from itertools import product
 
 from ah.russian_grammar.rules import subject_agrees
@@ -68,7 +69,7 @@ def compare(prefix, choose, regions):
     )
     if any(f.pos == "PREP" and not f.correction for f in domains[i]):
         options += ("Prepositional reading",)
-    ans = choose(
+    ans = 2 if len(options) == 3 else choose(
         i, i + 1, "comparison", "Which comparison is supported by the text?", options
     )
     if ans is None or ans == 3:
@@ -130,7 +131,7 @@ def coordinated(prefix, choose, regions):
                     for f in domains[i]
                     if f.pos == "CONJ"
                     and not f.correction
-                    and f.lemma in {"и", "а", "но", "или", "либо"}
+                    and f.lemma in ADDITIVE | ALTERNATIVE | CONTRAST
                 ),
                 None,
             )
@@ -142,7 +143,7 @@ def coordinated(prefix, choose, regions):
             return
     if i != len(tokens) or not links or markers[-1] >= pairs[-1][1]:
         return
-    logic = {"OR" if f.lemma in {"или", "либо"} else "AND" for _, f in links}
+    logic = {"OR" if f.lemma in ALTERNATIVE else "AND" for _, f in links}
     if len(logic) != 1:
         return
     forms = {i: domains[i][0] for i in markers}
@@ -176,7 +177,7 @@ def coordinated(prefix, choose, regions):
             )
         )
     regions.extend(parts)
-    if any(f.lemma in {"а", "но"} for _, f in links):
+    if any(f.lemma in CONTRAST for _, f in links):
         regions.append(
             Region("contrast", tuple(markers), roots[0], evidence=tuple(roots))
         )

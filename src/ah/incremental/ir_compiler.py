@@ -1,3 +1,4 @@
+from .grammar import QUESTIONS
 from dataclasses import asdict, dataclass
 
 from ah.formalizer.canonical_ledger import digest
@@ -543,7 +544,8 @@ def commit_answer(driver, step, store, binding, release, selector):
     (gap,) = (
         a
         for a in reading.arcs
-        if ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что", "кто"}
+        if (ROLES.get(a.label) == role.value and a.dependent_reading.lemma in {"что", "кто"})
+        or (a.label == "advmod" and QUESTIONS.get(a.dependent_reading.lemma) == role)
     )
     q0, q1 = expectation.span
     _, a0, a1 = answer.source
@@ -583,6 +585,8 @@ def commit_answer(driver, step, store, binding, release, selector):
         )
     else:
         resolved = Reading((*reading.morphology, form), arcs, reading.roots, ())
+    if gap.label == "advmod":
+        answer = replace(answer, roles=((len(original.tokens), role.value),))
     composite = replace(
         step,
         tokens=tokens,

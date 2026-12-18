@@ -1,3 +1,5 @@
+from .grammar import governors
+from .grammar import universal
 from dataclasses import dataclass
 from .compiler import Reading, compile_prefix
 from .groups import Region, project, delimit
@@ -179,7 +181,7 @@ def nested(prefix, parse, choose, regions):
         omitted = set()
         quant = lo + int(bool(marker(domains[lo], "не", "PRCL")))
         if quant < hi and any(
-            v.lemma == "каждый" and v.pos == "ADJF" and not v.correction for v in domains[quant]
+            universal(v) and not v.correction for v in domains[quant]
         ):
             binders[len(leaves)] = (quant, lo)
             omitted.update(range(lo, quant + 1))
@@ -236,7 +238,7 @@ def nested(prefix, parse, choose, regions):
             variants = [
                 v
                 for v in domains[quant]
-                if v.lemma == "каждый"
+                if universal(v)
                 and v.pos == "ADJF"
                 and not v.correction
                 and attribute_agrees(v, assigned[target])
@@ -323,7 +325,7 @@ def nested(prefix, parse, choose, regions):
         if op in {"CONTENT", "QUOTE"}:
             if left.root is None or any(a.label == "obj" and a.head == left.root for a in arcs):
                 return
-            if (
+            if forms[left.root].lemma not in governors(op) and (
                 choose(
                     i,
                     i,

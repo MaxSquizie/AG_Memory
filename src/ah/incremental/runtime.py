@@ -144,10 +144,10 @@ class MemorySession:
                 return
         discourse = (result.previous and not turn.previous_source and not turn.replacement
                      and result.act["function"] == "ASSERTION"
-                     and (any(f.pos in {"ADVB", "CONJ"} and not f.correction for f in step.domains[0])
+                     and (d.reading and (d.reading.morphology[0].pos == "CONJ" or any(a.label == "advmod" and a.dependent == 0 for a in d.reading.arcs))
                           or (result.previous["source"][0] == turn.source and d.reading
                               and any(d.reading.morphology[i].tense == "futr" for i in d.reading.roots))))
-        if automatic and turn.function == "AUTO" and (result.act["function"] == "UNDECIDED" or discourse):
+        if automatic and turn.function == "AUTO" and discourse:
             from .contextual import decide
             decide(driver.selector, step, text, result)
         if result.act["function"] not in {"ASSERTION", "QUESTION"}:

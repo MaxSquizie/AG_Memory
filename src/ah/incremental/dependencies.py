@@ -1,3 +1,4 @@
+from .grammar import COORDINATORS
 from dataclasses import dataclass
 
 from ah.russian_grammar.rules import attribute_agrees
@@ -294,7 +295,7 @@ def compile_links(tokens, previous=None):
         for i, f in forms
         if (
             f.pos == "CONJ"
-            and f.lemma in {"и", "или", "либо", "да", "но", "а", "ни", "зато", "однако"}
+            and f.lemma in COORDINATORS
         )
         or tokens[i].surface == "+"
     }

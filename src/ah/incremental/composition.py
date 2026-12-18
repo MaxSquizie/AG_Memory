@@ -1,3 +1,4 @@
+from .grammar import CONTRAST, modality, controllers_for
 from dataclasses import replace
 from itertools import product
 from math import prod
@@ -166,26 +167,9 @@ def controlled(prefix, ids, choose, regions):
                 return
             candidates = [c for c in candidates if c[0][i] == options[answer]]
     ((forms, subjects, objects, datives),) = candidates
-    options = (
-        "POSSIBLE",
-        "NECESSARY",
-        "INTENTION",
-        "PHASE",
-        "OTHER_DEPENDENT_ACTION",
-        "DESIRE",
-    )
-    if len(objects) == 2:
-        options = ("OTHER_DEPENDENT_ACTION",)
-    choice = choose(
-        min(head, verb),
-        max(head, verb),
-        "modality",
-        "What does the finite verb express about the infinitive?",
-        options,
-    )
-    if choice is None:
+    mode = modality(forms, head, verb, choose, len(objects) == 2)
+    if mode is None:
         return
-    mode = options[choice]
     controllers = [*subjects, *datives]
     if (
         forms[head].transitivity == "tran"
@@ -195,6 +179,7 @@ def controlled(prefix, ids, choose, regions):
         controllers += objects
     if len(objects) == 2:
         controllers = objects
+    controllers = controllers_for(forms,head,controllers,subjects)
     if mode == "OTHER_DEPENDENT_ACTION" and not controllers:
         return
     controller = None
@@ -282,7 +267,7 @@ def composition(prefix, narrow, choose, regions):
         (i, f)
         for i, d in enumerate(domains)
         for f in d
-        if f.pos == "CONJ" and f.lemma in {"но", "однако", "зато"}
+        if f.pos == "CONJ" and f.lemma in CONTRAST
     ]
     if len(links) > 1:
         return

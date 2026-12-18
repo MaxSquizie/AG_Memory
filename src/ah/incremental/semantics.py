@@ -22,7 +22,9 @@ def finish(state, release, selector):
             continue
         marker = region["head"]
         _, start, end = evidence["tokens"][marker]
-        if not any(
+        from .grammar import governors
+        lemma = evidence["forms"][region["evidence"][0]][0]
+        if lemma not in governors(region["kind"]) and not any(
             probe["slot"] == "source" and tuple(probe["span"]) == (start, end) and probe["responses"][-1] == "1"
             for probe in evidence["probes"]
         ):

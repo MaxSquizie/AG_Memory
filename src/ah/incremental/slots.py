@@ -1,3 +1,4 @@
+from .grammar import adjunct_role, required_object
 from dataclasses import replace
 
 from ah.model import ActantRole
@@ -37,22 +38,6 @@ def validate_slots(decision, tokens, text, selector):
             issues.append(issue(reason, addr, probe, terminal=True))
             return None
         return options[int(answer) - 1]
-
-    def confirm(i, category, expected, other):
-        if issues:
-            return
-        word = tokens[i]
-        answer = choose(
-            i,
-            f"Which {category} is expressed by «{word.surface}» [{word.start},{word.end})?",
-            (expected, other),
-            slot="completeness",
-            grounds=("transitivity", "no_object"),
-        )
-        if answer == other:
-            issues.append(
-                issue("SCOPE_NOT_COVERED", (source, word.start, word.end), category, terminal=True, defer=True)
-            )
 
     for i, form in enumerate(reading.morphology):
         if not form.correction or issues:
@@ -156,6 +141,10 @@ def validate_slots(decision, tokens, text, selector):
                 issue("NO_ALTERNATIVE", (source, left, tokens[arc.dependent].end), arc.label, terminal=True)
             )
             break
+        known = adjunct_role(arc.dependent_reading)
+        if known and known.value in options and arc.label == "advmod" and "STATE" not in options:
+            roles.append((arc.dependent, known.value))
+            continue
         role = choose(
             arc.dependent,
             f"Which role does «{phrase}» play for «{tokens[arc.head].surface}» "
@@ -187,9 +176,9 @@ def validate_slots(decision, tokens, text, selector):
         form = reading.morphology[root]
         if root in content_heads:
             continue
-        if form.pos in {"VERB","INFN"} and form.transitivity == "tran" and not any(
+        if form.pos in {"VERB","INFN"} and required_object(form) and not any(
             a.head == root and (a.label == "obj" or dict(roles).get(a.dependent) == ActantRole.OBJECT.value)
             for a in reading.arcs
         ):
-            confirm(root, "argument structure", "Complete without an explicit object", "Missing required object")
+            issues.append(issue("SLOT_UNDECIDED", decision.source, "required_object", root, terminal=True, defer=True))
     return replace(decision, probes=tuple(probes), issues=tuple(issues), roles=tuple(roles),regions=(*decision.regions,*regions))

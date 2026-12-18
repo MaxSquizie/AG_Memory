@@ -1,3 +1,4 @@
+from .grammar import QUESTIONS, adjunct_role
 from dataclasses import dataclass, replace
 
 from ah.model import ActantRole
@@ -79,12 +80,7 @@ def question(turn, tokens, reading, text):
     filled = []
     for arc in reading.arcs:
         if arc.label == "advmod" and arc.head == root:
-            role = {
-                "где": ActantRole.LOCATION,
-                "когда": ActantRole.TIME,
-                "почему": ActantRole.CAUSE,
-                "зачем": ActantRole.PURPOSE,
-            }.get(arc.dependent_reading.lemma)
+            role = QUESTIONS.get(arc.dependent_reading.lemma)
             if role:
                 gaps.append(role)
                 continue
@@ -157,10 +153,13 @@ def match_answer(turn, prefix, questions):
         if (
             item.alternatives
             or len(item.query.requested_roles) != 1
-            or item.query.requested_roles[0] not in {ActantRole.SUBJECT, ActantRole.OBJECT}
         ):
             continue
         (role,) = item.query.requested_roles
+        if role not in {ActantRole.SUBJECT, ActantRole.OBJECT}:
+            if len(prefix.tokens) == 1:
+                result.extend((item, f) for f in prefix.domains[0] if adjunct_role(f) == role)
+            continue
         case = "accs" if role == ActantRole.OBJECT else "nomn"
         for form in prefix.domains[0]:
             if form.pos == "NOUN" and form.case == case:

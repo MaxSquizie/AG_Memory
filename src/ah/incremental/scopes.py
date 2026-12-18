@@ -1,3 +1,5 @@
+from .grammar import ALTERNATIVE
+from .grammar import universal
 from dataclasses import dataclass, replace
 
 from ah.russian_grammar.rules import attribute_agrees
@@ -124,7 +126,7 @@ def compose(prefix, narrow=None, choose=None):
     binder = subject = negation = None
     if marker(domains[0], "не", "PRCL") and len(domains) > 1:
         start = 1
-    if any(v.lemma == "каждый" and v.pos == "ADJF" for v in domains[start]):
+    if any(universal(v) for v in domains[start]):
         binder = start
         if start:
             negation = 0
@@ -146,7 +148,7 @@ def compose(prefix, narrow=None, choose=None):
         forms[index] = domains[index][0]
         markers = (0,)
     else:
-        links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in {"и","или","либо"} and not f.correction]
+        links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in ({"и"} | ALTERNATIVE) and not f.correction]
         if len({v.lemma for _,v in links})>1:
             return None
         if links and links[0][1].lemma!="и":
@@ -187,7 +189,7 @@ def compose(prefix, narrow=None, choose=None):
         options = [
             v
             for v in domains[binder]
-            if v.lemma == "каждый" and v.pos == "ADJF" and attribute_agrees(v, forms[subject])
+            if universal(v) and attribute_agrees(v, forms[subject])
         ]
         if len(options) != 1:
             return None

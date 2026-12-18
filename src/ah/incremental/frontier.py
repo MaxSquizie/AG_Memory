@@ -1,3 +1,4 @@
+from .grammar import universal
 from dataclasses import dataclass, replace
 
 from .compiler import Attachment, Reading, compile_prefix
@@ -254,7 +255,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             selector,
         )
     exclusions.clear()
-    if terminal and any(v.lemma == "каждый" for domain in prefix.domains for v in domain):
+    if terminal and any(universal(v) for domain in prefix.domains for v in domain):
         report("SCOPE_NOT_COVERED", "quantifier", defer=True)
     if terminal and not issues and not result.exists and boundary != "?":
 

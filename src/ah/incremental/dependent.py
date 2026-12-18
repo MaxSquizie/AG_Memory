@@ -1,3 +1,4 @@
+from .grammar import modality, controllers_for
 from itertools import product
 from ah.russian_grammar.rules import subject_agrees, attribute_agrees
 from .compiler import Reading
@@ -69,7 +70,10 @@ def infinitive(prefix, choose, regions):
             if i != subject and (forms[i].case == "datv" or forms[head].transitivity == "tran")
         ),
     ]
-    controller = subject
+    controllers = controllers_for(forms,head,controllers,(subject,))
+    if not controllers:
+        return
+    controller = controllers[0]
     if len(controllers) > 1:
         selection = choose(
             root,
@@ -86,17 +90,9 @@ def infinitive(prefix, choose, regions):
         return
     if len(dependents) > 1 and forms[root].transitivity != "tran":
         return
-    options = ("POSSIBLE", "NECESSARY", "INTENTION", "PHASE", "OTHER_DEPENDENT_ACTION")
-    selection = choose(
-        min(root, head),
-        max(root, head),
-        "modality",
-        "What does the finite verb express about the infinitive?",
-        options,
-    )
-    if selection is None:
+    mode = modality(forms,head,root,choose)
+    if not mode:
         return
-    mode = options[selection]
     regions.append(Region(mode, tuple(range(len(tokens))), head))
     if mode not in {"POSSIBLE", "NECESSARY"}:
         return

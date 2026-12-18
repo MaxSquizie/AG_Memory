@@ -143,18 +143,6 @@ def decide(selector, step, text, outcome):
                 "scope": act["scope"],
                 "author": act["speaker"],
             }
-    if (
-        act["function"] == "UNDECIDED"
-        and not step.decision.admissible
-        and len(step.tokens) > 1
-    ):
-        kind = select(
-            "speech_act",
-            "Is there clear evidence of a nonliteral reading or speaker attitude? Choose 0 for ordinary literal text and ? if uncertain.",
-            ("IRONY", "SARCASM", "FIGURATIVE", "REPORT", "DOUBT", "HYPOTHESIS"),
-        )
-        if kind:
-            act["function"] = kind
 
 
 def describe(item):

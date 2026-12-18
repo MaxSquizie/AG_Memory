@@ -67,9 +67,9 @@ def test_probe_transport_is_lazy_reuses_active_model_and_preserves_abstention(lo
     driver = Driver(ModelSession(server.endpoint))
     assert driver.process("Я вижу реку.", Turn("a"))[-1].decision.admissible
     assert not server.calls
-    first = driver.process("Он читает.", Turn("b"))[-1].decision
+    first = driver.process("Антон студент.", Turn("b"))[-1].decision
     assert first.admissible and first.probes[0].responses == ("invalid", "1")
-    second = driver.process("Он пишет.", Turn("c"))[-1].decision
+    second = driver.process("Мария врач.", Turn("c"))[-1].decision
     assert not second.admissible and second.issues[0].code == "AMBIGUOUS"
     assert server.calls.count("/api/v1/models") == 1 and server.calls.count("/v1/models") == int(not native)
     assert server.calls[-3] == server.calls[-2]
@@ -154,11 +154,11 @@ def test_bounded_choice_requires_complete_final_answer(local_server):
         ]
     )
     driver = Driver(session)
-    accepted = driver.process("Он читает.", Turn("one"))[-1].decision
+    accepted = driver.process("Антон студент.", Turn("one"))[-1].decision
     assert accepted.probes[0].responses == ("Нет итогового ответа модели", "2")
     schema = local_server.calls[-1][1]["response_format"]["json_schema"]["schema"]
     assert schema["properties"]["choice"]["enum"] == ["0", "?", "1", "2"]
-    rejected = driver.process("Он читает.", Turn("two"))[-1].decision
+    rejected = driver.process("Антон студент.", Turn("two"))[-1].decision
     assert not rejected.admissible and rejected.issues[0].subcode == "PROBE_NO_ANSWER"
 
 
