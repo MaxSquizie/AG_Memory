@@ -12,6 +12,8 @@ def links_for(step, text, tag, ledger):
     reading = d.reading
     tokens = step.tokens
     offset = d.source[1]
+    if scope.operator not in {"AND", "CAUSAL"} or len(reading.roots) < 2:
+        return []
     endpoints = {}
     for sid in ledger.paths():
         support = ledger.data["supports"][sid]
@@ -41,6 +43,8 @@ def links_for(step, text, tag, ledger):
     def add(kind, a, b, anchors):
         start, end = endpoint(a), endpoint(b)
         if not start or not end or start["uid"] == end["uid"]:
+            return
+        if kind == "COORDINATION" and not (start["span"][1] <= end["span"][0]):
             return
         edge = dict(kind=kind, source=start, target=end, tag=list(tag),
                     scope=step.discourse_scope, anchors=list(anchors))

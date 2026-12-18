@@ -134,13 +134,17 @@ class Conversation:
 
         for f in row["fragments"]:
             address = tuple(f["source"])
-            live = self.session.store.ledger.paths() if f.get("matches") else set()
+            live = self.session.store.ledger.paths() if f.get("matches") or f.get("hypotheses") else set()
             matches = tuple(
                 Match(**m) for m in f.get("matches", ()) if m["support"] in live
+                and all(edge["source"]["support"] in live for edge in m.get("relations", ())
+                        if isinstance(edge.get("source"),dict) and "support" in edge["source"])
             )
             self.session.outcomes.setdefault(
                 address,
-                Outcome(act=f["act"], matches=matches, replayed=True, error=f["error"]),
+                Outcome(act=f["act"], matches=matches, replayed=True, error=f["error"],
+                        hypotheses=[edge for edge in f.get("hypotheses", ())
+                                    if all(edge[k]["support"] in live for k in ("source","target"))]),
             )
         for step in steps:
             if step.decision.query and any(

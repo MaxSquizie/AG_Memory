@@ -43,14 +43,21 @@ def shared_objects(reading, scope, choose, regions):
 def series(prefix, choose, regions):
     domains = prefix.domains
     separators = [i for i, d in enumerate(domains) if marker(d, "и", "CONJ")]
-    if len(separators) != 1:
+    if not separators:
         return
-    k = separators[0]
-    if k == 0 or k == len(domains) - 1:
+    k = separators[-1]
+    left, right = k-1, k+1
+    if left < 0 or right >= len(domains):
         return
-    left, right = k - 1, k + 1
+    joins = set(separators)
+    while left >= 2 and (left-1 in joins or prefix.tokens[left-1].surface == ","):
+        joins.add(left-1)
+        left -= 2
+    if min(joins) != left+1:
+        return
+    members = tuple(range(left,right+1,2))
     roots = [i for i, d in enumerate(domains) if any(finite(f) and not f.correction for f in d)]
-    if len(roots) != 1 or roots[0] in (left, right):
+    if len(roots) != 1 or left <= roots[0] <= right:
         return
     root = roots[0]
     pairs = [
@@ -65,8 +72,8 @@ def series(prefix, choose, regions):
     ]
     if not pairs:
         return
-    regions.append(Region("series", (left, k, right), left, root, tuple(sorted({a.pos for a, b in pairs}))))
-    others = [i for i in range(len(domains)) if i not in (root, left, k, right)]
+    regions.append(Region("series", tuple(range(left, right + 1)), left, root, tuple(sorted({a.pos for a, b in pairs}))))
+    others = [i for i in range(len(domains)) if i != root and not left <= i <= right]
     if len(others) > 1:
         return
     possibilities = []
@@ -122,6 +129,18 @@ def series(prefix, choose, regions):
     if len(possibilities) != 1:
         return
     a, b, verb, role, other, remainder = possibilities[0]
+    extra = {}
+    for j in members[1:-1]:
+        candidates = tuple(v for v in domains[j] if not v.correction and v.case == a.case and v.pos == a.pos
+                           and (role != "amod" or attribute_agrees(v, other)))
+        if not candidates:
+            return
+        selected = 0 if len(candidates) == 1 else choose(
+            j, j, "morphology", "Which form fits the coordinated group?",
+            tuple(f"{v.lemma} ({', '.join(sorted(v.grammemes))})" for v in candidates))
+        if selected is None:
+            return
+        extra[j] = candidates[selected]
     if role in {"obj", "nsubj"}:
         answer = choose(
             left,
@@ -139,9 +158,15 @@ def series(prefix, choose, regions):
         Arc(left, k, "cc", a, forms[k], "series"),
         Arc(left, right, "conj", a, b, "series"),
     ]
+    for j, form in extra.items():
+        forms[j] = form
+        arcs.append(Arc(left, j, "conj", a, form, "series"))
+    for j in sorted(joins - {k}):
+        forms[j] = marker(domains[j], "и", "CONJ") or domains[j][0]
+        arcs.append(Arc(left, j, "punct" if prefix.tokens[j].surface == "," else "cc", a, forms[j], "series"))
     if others:
         forms[others[0]] = other
         arcs.append(Arc(root, others[0], remainder, verb, other, "series"))
     return Reading(tuple(forms[i] for i in range(len(domains))), tuple(arcs), (root,), ()), Scope(
-        "ATOM", (k,), (root,)
+        "ATOM", tuple(sorted(joins)), (root,)
     )

@@ -39,6 +39,7 @@ def connected_members(arcs, index):
             if a.head in members
             and (
                 a.label in {"amod", "nmod", "nummod", "flat", "compound", "conj", "cc"}
+                or (a.label == "punct" and a.rule == "series")
                 or (a.label == "case" and a.head != index)
             )
         )
@@ -140,22 +141,30 @@ def detached(prefix, parse, choose):
 def insertion(prefix, parse, choose):
     tokens = prefix.tokens
     commas = [i for i, t in enumerate(tokens) if t.surface == ","]
-    if len(commas) != 2:
+    spans = list(zip(commas[::2], commas[1::2]))
+    if not spans or len(commas) % 2:
         return
-    left, right = commas
-    if not left or right <= left + 1 or right == len(tokens) - 1:
-        return
-    if any(
-        f.pos == "VERB" and not f.correction for domain in prefix.domains[left + 1 : right] for f in domain
-    ):
-        return
-    indices = (*range(left), *range(right + 1, len(tokens)))
-    parsed = parse(indices)
+    omitted = set()
+    for left, right in spans:
+        if not left or right <= left + 1 or right == len(tokens) - 1 or left - 1 in omitted:
+            return
+        if any(f.pos == "VERB" and not f.correction for domain in prefix.domains[left + 1:right] for f in domain):
+            return
+        omitted.update(range(left, right + 1))
+    parsed = parse(tuple(i for i in range(len(tokens)) if i not in omitted))
     if not parsed:
         return
     forms, edges, root = parsed
     if not any(a.label == "nsubj" for a in edges):
         return
+    arcs = list(edges)
+    for left, right in spans:
+        if not insert_span(prefix, forms, arcs, root, left, right, choose):
+            return
+    return forms, tuple(arcs), root
+
+
+def insert_span(prefix, forms, arcs, root, left, right, choose):
     host = forms[left - 1]
     matches = [
         f for f in prefix.domains[right - 1] if f.pos == "NOUN" and f.case == host.case and host.pos == "NOUN"
@@ -172,7 +181,6 @@ def insertion(prefix, parse, choose):
     )
     if selected != 0:
         return
-    arcs = list(edges)
     for i in range(left, right + 1):
         choices = tuple(f for f in prefix.domains[i] if not f.correction)
         if not choices:
@@ -201,65 +209,43 @@ def insertion(prefix, parse, choose):
                 "detached",
             )
         )
-    return forms, tuple(arcs), root
+    return True
 
 
 def abbreviation(prefix, parse, choose, regions):
     tokens = prefix.tokens
-    pairs = [
-        i for i in range(2, len(tokens) - 2) if tokens[i].surface == "(" and tokens[i + 2].surface == ")"
-    ]
-    if len(pairs) != 1:
+    stack = []
+    pairs = []
+    for i, t in enumerate(tokens):
+        was = len(stack)
+        delimit(stack, t.surface)
+        if was == 1 and not stack and i >= 3 and tokens[i-2].surface in {"(", "["}:
+            pairs.append(i-2)
+    if stack or not pairs:
         return
-    (i,) = pairs
-    name = tokens[i + 1].surface
-    if not name.isalpha() or not 2 <= len(name) <= i:
-        return
-    members = tuple(range(i - len(name), i))
-    if "".join(tokens[j].surface[0].casefold() for j in members) != name.casefold():
-        return
-    indices = (*range(i), *range(i + 3, len(tokens)))
-    parsed = parse(indices)
+    omitted = {j for i in pairs for j in range(i,i+3)}
+    parsed = parse(tuple(j for j in range(len(tokens)) if j not in omitted))
     if not parsed:
         return
     forms, edges, root = parsed
-    hosts = [
-        a.dependent
-        for a in edges
-        if a.head == root
-        and a.label in {"nsubj", "obj", "iobj"}
-        and connected_members(edges, a.dependent) == members
-    ]
-    if len(hosts) != 1:
-        return
-    (host,) = hosts
-    regions.append(Region("abbreviation", (*members, i + 1), host, evidence=(name,)))
-    if (
-        choose(
-            members[0],
-            i + 2,
-            "designation",
-            "Does the parenthesized abbreviation identify the preceding group?",
-            ("Explicit short name", "Different meaning"),
-        )
-        != 0
-    ):
-        return
     arcs = list(edges)
-    for j in range(i, i + 3):
-        forms[j] = (
-            Morph(lemma=tokens[j].surface, pos=None, source="notation")
-            if j == i + 1
-            else prefix.domains[j][0]
-        )
-        arcs.append(
-            Arc(
-                root,
-                j,
-                "parataxis" if j == i + 1 else "punct",
-                forms[root],
-                forms[j],
-                "detached",
-            )
-        )
+    for i in pairs:
+        name = tokens[i + 1].surface
+        hosts = [(a.dependent, connected_members(edges,a.dependent)) for a in edges
+                 if a.head == root and a.label in {"nsubj", "obj", "iobj"}]
+        hosts = [(h, m) for h,m in hosts if len(m) > 1 and m[-1] == i-1 and m == tuple(range(m[0],i))]
+        if len(hosts) != 1 or not name.isalpha() or len(name) < 2:
+            return
+        host, members = hosts[0]
+        initials = "".join(tokens[j].surface[0] for j in members)
+        if name.casefold() != initials.casefold() and (len(name) == len(initials) or not name.isupper()):
+            return
+        if choose(members[0], i+2, "designation",
+                  "Does the parenthesized abbreviation identify the preceding group?",
+                  ("Explicit short name", "Different meaning")) != 0:
+            return
+        regions.append(Region("abbreviation", (*members, i+1), host, evidence=(name,)))
+        for j in range(i, i+3):
+            forms[j] = Morph(lemma=name, pos=None, source="notation") if j == i+1 else prefix.domains[j][0]
+            arcs.append(Arc(root,j,"parataxis" if j == i+1 else "punct",forms[root],forms[j],"detached"))
     return forms, tuple(arcs), root

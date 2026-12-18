@@ -82,11 +82,15 @@ def unique_reading(forest):
 def short_projection(forest, decision, text, selector):
     if not forest.count or decision.complete or decision.probes or decision.regions or decision.recovery:
         return decision, forest
-    if not all(forest.forms[key[2]][1].pos in {"ADJS", "PRTS"} for key in forest.tops):
+    if not all(forest.forms[key[2]][1].pos in {"ADJS", "PRTS", "VERB"}
+               and not forest.forms[key[2]][1].correction for key in forest.tops):
         return decision, forest
     supported = {"nsubj", "nsubj:pass", "amod", "nmod", "obl", "obl:agent", "case", "advmod", "root"}
     if not all(any(rel in supported for _, rel in choices) for choices in forest.options):
         return decision, forest
+    if any(forest.forms[key[2]][1].pos == "VERB" for key in forest.tops):
+        if forest.count != 1 or any(f.pos in {"CONJ", "PRCL"} for _,f in forest.forms):
+            return decision, forest
     forest, probes = choose_dependencies(forest, decision.source, text, selector)
     if probes and probes[-1].effect in {"invalid", "uncertain", "rejected"}:
         last = probes[-1]

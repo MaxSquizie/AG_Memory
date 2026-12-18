@@ -121,6 +121,7 @@ def lookup(session, question, active, tense=None, references=None, hypotheses=No
                 labels[row["target_ref"]] = mention
         args = node.get("actants", {})
 
+        people = {"я": question.turn.speaker, "ты": question.turn.addressee}
         participant = args.get("SUBJECT")
         if participant and participant not in labels:
             if participant == question.turn.speaker:
@@ -134,12 +135,8 @@ def lookup(session, question, active, tense=None, references=None, hypotheses=No
                 return False
             if references and a.role.value in references:
                 return target == references[a.role.value]
-            if a.normalized_hint in {"я", "ты"}:
-                return target == (
-                    question.turn.speaker
-                    if a.normalized_hint == "я"
-                    else question.turn.addressee
-                )
+            if a.normalized_hint in people:
+                return target == people[a.normalized_hint]
             return target in labels and labels[target][1] == a.normalized_hint
 
         if not all(matches(a) for a in query.actants):

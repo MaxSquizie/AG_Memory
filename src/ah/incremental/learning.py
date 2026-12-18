@@ -18,7 +18,6 @@ def signature(text, probe, scope, speaker):
         "role",
         "morphology",
         "attachment",
-        "completeness",
         "control",
         "modality",
     }:
@@ -28,16 +27,17 @@ def signature(text, probe, scope, speaker):
     shape = []
     for token in tokens:
         forms = lexical_readings(token)
-        shape.append(
-            sorted((f.lemma, sorted(f.grammemes)) for f in forms if not f.correction)
-        )
+        shape.append(sorted((f.lemma, sorted(f.grammemes)) for f in forms if not f.correction))
     span = [
         i
         for i, t in enumerate(tokens)
         if probe["span"][0] <= start + t.start and start + t.end <= probe["span"][1]
     ]
+    if any(len({lemma for lemma, _ in readings}) > 1 for readings in shape) and probe["slot"] == "morphology":
+        return
     return digest(
         [
+            "structural-v2",
             scope,
             speaker,
             shape,
@@ -138,10 +138,10 @@ class Assisted:
 
     def select_probe(self, text, probe):
         key = signature(text, asdict(probe), self.turn.scope, self.turn.speaker)
-        applicable = [event for event in self.events if key in event["rules"]]
+        applicable = [event for event in self.events if key and key in event["rules"]]
         values = {event["rules"][key] for event in applicable}
         if len(values) == 1 and (value := values.pop()) in probe.options:
-            self.outcome.dependencies.update(applicable[0]["supports"])
+            self.outcome.dependencies.update(sid for event in applicable for sid in event["supports"])
             return str(probe.options.index(value) + 1)
         if hasattr(type(self.base), "select_probe"):
             return self.base.select_probe(text, probe)

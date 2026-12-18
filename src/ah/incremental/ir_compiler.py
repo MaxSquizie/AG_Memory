@@ -67,7 +67,7 @@ class FrontierGrammar:
 
         def supported(a):
             if a.label in {"discourse", "vocative", "punct", "parataxis"}:
-                return a.rule == "detached"
+                return a.rule == "detached" or (a.label == "punct" and a.rule == "series")
             if a.label == "cop":
                 return a.head in reading.roots and a.head_reading.pos == "NOUN"
             if a.label == "case":
@@ -292,6 +292,7 @@ class FrontierGrammar:
             parts.append(body)
         if any(
             a.head not in reading.roots
+            and not (a.label == "punct" and a.rule == "series")
             and a.label not in {"case", "amod", "nmod", "nummod", "compound", "flat", "conj", "cc"}
             for a in reading.arcs
         ):

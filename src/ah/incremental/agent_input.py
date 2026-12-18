@@ -70,7 +70,10 @@ def build_input(memory, turn, text, steps, responses):
             if len(payload["active_sources"]) < 6 and entry not in payload["active_sources"]:
                 payload["active_sources"].append(entry)
         for hit in result.matches:
-            if hit.support in live:
+            if hit.support in live and all(
+                r["source"]["support"] in live for r in hit.relations
+                if isinstance(r.get("source"),dict) and "support" in r["source"]
+            ):
                 payload["memory_results"].append(
                     {
                         "source": hit.evidence,
