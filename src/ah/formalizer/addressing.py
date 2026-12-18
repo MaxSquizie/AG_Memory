@@ -1,0 +1,50 @@
+import hashlib
+import struct
+
+_NULL = 0
+_BOOL = 1
+_INT = 2
+_FLOAT = 3
+_STR = 4
+_SEQ = 5
+_MAP = 6
+
+
+def _encode(value, out):
+    if value is None:
+        out.append(bytes((_NULL,)) + b'\0\0\0\0')
+    elif isinstance(value, bool):
+        out.append(bytes((_BOOL,)) + b'\0\0\0\1' + bytes((1 if value else 0,)))
+    elif isinstance(value, int):
+        out.append(bytes((_INT,)) + (8).to_bytes(4, 'big') + struct.pack('>q', value))
+    elif isinstance(value, float):
+        out.append(bytes((_FLOAT,)) + (8).to_bytes(4, 'big') + struct.pack('>d', value))
+    elif isinstance(value, str):
+        blob = value.encode('utf-8')
+        out.append(bytes((_STR,)) + len(blob).to_bytes(4, 'big') + blob)
+    elif isinstance(value, (list, tuple)):
+        out.append(bytes((_SEQ,)) + len(value).to_bytes(4, 'big'))
+        for item in value:
+            _encode(item, out)
+    elif isinstance(value, dict):
+        out.append(bytes((_MAP,)) + len(value).to_bytes(4, 'big'))
+        for key in sorted(value):
+            _encode(key, out)
+            _encode(value[key], out)
+    else:
+        raise TypeError('ADDRESSING_TYPE:' + type(value).__name__)
+
+
+def canonical(*fields):
+    out = []
+    for field in fields:
+        _encode(field, out)
+    return b''.join(out)
+
+
+def canonical_hash(*fields):
+    return hashlib.sha256(canonical(*fields)).hexdigest()
+
+
+def observation_id(source_id, start, end):
+    return 'observation:' + canonical_hash(source_id, start, end)

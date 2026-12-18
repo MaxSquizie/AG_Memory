@@ -197,9 +197,11 @@
 
 <a name="p04-1"></a>
 
-**P04.1. Адреса наблюдений**
+**P04.1. Адреса наблюдений ✅ Выполнено**
 
 До закрытия фрагмента использовать временный адрес. После закрытия закрепить источник, редакцию и точные границы. Изменение диапазона создаёт другое наблюдение.
+
+`src/ah/formalizer/addressing.py` — `observation_id(source_id, start, end)` над канонической length-prefixed сериализацией; все места вывода адреса (`v7_pipeline.py`, `ir_compiler.py`, `documents/pipeline.py`) переведены на неё. `tests/test_formalizer_addressing.py`.
 
 <a name="p04-2"></a>
 

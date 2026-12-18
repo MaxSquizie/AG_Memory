@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass,field
 from uuid import uuid4
+from .addressing import observation_id as _observation_id
 from .canonical_ledger import digest
 from .native_frontend import run_native
 from .native_plan import build_plan
@@ -99,7 +100,7 @@ def _observation(text,*,version,observation_id=None,raw_input=None,context_facts
     if raw.get('source_id') is not None:
         raw.setdefault('revision',revision)
         # Source revision identifies an interpretation input, not the observation.
-        oid='observation:'+digest([raw['source_id'],raw['range']])
+        oid=_observation_id(raw['source_id'],raw['range'][0],raw['range'][1])
         if observation_id and observation_id!=oid: raise ValueError('OBSERVATION_ID_MISMATCH')
     else: oid=observation_id or 'observation:'+uuid4().hex
     raw.update(observation_id=oid,interpretation_version=version,context_facts=list(context_facts or raw.get('context_facts',())))

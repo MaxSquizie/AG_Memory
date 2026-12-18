@@ -1,6 +1,7 @@
 from .grammar import QUESTIONS
 from dataclasses import asdict, dataclass
 
+from ah.formalizer.addressing import observation_id as _observation_id
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import MorphProvider
 from ah.formalizer.selection_protocol import ProtocolError, load_decision_schema
@@ -374,7 +375,7 @@ def commit_frontier(
     release.validate_store(store._store)
     from .templates import resolve_senses
 
-    oid = "observation:" + digest([source, [start, end]])
+    oid = _observation_id(source, start, end)
     frozen = binding.input_snapshot(oid, version)
     if not frozen and version > 1:
         frozen = binding.input_snapshot(oid, version - 1)
@@ -394,7 +395,7 @@ def commit_frontier(
     if version != 1:
         if not trigger or not references or version < 2:
             raise ValueError("DECLARED_TRIGGER_REQUIRED")
-        oid = "observation:" + digest([source, [start, end]])
+        oid = _observation_id(source, start, end)
         previous = binding.input_snapshot(oid, version - 1)
         if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
             raise ValueError("SOURCE_CHANGED")
@@ -636,7 +637,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
     parent, left, right = recovery.antecedent
-    oid = "observation:" + digest([parent, [left, right]])
+    oid = _observation_id(parent, left, right)
     ledger = store.ledger
     live = ledger.paths()
     grounds = [
