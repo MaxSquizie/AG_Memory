@@ -285,12 +285,11 @@ def nested(prefix, parse, choose, regions):
             slot, options = {
                 "LINK": (
                     "clause",
-                    ("AND", "BEFORE", "AFTER", "DURING", "CAUSE", "EXPLANATION"),
+                    ("AND", "BEFORE", "AFTER", "DURING"),
                 ),
                 "TEMPORAL": (
                     "temporal",
-                    ("BEFORE", "AFTER", "DURING", "CONDITION")
-                    + (("indirect_question",) if conj(i, "когда") else ()),
+                    ("BEFORE", "AFTER", "DURING", "CONDITION"),
                 ),
                 "MIXED": (
                     "scope",

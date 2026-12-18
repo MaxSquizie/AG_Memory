@@ -23,6 +23,8 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
     if not (offset <= span[0] < span[1] <= context[1]) or not options or not grounds:
         raise ValueError("INVALID_PROBE_SITE")
     probe = Probe(source, span, question, tuple(options), (), slot, context, tuple(grounds))
+    if len(set(options)) != len(options):
+        return replace(probe,responses=("?",),effect="uncertain"), "?"
     lines = [
         text,
         question,

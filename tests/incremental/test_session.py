@@ -329,3 +329,45 @@ def test_coordination_is_not_causality(session):
     driver.process("Шёл дождь и я промок", Turn("a", *actors))
     step = driver.process("Почему я промок?", Turn("b", *actors))[-1]
     assert not driver.memory.outcomes[step.decision.source].matches
+
+
+@pytest.mark.parametrize("answer", ["1","2","0","?"])
+def test_coordination_has_only_tentative_explanations(session,answer):
+    reopen, actors = session
+    d = reopen()
+    tag = d.process("Шёл дождь и я промок",Turn("a",*actors))[-1].decision.source
+    d = reopen()
+    class Choices(Select):
+        def select_probe(self,text,p):
+            if p.slot=="causal_hypothesis":
+                return answer
+            return super().select_probe(text,p)
+    d.selector=Choices()
+    def why(source):
+        key=d.process("Почему я промок?",Turn(source,*actors))[-1].decision.source
+        return d.memory.outcomes[key]
+    before=d.memory.store.ledger.f_visible()
+    result=why("b")
+    assert not result.matches and not result.proof
+    assert bool(result.hypotheses)==(answer=="1")
+    assert before==d.memory.store.ledger.f_visible()
+    if answer=="1":
+        h=result.hypotheses[0]
+        assert h["source"]["text"]=="Шёл дождь" and h["status"]=="HYPOTHESIS"
+    log=d.memory.conversation
+    log.withdraw(d,tag,actors[0],log.preview(tag,actors[0]))
+    assert not why("c").hypotheses
+
+
+@pytest.mark.parametrize("statement",["Поскольку шёл дождь, я промок","Шёл дождь, так что я промок","Я промок, поскольку шёл дождь"])
+def test_relation_after_reopen(session,statement):
+    reopen, actors=session
+    d=reopen()
+    d.process("Шёл дождь и я промок",Turn("x",*actors))
+    d.process(statement,Turn("y",*actors))
+    d=reopen()
+    q=d.process("Почему я промок?",Turn("z",*actors))[-1]
+    result=d.memory.outcomes[q.decision.source]
+    assert not result.hypotheses
+    assert [m.answer[0][1].lower() for m in result.matches]==["шёл дождь"]
+    assert result.matches[0].relations[0]["kind"]=="CAUSE"

@@ -539,7 +539,7 @@ class IncrementalWindow(QMainWindow):
                     values = dict.fromkeys(", ".join(a[1] for a in hit.answer) or hit.evidence for hit in hits)
                     return "АГент · " + " / ".join(values)
                 if item.hypotheses:
-                    reasons_found = dict.fromkeys(h["source"]["text"] for h in item.hypotheses)
+                    reasons_found = dict.fromkeys(h["source"].get("clause",h["source"]["text"]) for h in item.hypotheses)
                     return "АГент · " + " / ".join("Возможно, потому что " + r for r in reasons_found)
             return "АГент · В памяти нет подтверждённого ответа. Вопрос оставлен открытым."
         if not d.admissible:

@@ -10,15 +10,24 @@ from ah.russian_grammar.valency import _required
 
 CONTRAST = (ADDITIVE - {"и"}) | {"однако", "зато"}
 COORDINATORS = ADDITIVE | ALTERNATIVE | CONTRAST | {"да", "ни"}
-QUESTIONS = {"где": ActantRole.LOCATION, "когда": ActantRole.TIME,
-             "почему": ActantRole.CAUSE, "зачем": ActantRole.PURPOSE,
-             "как": ActantRole.HOW_TO, "откуда": ActantRole.SOURCE,
-             "сколько": ActantRole.AMOUNT}
+QUESTIONS = {
+    "где": ActantRole.LOCATION,
+    "когда": ActantRole.TIME,
+    "почему": ActantRole.CAUSE,
+    "зачем": ActantRole.PURPOSE,
+    "как": ActantRole.HOW_TO,
+    "откуда": ActantRole.SOURCE,
+    "сколько": ActantRole.AMOUNT,
+}
 
 
 def universal(f):
-    return not f.correction and f.pos == "ADJF" and SCOPES.get(f.lemma) == "universal" and (f.lemma != "весь" or f.number == "plur") and (
-        f.lemma != "весь" or f.number == "plur")
+    return (
+        not f.correction
+        and f.pos == "ADJF"
+        and SCOPES.get(f.lemma) == "universal"
+        and (f.lemma != "весь" or f.number == "plur")
+    )
 
 
 def required_object(f):
@@ -33,29 +42,39 @@ def adjunct_role(f):
 
 def small_count(f):
     kind, n = numerals().get(f.lemma, (None, None))
-    return kind in {"sesqui","both"} or (kind == "cardinal" and 2 <= n <= 4)
+    return kind in {"sesqui", "both"} or (kind == "cardinal" and 2 <= n <= 4)
 
 
 def numeral_pair(first, second):
-    (a,x),(b,y) = (numerals().get(f.lemma, (None,None)) for f in (first,second))
+    (a, x), (b, y) = (numerals().get(f.lemma, (None, None)) for f in (first, second))
     return a == b == "cardinal" and (
-        (20 <= x < 100 and x % 10 == 0 and 0 < y < 10) or
-        (100 <= x < 1000 and x % 100 == 0 and 0 < y < 100))
+        (20 <= x < 100 and x % 10 == 0 and 0 < y < 10)
+        or (100 <= x < 1000 and x % 100 == 0 and 0 < y < 100)
+    )
 
 
 @cache
 def governors(kind):
     name = "quotation_governors.txt" if kind == "QUOTE" else "content-governors.txt"
-    return frozenset(files("ah.russian_grammar").joinpath("lexicon",name).read_text(encoding="utf8").splitlines())
+    return frozenset(
+        files("ah.russian_grammar")
+        .joinpath("lexicon", name)
+        .read_text(encoding="utf8")
+        .splitlines()
+    )
 
 
 def controllers_for(forms, head, candidates, subjects):
     frame = FRAMES.get(forms[head].lemma)
-    if not frame or frame.control not in {"subject","recipient"}:
+    if not frame or frame.control not in {"subject", "recipient"}:
         return candidates
     if frame.control == "subject":
         return [i for i in candidates if i in subjects]
-    return [i for i in candidates if i not in subjects and forms[i].case in frame.recipient_cases]
+    return [
+        i
+        for i in candidates
+        if i not in subjects and forms[i].case in frame.recipient_cases
+    ]
 
 
 def modality(forms, head, verb, choose, embedded=False):
@@ -64,7 +83,19 @@ def modality(forms, head, verb, choose, embedded=False):
         return "PHASE"
     if embedded or (frame and frame.scope == "embedded" and frame.control != "open"):
         return "OTHER_DEPENDENT_ACTION"
-    options = ("POSSIBLE", "NECESSARY", "INTENTION", "PHASE", "OTHER_DEPENDENT_ACTION", "DESIRE")
-    choice = choose(min(head,verb), max(head,verb), "modality",
-                    "What does the finite verb express about the infinitive?", options)
+    options = (
+        "POSSIBLE",
+        "NECESSARY",
+        "INTENTION",
+        "PHASE",
+        "OTHER_DEPENDENT_ACTION",
+        "DESIRE",
+    )
+    choice = choose(
+        min(head, verb),
+        max(head, verb),
+        "modality",
+        "What does the finite verb express about the infinitive?",
+        options,
+    )
     return options[choice] if choice is not None else None

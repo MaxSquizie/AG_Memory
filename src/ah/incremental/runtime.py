@@ -203,7 +203,7 @@ class MemorySession:
                         result.matches = lookup(
                             self, d.query, set(result.active), tense, references, result.candidates
                         )
-            if result.candidates and not result.matches:
+            if result.candidates and not result.matches and not result.proof:
                 from .event_links import propose
                 propose(result, driver.selector, d.query)
                 with self.store._journal.atomic(), self.store._store._lock:

@@ -1,5 +1,5 @@
 from ah.formalizer.canonical_ledger import digest
-from .probes import ask
+from .semantic_choices import resolve
 
 
 def links_for(step, text, tag, ledger):
@@ -21,13 +21,17 @@ def links_for(step, text, tag, ledger):
             continue
         uid = support["conclusion_ref"]
         node = ledger.data["nodes"][uid]
-        if node.get("function_id") or not node.get("polarity", True) or node.get("proposition", {}).get("modality"):
+        if (
+            node.get("function_id")
+            or not node.get("polarity", True)
+            or node.get("proposition", {}).get("modality")
+        ):
             continue
         endpoints[node.get("source_ref")] = (uid, sid)
 
     def endpoint(root):
         token = tokens[root]
-        pair = endpoints.get(f"tok:{token.start-offset}:{token.end-offset}")
+        pair = endpoints.get(f"tok:{token.start - offset}:{token.end - offset}")
         if not pair:
             return
         ids = {root}
@@ -36,7 +40,16 @@ def links_for(step, text, tag, ledger):
         if max(ids) - min(ids) + 1 != len(ids):
             return
         a, b = tokens[min(ids)].start, tokens[max(ids)].end
-        return dict(uid=pair[0], support=pair[1], span=[a,b], text=text[a:b])
+        surface = text[a:b]
+        first = reading.morphology[min(ids)]
+        if (
+            first.pos in {"VERB", "NPRO", "ADVB"}
+            and not tokens[min(ids)].surface.isupper()
+        ):
+            surface = surface[:1].lower() + surface[1:]
+        return dict(
+            uid=pair[0], support=pair[1], span=[a, b], text=text[a:b], clause=surface
+        )
 
     edges = []
 
@@ -46,8 +59,14 @@ def links_for(step, text, tag, ledger):
             return
         if kind == "COORDINATION" and not (start["span"][1] <= end["span"][0]):
             return
-        edge = dict(kind=kind, source=start, target=end, tag=list(tag),
-                    scope=step.discourse_scope, anchors=list(anchors))
+        edge = dict(
+            kind=kind,
+            source=start,
+            target=end,
+            tag=list(tag),
+            scope=step.discourse_scope,
+            anchors=list(anchors),
+        )
         edges.append(dict(edge, id=digest(edge)))
 
     def visit(tree):
@@ -66,7 +85,7 @@ def links_for(step, text, tag, ledger):
     if scope.tree:
         visit(scope.tree)
     elif scope.operator == "AND":
-        for a,b in zip(reading.roots, reading.roots[1:]):
+        for a, b in zip(reading.roots, reading.roots[1:]):
             add("COORDINATION", a, b, scope.markers)
     return edges
 
@@ -86,15 +105,29 @@ def propose(outcome, selector, question):
         a, b = edge["source"]["text"], edge["target"]["text"]
         text = a + "\n" + b
         try:
-            probe, answer = ask(
-                selector, edge["tag"][0], (0, len(text)), text,
-                "Can the first event plausibly explain the second? Mere co-occurrence is insufficient. Use ? when uncertain.",
-                ("Plausible cause", "Unrelated or incompatible"), slot="causal_hypothesis",
-                grounds=("coordination", edge["id"], question.turn.source),
+            result = resolve(
+                "causal_hypothesis",
+                selector,
+                edge["tag"][0],
+                (0, len(text)),
+                text,
+                (
+                    ("possible", "Plausible cause"),
+                    ("reject", "Unrelated or incompatible"),
+                ),
+                ("coordination", edge["id"], question.turn.source),
             )
+            probe = result.probe
         except (ValueError, RuntimeError, OSError, LookupError, TypeError):
             continue
         outcome.probes.append(probe)
-        if answer == "1":
-            outcome.hypotheses.append(dict(edge, kind="CAUSE", status="HYPOTHESIS",
-                                           basis=edge["id"], probe=probe.effect))
+        if result.candidate == "possible":
+            outcome.hypotheses.append(
+                dict(
+                    edge,
+                    kind="CAUSE",
+                    status=result.status,
+                    basis=edge["id"],
+                    probe=probe.effect,
+                )
+            )

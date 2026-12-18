@@ -70,12 +70,17 @@ class ModelSession:
         self.structured = True
 
     def select_probe(self, text, probe):
+        from .semantic_choices import CONTRACTS
+        families = [key for key, spec in CONTRACTS.items() if probe.slot in spec.sites]
+        if probe.grounds and probe.grounds[0] in families:
+            families = [probe.grounds[0]]
         return self.select_options(
             text,
             probe.question,
             probe.options,
             site={
                 "slot": probe.slot,
+                "candidate_families": families,
                 "context_span": probe.context,
                 "target_span": probe.span,
                 "grounds": probe.grounds,
