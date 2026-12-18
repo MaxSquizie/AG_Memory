@@ -135,30 +135,17 @@ def compose(prefix, narrow=None, choose=None):
     else:
         start = 0
     operator = "AND"
-    if marker(domains[0], "если", "CONJ"):
-        operator = "IMPLIES"
-        forms[0] = marker(domains[0], "если", "CONJ")
-        start = 1
-        separators = [i for i, t in enumerate(prefix.tokens) if t.surface == ","]
-        if len(separators) != 1:
-            return None
-        (index,) = separators
-        if len(domains[index]) != 1:
-            return None
-        forms[index] = domains[index][0]
-        markers = (0,)
-    else:
-        links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in ({"и"} | ALTERNATIVE) and not f.correction]
-        if len({v.lemma for _,v in links})>1:
-            return None
-        if links and links[0][1].lemma!="и":
-            operator="OR"
-        separators=[i for i,_ in links]
-        if not separators and binder is None:
-            return None
-        markers = tuple(separators)
-        for i,f in links:
-            forms[i]=f
+    links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in ({"и"} | ALTERNATIVE) and not f.correction]
+    if len({v.lemma for _,v in links})>1:
+        return None
+    if links and links[0][1].lemma!="и":
+        operator="OR"
+    separators=[i for i,_ in links]
+    if not separators and binder is None:
+        return None
+    markers = tuple(separators)
+    for i,f in links:
+        forms[i]=f
     roots = []
     arcs = []
     for stop in [*separators, len(domains)]:

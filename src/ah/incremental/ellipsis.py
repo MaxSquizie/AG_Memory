@@ -52,7 +52,8 @@ def recover(prefix, decision, turn, text, history, selector):
             if d.scope or tokens[-1].surface.lower() == "тоже":
                 uncertain.append(label)
                 continue
-            if sorted(a.label for a in d.reading.arcs) != ["nsubj", "obj"]:
+            pattern = sorted(a.label for a in d.reading.arcs if a.head == root)
+            if "nsubj" not in pattern or "neg" in pattern or len(pattern) < 2:
                 continue
             local = PrefixPairs()
             offset = 0
@@ -75,14 +76,11 @@ def recover(prefix, decision, turn, text, history, selector):
             if not parsed:
                 continue
             forms, arcs, head = parsed
-            if {(a.label, a.dependent) for a in arcs if a.head == head} != {
-                ("nsubj", 0),
-                ("obj", len(pieces) - 1),
-            } or any(
-                a.label != "amod" or a.head != len(pieces) - 1
-                for a in arcs
-                if a.head != head
-            ):
+            if sorted(a.label for a in arcs if a.head == head) != pattern:
+                continue
+            if not any(a.head == head and a.label == "nsubj" and a.dependent == 0 for a in arcs):
+                continue
+            if any(a.label not in {"nsubj", "obj", "amod", "nmod", "nummod", "compound", "flat"} for a in arcs):
                 continue
             reading = Reading(tuple(forms.values()), arcs, (head,), ())
             candidates.append(

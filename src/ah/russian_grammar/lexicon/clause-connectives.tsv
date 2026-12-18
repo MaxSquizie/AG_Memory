@@ -8,7 +8,7 @@
 где	advcl	*
 да и	conj	*
 дабы	advcl	*
-если	advcl	*
+если	advcl	*	condition
 и	conj	*
 и также	conj	*
 или	conj	*
@@ -19,8 +19,8 @@
 как	ccomp	наблюдать
 как	ccomp	смотреть
 как	ccomp	то
-как только	advcl	*
-когда	advcl	*
+как только	advcl	*	temporal
+когда	advcl	*	temporal
 коль скоро	advcl	*
 либо	conj	*
 ни	conj	*
@@ -28,9 +28,9 @@
 но и	conj	*
 но также	conj	*
 однако	conj	*
-пока	advcl	*
-поскольку	advcl	*
-потому что	advcl	*
+пока	advcl	*	temporal
+поскольку	advcl	*	cause
+потому что	advcl	*	cause
 потому что	ccomp	подать
 почему	advcl	*
 поэтому	advcl	*
@@ -39,15 +39,15 @@
 словно	advcl	*
 так	conj	*
 так и	conj	*
-так как	advcl	*
-так что	advcl	*
+так как	advcl	*	cause
+так что	advcl	*	result
 также	conj	*
 тем	advcl	*
 тем	ccomp	писать
 то	conj	*
 только	conj	*
 хоть	advcl	*
-хотя	advcl	*
+хотя	advcl	*	concession
 хотя	conj	*
 чем	advcl	*
 что	advcl	*

@@ -15,11 +15,20 @@ def _key(word):
 
 
 @cache
+def _annotations():
+    table = files(__package__).joinpath('lexicon', 'clause-connectives.tsv')
+    return tuple(tuple(row.split('\t')) for row in table.read_text(encoding='utf-8').splitlines())
+
+
+@cache
+def _functions():
+    return {(r[0], r[1]): r[3] for r in _annotations() if len(r) == 4}
+
+
+@cache
 def _connectives():
     forms = defaultdict(lambda: defaultdict(set))
-    table = files(__package__).joinpath('lexicon', 'clause-connectives.tsv')
-    for row in table.read_text(encoding='utf-8').splitlines():
-        form, relation, governor = row.split('\t')
+    for form, relation, governor, *_ in _annotations():
         forms[tuple(form.split())][relation].add(governor)
     forms[('что',)]['ccomp'].add('знать')
     forms[('даже', 'если')]['advcl'].add('*')
@@ -80,9 +89,12 @@ def _boundaries(words):
                 yield Boundary(start, index, end, ' '.join(phrase), relation, frozenset(governors))
 
 
-def causal_boundaries(tokens):
+def typed_boundaries(tokens):
     words = tuple(_key(token.surface) for token in tokens)
-    return tuple(b for b in _boundaries(words) if _scope(b) == 'cause')
+    for boundary in _boundaries(words):
+        kind = _scope(boundary)
+        if kind in ('cause', 'result', 'condition'):
+            yield boundary, kind
 
 
 def _shift(link, offset):
@@ -108,16 +120,13 @@ def _scope(boundary):
     if boundary.relation == 'ccomp':
         return 'embedded'
     if boundary.relation == 'advcl':
-        if boundary.form in ('потому что', 'так как'):
-            return 'cause'
+        kind = _functions().get((boundary.form, boundary.relation))
+        if kind:
+            return kind
         if boundary.form == 'даже если':
             return 'concessive_condition'
-        if boundary.form == 'если':
-            return 'condition'
-        if boundary.form in ('хотя', 'несмотря на то что'):
+        if boundary.form == 'несмотря на то что':
             return 'concession'
-        if boundary.form in ('когда', 'как только', 'пока'):
-            return 'temporal'
         return 'adverbial'
     return 'alternative' if boundary.form in ('или', 'либо') else None
 

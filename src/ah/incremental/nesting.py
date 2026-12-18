@@ -41,52 +41,50 @@ def nested(prefix, parse, choose, regions):
                 stops.append(i)
         if stack:
             return
-        if lo == 0 and hi == len(tokens):
-            from ah.russian_grammar.clauses import causal_boundaries
+        from ah.russian_grammar.clauses import typed_boundaries
 
-            links = causal_boundaries(tokens)
-            if len(links) == 1:
-                link = links[0]
-                if link.start and (not stops or (stops == [link.start] and link.start < link.marker)):
-                    effect = lo, link.start
-                    reason = link.stop, hi
-                elif link.marker == 0 and len(stops) == 1 and tokens[stops[0]].surface == ",":
-                    effect = stops[0] + 1, hi
-                    reason = link.stop, stops[0]
-                else:
+        for link, kind in typed_boundaries(tokens[lo:hi]):
+            start, mid, stop = lo + link.start, lo + link.marker, lo + link.stop
+            if mid == lo:
+                if kind == "result" or not stops or tokens[stops[0]].surface != ",":
                     return
-                anchors = tuple(range(link.marker, link.stop))
-                for i in (*stops, *anchors):
-                    form = next((f for f in domains[i] if not f.correction and
-                                 (i in stops or f.pos in {"ADVB", "CONJ"})), None)
-                    if form is None:
+                cut = stops[0]
+                main = cut + 1
+                if kind == "condition" and main < hi and tokens[main].surface.casefold() == "то":
+                    particle = next((v for v in domains[main] if v.pos in {"PRCL", "CONJ"}), None)
+                    if not particle:
                         return
-                    forms[i] = form
-                result = join("CAUSAL", link.marker, *effect, *reason)
-                if result and all(c.operator == "ATOM" for c in result.children):
-                    return Branch("CAUSAL", anchors, result.children)
-                return
-        if conj(lo, "если") and stops:
-            mid = stops[0]
-            start = mid + 1
-            if start < hi and tokens[start].surface.casefold() == "то":
-                particle = next((v for v in domains[start] if v.pos in {"PRCL", "CONJ"}), None)
-                if not particle:
+                    forms[main] = particle
+                    main += 1
+                principal, subordinate = (main, hi), (stop, cut)
+                forms[cut] = domains[cut][0]
+            elif not stops or (stops[0] == start and start < mid):
+                if not any(lo <= h < start for h in heads):
+                    continue
+                principal, subordinate = (lo, start), (stop, hi)
+                if start < mid:
+                    forms[start] = domains[start][0]
+            else:
+                continue
+            anchors = tuple(range(mid, stop))
+            for i in anchors:
+                form = next((f for f in domains[i] if not f.correction and
+                             f.pos in {"ADVB", "CONJ", "PRCL"}), None)
+                if form is None:
                     return
-                forms[start] = particle
-                start += 1
-            forms[lo] = conj(lo, "если")
-            forms[mid] = domains[mid][0]
-            return join("IMPLIES", lo, lo + 1, mid, start, hi)
+                forms[i] = form
+            operands = (principal, subordinate) if kind == "cause" else (subordinate, principal)
+            operator = "IMPLIES" if kind == "condition" else "CAUSAL"
+            branch = join(operator, mid, *operands[0], *operands[1])
+            if not branch:
+                return
+            return Branch(operator, anchors, branch.children)
         if stops:
             mid = stops[0]
             right = mid + 1
             if right >= hi:
                 return
             forms[mid] = domains[mid][0]
-            if conj(right, "если"):
-                forms[right] = conj(right, "если")
-                return join("IMPLIES", right, right + 1, hi, lo, mid)
             if any(f.lemma == "который" and f.pos == "ADJF" for f in domains[right]):
                 hosts = tuple(
                     i
@@ -223,8 +221,10 @@ def nested(prefix, parse, choose, regions):
         if not part:
             return
         assigned, edges, root = part
-        if not any(a.label == "nsubj" for a in edges):
-            return
+        if not any(a.label in {"nsubj", "nsubj:pass"} for a in edges):
+            verb = assigned[root]
+            if "Impe" not in verb.grammemes and not (verb.number == "sing" and verb.person in {"1per", "2per"}):
+                return
         if n in binders:
             from ah.russian_grammar.rules import attribute_agrees
 
@@ -309,6 +309,9 @@ def nested(prefix, parse, choose, regions):
                     return Branch("AND", right.anchors, (inner, right.children[1]))
                 return
             op = "OR" if op == "MIXED" else options[answer]
+        if op == "CONDITION":
+            op = "IMPLIES"
+            left, right = right, left
         regions.append(Region(op, node.anchors, i, evidence=(left.root, right.root)))
         if op not in {
             "AND",
