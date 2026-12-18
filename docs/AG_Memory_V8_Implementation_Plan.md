@@ -165,9 +165,11 @@
 
 <a name="p03-3"></a>
 
-**P03.3. Повторная передача**
+**P03.3. Повторная передача ✅ Выполнено**
 
 Сверять номер и содержимое порции до чтения. Дождаться пропущенной порции, совпавшую пропустить. Изменение принятого текста требует новой редакции.
+
+`src/ah/incremental/portions.py` — `PortionStream.feed(ordinal, content, revision)` / `finish()`. `tests/incremental/test_portions.py`.
 
 <a name="p03-4"></a>
 
