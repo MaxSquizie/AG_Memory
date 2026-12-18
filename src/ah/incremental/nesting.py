@@ -39,6 +39,31 @@ def nested(prefix, parse, choose, regions):
                 stops.append(i)
         if stack:
             return
+        if lo == 0 and hi == len(tokens):
+            from ah.russian_grammar.clauses import causal_boundaries
+
+            links = causal_boundaries(tokens)
+            if len(links) == 1:
+                link = links[0]
+                if link.start and (not stops or (stops == [link.start] and link.start < link.marker)):
+                    effect = lo, link.start
+                    reason = link.stop, hi
+                elif link.marker == 0 and len(stops) == 1 and tokens[stops[0]].surface == ",":
+                    effect = stops[0] + 1, hi
+                    reason = link.stop, stops[0]
+                else:
+                    return
+                anchors = tuple(range(link.marker, link.stop))
+                for i in (*stops, *anchors):
+                    form = next((f for f in domains[i] if not f.correction and
+                                 (i in stops or f.pos in {"ADVB", "CONJ"})), None)
+                    if form is None:
+                        return
+                    forms[i] = form
+                result = join("CAUSAL", link.marker, *effect, *reason)
+                if result and all(c.operator == "ATOM" for c in result.children):
+                    return Branch("CAUSAL", anchors, result.children)
+                return
         if conj(lo, "если") and stops:
             mid = stops[0]
             start = mid + 1
@@ -287,6 +312,7 @@ def nested(prefix, parse, choose, regions):
             "AND",
             "OR",
             "IMPLIES",
+            "CAUSAL",
             "BEFORE",
             "AFTER",
             "DURING",

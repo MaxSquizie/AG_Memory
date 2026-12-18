@@ -80,6 +80,11 @@ def _boundaries(words):
                 yield Boundary(start, index, end, ' '.join(phrase), relation, frozenset(governors))
 
 
+def causal_boundaries(tokens):
+    words = tuple(_key(token.surface) for token in tokens)
+    return tuple(b for b in _boundaries(words) if _scope(b) == 'cause')
+
+
 def _shift(link, offset):
     return replace(link, head=None if link.head is None else link.head + offset,
                    ellipsis_source=None if link.ellipsis_source is None else link.ellipsis_source + offset,

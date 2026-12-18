@@ -320,6 +320,8 @@ class FrontierGrammar:
                         raise ProtocolError("SCOPE_NOT_COVERED")
                     edges.append(TEdge("ATTITUDE", parent, child, "OBJECT"))
                     return parent
+                if tree.operator == "CAUSAL":
+                    return operator("AND", tree.anchors, children)
                 return operator(tree.operator, tree.anchors, children)
 
             body = emit(scope.tree)

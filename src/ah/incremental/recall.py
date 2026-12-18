@@ -72,20 +72,52 @@ def response_form(role, mention):
     )
 
 
+def causal_answer(snapshot, node, live):
+    evidence = snapshot["frontier_evidence"]
+    scope = evidence.get("scope") or {}
+    if scope.get("operator") != "CAUSAL":
+        return
+    effect, reason = scope["tree"]["children"]
+    if effect["operator"] != "ATOM" or reason["operator"] != "ATOM":
+        return
+    tokens = evidence["tokens"]
+    offset = evidence["source"][1]
+
+    def ref(part):
+        _, a, b = tokens[part["root"]]
+        return f"tok:{a - offset}:{b - offset}"
+
+    if node.get("source_ref") != ref(effect):
+        return
+    uid = live.get(ref(reason))
+    if not uid:
+        return
+    indices = reason["anchors"]
+    start = tokens[indices[0]][1] - offset
+    end = tokens[indices[-1]][2] - offset
+    return ("CAUSE", snapshot["text"][start:end], uid)
+
+
 def lookup(session, question, active, tense=None, references=None):
     query = question.query
     ledger = session.store.ledger
     data = ledger.data
-    paths = ledger.paths()
-    found = []
-    for sid in sorted(paths):
+    causes = tuple(role.value for role in query.requested_roles) == ("CAUSE",)
+    live = {}
+    candidates = []
+    for sid in ledger.paths():
         support = data["supports"][sid]
         uid = support["conclusion_ref"]
-        if (
-            uid not in active
-            or support.get("discourse_scope", "default") != question.turn.scope
-        ):
+        if uid not in active or support.get("discourse_scope", "default") != question.turn.scope:
             continue
+        candidates.append(sid)
+        if causes:
+            tag = tuple(support.get("source_tag") or ())
+            live.setdefault(tag, {})[data["nodes"][uid].get("source_ref")] = uid
+    found = []
+    for sid in sorted(candidates):
+        support = data["supports"][sid]
+        uid = support["conclusion_ref"]
         node = data["nodes"][uid]
         if node.get("function_id") or not node.get("polarity", True):
             continue
@@ -138,6 +170,12 @@ def lookup(session, question, active, tense=None, references=None):
             return target in labels and labels[target][1] == a.normalized_hint
 
         if not all(matches(a) for a in query.actants):
+            continue
+        if causes and "CAUSE" not in args:
+            reason = causal_answer(snapshot, node, live[tag])
+            if reason:
+                found.append(Match(uid, sid, tag, question.turn.scope, (reason,), snapshot["text"],
+                                   session.conversation.connections(tag, question.turn.scope, active)))
             continue
         if any(args.get(role.value) not in labels for role in query.requested_roles):
             continue

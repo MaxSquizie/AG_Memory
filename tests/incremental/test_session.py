@@ -297,3 +297,35 @@ def test_universal_requires_matching_argument_and_live_membership(session):
     log = driver.memory.conversation
     log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
     assert not run("after", "Борис играет в теннис?")[1].proof
+
+
+@pytest.mark.parametrize("statement,question,reason", [
+    ("Я промок потому что шёл дождь", "Почему я промок?", "шёл дождь"),
+    ("Я промок, потому что шёл дождь.", "Почему я промок?", "шёл дождь"),
+    ("Анна ушла, так как Иван уснул.", "Почему Анна ушла?", "Иван уснул"),
+    ("Так как Иван уснул, Анна ушла.", "Почему Анна ушла?", "Иван уснул"),
+])
+def test_explicit_cause(session, statement, question, reason):
+    reopen, actors = session
+    driver = reopen()
+
+    def run(source, text, scope="default"):
+        step = driver.process(text, Turn(source, *actors, scope=scope))[-1]
+        return step.decision.source, driver.memory.outcomes[step.decision.source]
+
+    address, result = run("a", statement)
+    assert result.report and result.report.applied, result.error
+    assert [m.answer[0][1] for m in run("b", question)[1].matches] == [reason]
+    assert not run("c", question, "private")[1].matches
+    assert not run("d", "Почему " + reason + "?")[1].matches
+    log = driver.memory.conversation
+    log.withdraw(driver, address, actors[0], log.preview(address, actors[0]))
+    assert not run("e", question)[1].matches
+
+
+def test_coordination_is_not_causality(session):
+    reopen, actors = session
+    driver = reopen()
+    driver.process("Шёл дождь и я промок", Turn("a", *actors))
+    step = driver.process("Почему я промок?", Turn("b", *actors))[-1]
+    assert not driver.memory.outcomes[step.decision.source].matches
