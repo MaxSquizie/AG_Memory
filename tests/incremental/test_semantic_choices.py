@@ -71,3 +71,14 @@ def test_series_has_every_member(text):
     result = Driver(Select()).process(text, Turn("s"))[-1].decision
     assert result.admissible
     assert len([a for a in result.reading.arcs if a.label == "conj"]) == 2
+
+
+def test_reimport_preserves_only_matching_annotations(tmp_path):
+    from scripts.import_russian_clause_connectives import write_entries
+
+    output = tmp_path / "grammar.tsv"
+    output.write_text("x\tadvcl\t*\tcause\ny\tadvcl\t*\tresult\n", encoding="utf-8")
+    rows = [("x", "advcl", "*"), ("x", "ccomp", "z")]
+    for _ in range(2):
+        write_entries(output, rows)
+        assert output.read_text(encoding="utf-8") == "x\tadvcl\t*\tcause\nx\tccomp\tz\n"

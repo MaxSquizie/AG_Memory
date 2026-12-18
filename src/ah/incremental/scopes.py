@@ -1,3 +1,4 @@
+from .grammar import LOGICAL, JOINT
 from .grammar import ALTERNATIVE
 from .grammar import universal
 from dataclasses import dataclass, replace
@@ -135,10 +136,10 @@ def compose(prefix, narrow=None, choose=None):
     else:
         start = 0
     operator = "AND"
-    links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in ({"и"} | ALTERNATIVE) and not f.correction]
-    if len({v.lemma for _,v in links})>1:
+    links=[(i,f) for i,d in enumerate(domains) for f in d if f.pos=="CONJ" and f.lemma in LOGICAL and not f.correction]
+    if len({v.lemma in JOINT for _,v in links})>1:
         return None
-    if links and links[0][1].lemma!="и":
+    if links and links[0][1].lemma in ALTERNATIVE:
         operator="OR"
     separators=[i for i,_ in links]
     if not separators and binder is None:

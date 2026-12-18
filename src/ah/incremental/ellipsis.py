@@ -1,3 +1,4 @@
+from .grammar import CONTRAST
 from dataclasses import dataclass, replace
 
 from ah.russian_grammar.parser import Occurrence
@@ -19,7 +20,7 @@ class Recovery:
 
 def recover(prefix, decision, turn, text, history, selector):
     tokens = prefix.tokens
-    start = int(tokens[0].surface.lower() == "а")
+    start = int(any(f.pos=="CONJ" and f.lemma in CONTRAST and not f.correction for f in prefix.domains[0]))
     if len(tokens) < start + 2:
         return decision
     marked = tokens[start + 1].surface in {"—", "–", "-"}
@@ -49,7 +50,7 @@ def recover(prefix, decision, turn, text, history, selector):
         for root in d.reading.roots:
             verb = step.tokens[root]
             label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
-            if d.scope or tokens[-1].surface.lower() == "тоже":
+            if d.scope or not any(f.pos in {"NOUN","NPRO"} for domain in prefix.domains[rest:] for f in domain):
                 uncertain.append(label)
                 continue
             pattern = sorted(a.label for a in d.reading.arcs if a.head == root)

@@ -148,7 +148,7 @@ class MemorySession:
                      and result.act["function"] == "ASSERTION"
                      and (d.reading and (d.reading.morphology[0].pos == "CONJ" or any(a.label == "advmod" and a.dependent == 0 for a in d.reading.arcs))
                           or (result.previous["source"][0] == turn.source and d.reading
-                              and any(d.reading.morphology[i].tense == "futr" for i in d.reading.roots))))
+                              and any(r.kind in {"conditional_mood", "TEMPORAL"} for r in d.regions))))
         if automatic and turn.function == "AUTO" and discourse:
             from .contextual import decide
             decide(driver.selector, step, text, result)

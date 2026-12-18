@@ -137,6 +137,7 @@ def decide(selector, step, text, outcome):
                 act["function"] = "HYPOTHESIS"
             act["edge"] = {
                 "relation": relation,
+                "status": "HYPOTHESIS",
                 "source": source,
                 "target": dest,
                 "target_span": (left, right),

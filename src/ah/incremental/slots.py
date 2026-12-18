@@ -1,3 +1,5 @@
+from ah.russian_grammar.predication import INSTRUMENTAL_COPULAS
+from ah.russian_grammar.short_participles import _predicative_instrumentals
 from .grammar import adjunct_role, required_object
 from dataclasses import replace
 
@@ -134,7 +136,7 @@ def validate_slots(decision, tokens, text, selector):
                 continue
             options=tuple(r for r in ("SUBJECT","TOOL","MATERIAL","CAUSE") if r not in used
                           and (r!="SUBJECT" or arc.rule!="passive_oblique"))
-        elif arc.head_reading.lemma=="быть" and arc.dependent_reading.case=="ablt" and not any(a.head==arc.dependent and a.label=="case" for a in reading.arcs):
+        elif arc.head_reading.lemma in (_predicative_instrumentals() | INSTRUMENTAL_COPULAS) and arc.dependent_reading.case=="ablt" and not any(a.head==arc.dependent and a.label=="case" for a in reading.arcs):
             options=("STATE",*tuple(r for r in options if r!="STATE"))
         if not options:
             issues.append(

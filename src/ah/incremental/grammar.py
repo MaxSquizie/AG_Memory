@@ -9,6 +9,8 @@ from ah.russian_grammar.numerals import _lexicon as numerals
 from ah.russian_grammar.valency import _required
 
 CONTRAST = (ADDITIVE - {"и"}) | {"однако", "зато"}
+JOINT = ADDITIVE - CONTRAST
+LOGICAL = JOINT | ALTERNATIVE
 COORDINATORS = ADDITIVE | ALTERNATIVE | CONTRAST | {"да", "ни"}
 QUESTIONS = {
     "где": ActantRole.LOCATION,

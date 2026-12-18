@@ -252,7 +252,7 @@ class Conversation:
                 continue
             for fragment in row["fragments"]:
                 edge = fragment["act"].get("edge")
-                if not edge or tuple(fragment["tag"] or ()) not in supports:
+                if not edge or edge.get("status") == "HYPOTHESIS" or tuple(fragment["tag"] or ()) not in supports:
                     continue
                 target = self.entries.get(edge["target"])
                 if not target:

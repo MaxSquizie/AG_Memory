@@ -1,3 +1,4 @@
+from .grammar import LOGICAL, JOINT, CONTRAST, ALTERNATIVE
 from .grammar import governors
 from .grammar import universal
 from dataclasses import dataclass
@@ -74,7 +75,9 @@ def nested(prefix, parse, choose, regions):
                     return
                 forms[i] = form
             operands = (principal, subordinate) if kind == "cause" else (subordinate, principal)
-            operator = "IMPLIES" if kind == "condition" else "CAUSAL"
+            operator = {"condition":"IMPLIES","temporal":"TEMPORAL","cause":"CAUSAL","result":"CAUSAL"}[kind]
+            if kind == "temporal":
+                operands = (principal,subordinate)
             branch = join(operator, mid, *operands[0], *operands[1])
             if not branch:
                 return
@@ -145,18 +148,10 @@ def nested(prefix, parse, choose, regions):
                     end -= 1
                     forms[end] = domains[end][0]
                 return join("QUOTE", mid, lo, mid, right + 1, end)
-            for lemma, operator in (
-                ("и", "AND"),
-                ("или", "OR"),
-                ("либо", "OR"),
-                ("но", "CONTRAST"),
-                ("а", "CONTRAST"),
-                ("когда", "TEMPORAL"),
-                ("пока", "TEMPORAL"),
-                ("чтобы", "PURPOSE"),
-            ):
-                if conj(right, lemma):
-                    forms[right] = conj(right, lemma)
+            for family, operator in ((JOINT,"AND"),(ALTERNATIVE,"OR"),(CONTRAST,"CONTRAST")):
+                matches = [f for f in domains[right] if f.pos=="CONJ" and not f.correction and f.lemma in family]
+                if len(matches)==1:
+                    forms[right] = matches[0]
                     return join(operator, right, lo, mid, right + 1, hi)
             if any(f.pos == "CONJ" for f in domains[right]):
                 return
@@ -164,13 +159,13 @@ def nested(prefix, parse, choose, regions):
         cuts = [
             i
             for i in range(lo + 1, hi - 1)
-            if any(conj(i, m) for m in ("и", "или", "либо"))
+            if any(conj(i, m) for m in LOGICAL)
             and any(lo <= j < i for j in heads)
             and any(i < j < hi for j in heads)
         ]
         if cuts:
             mid = next((i for i in cuts if not conj(i, "и")), cuts[0])
-            forms[mid] = next(conj(mid, m) for m in ("и", "или", "либо") if conj(mid, m))
+            forms[mid] = next(conj(mid, m) for m in sorted(LOGICAL) if conj(mid, m))
             op = "AND" if conj(mid, "и") else "OR"
             if len(cuts) > 1 and any(conj(i, "и") for i in cuts) and op == "OR":
                 op = "MIXED"
@@ -296,7 +291,17 @@ def nested(prefix, parse, choose, regions):
                     ("Conjunction inside disjunction", "Different scope"),
                 ),
             }[op]
-            answer = choose(i, i, slot, "How is the first clause related to the second?", options)
+            def extent(part):
+                if part.operator == "ATOM":
+                    return part.anchors
+                return tuple(j for child in part.children for j in extent(child))
+            first, second = extent(left), extent(right)
+            if not first or not second:
+                return
+            def quote(indices):
+                return " ".join(tokens[j].surface for j in sorted(indices))
+            question = f"How is A related to B? A = {quote(first)}. B = {quote(second)}."
+            answer = choose(i, i, slot, question, options)
             if answer is None:
                 return
             if op == "MIXED" and answer == 1:
@@ -317,6 +322,7 @@ def nested(prefix, parse, choose, regions):
             "OR",
             "IMPLIES",
             "CAUSAL",
+            "CONTRAST",
             "BEFORE",
             "AFTER",
             "DURING",
@@ -340,6 +346,9 @@ def nested(prefix, parse, choose, regions):
                 != 0
             ):
                 return
+        if op == "CONTRAST":
+            regions.append(Region("contrast",node.anchors,left.root,evidence=(left.root,right.root)))
+            op = "AND"
         return Branch(op, node.anchors, (left, right))
 
     resolved = resolve(tree)

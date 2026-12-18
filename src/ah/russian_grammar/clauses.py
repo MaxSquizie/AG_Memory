@@ -93,7 +93,7 @@ def typed_boundaries(tokens):
     words = tuple(_key(token.surface) for token in tokens)
     for boundary in _boundaries(words):
         kind = _scope(boundary)
-        if kind in ('cause', 'result', 'condition'):
+        if kind in ('cause', 'result', 'condition', 'temporal'):
             yield boundary, kind
 
 

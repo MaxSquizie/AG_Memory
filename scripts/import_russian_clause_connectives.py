@@ -40,6 +40,20 @@ def entries(paths, *, nominal=False, preposed=False):
     return sorted(rows)
 
 
+def write_entries(output, rows):
+    annotations = {}
+    if output.exists():
+        for line in output.read_text(encoding="utf-8").splitlines():
+            fields = line.split("\t")
+            if len(fields) == 4:
+                key = tuple(fields[:3])
+                if key in annotations and annotations[key] != fields[3]:
+                    raise ValueError(f"Conflicting annotations for {key}")
+                annotations[key] = fields[3]
+    lines = [row + (annotations[row],) if row in annotations else row for row in rows]
+    output.write_text("".join("\t".join(row) + "\n" for row in lines), encoding="utf-8")
+
+
 if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('corpora', nargs='+', type=Path)
@@ -48,4 +62,4 @@ if __name__ == '__main__':
     mode.add_argument('--nominal', action='store_true')
     mode.add_argument('--preposed', action='store_true')
     args = parser.parse_args()
-    args.output.write_text(''.join('\t'.join(row) + '\n' for row in entries(args.corpora, nominal=args.nominal, preposed=args.preposed)), encoding='utf-8')
+    write_entries(args.output, entries(args.corpora, nominal=args.nominal, preposed=args.preposed))
