@@ -342,6 +342,7 @@ class IncrementalWindow(QMainWindow):
                 item = memory.outcomes[step.decision.source]
                 dependencies.update(tuple(v["tag"]) for v in item.context if not v.get("discourse_only"))
                 dependencies.update(tuple(hit.tag) for hit in item.matches)
+                dependencies.update(tuple(h["tag"]) for h in item.hypotheses)
                 if item.proof:
                     dependencies.update(tuple(memory.store.ledger.data["supports"][sid]["source_tag"]) for sid in item.proof["supports"])
         entry = self.responses[turn.source] = dict(payload=payload, dependencies=sorted(dependencies))
@@ -537,6 +538,9 @@ class IncrementalWindow(QMainWindow):
                 if hits:
                     values = dict.fromkeys(", ".join(a[1] for a in hit.answer) or hit.evidence for hit in hits)
                     return "АГент · " + " / ".join(values)
+                if item.hypotheses:
+                    reasons_found = dict.fromkeys(h["source"]["text"] for h in item.hypotheses)
+                    return "АГент · " + " / ".join("Возможно, потому что " + r for r in reasons_found)
             return "АГент · В памяти нет подтверждённого ответа. Вопрос оставлен открытым."
         if not d.admissible:
             return "Без записи · " + ", ".join(reasons(d))
@@ -696,6 +700,8 @@ class IncrementalWindow(QMainWindow):
                 detail("Возбуждение", f'{tick["address"]} · связей {len(tick["links"])}',tick)
             for receipt in result.reads:
                 detail("Кандидаты",str(len(receipt["rows"])),receipt["rows"])
+            for hypothesis in result.hypotheses:
+                detail("Гипотеза", hypothesis["source"]["text"], hypothesis)
             for hit in result.matches:
                 detail("Найдено",hit.evidence,hit)
             if result.error:

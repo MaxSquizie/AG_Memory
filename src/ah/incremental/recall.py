@@ -72,38 +72,12 @@ def response_form(role, mention):
     )
 
 
-def causal_answer(snapshot, node, live):
-    evidence = snapshot["frontier_evidence"]
-    scope = evidence.get("scope") or {}
-    if scope.get("operator") != "CAUSAL":
-        return
-    effect, reason = scope["tree"]["children"]
-    if effect["operator"] != "ATOM" or reason["operator"] != "ATOM":
-        return
-    tokens = evidence["tokens"]
-    offset = evidence["source"][1]
-
-    def ref(part):
-        _, a, b = tokens[part["root"]]
-        return f"tok:{a - offset}:{b - offset}"
-
-    if node.get("source_ref") != ref(effect):
-        return
-    uid = live.get(ref(reason))
-    if not uid:
-        return
-    indices = reason["anchors"]
-    start = tokens[indices[0]][1] - offset
-    end = tokens[indices[-1]][2] - offset
-    return ("CAUSE", snapshot["text"][start:end], uid)
-
-
-def lookup(session, question, active, tense=None, references=None):
+def lookup(session, question, active, tense=None, references=None, hypotheses=None):
     query = question.query
     ledger = session.store.ledger
     data = ledger.data
     causes = tuple(role.value for role in query.requested_roles) == ("CAUSE",)
-    live = {}
+    live = set()
     candidates = []
     for sid in ledger.paths():
         support = data["supports"][sid]
@@ -112,8 +86,7 @@ def lookup(session, question, active, tense=None, references=None):
             continue
         candidates.append(sid)
         if causes:
-            tag = tuple(support.get("source_tag") or ())
-            live.setdefault(tag, {})[data["nodes"][uid].get("source_ref")] = uid
+            live.add(sid)
     found = []
     for sid in sorted(candidates):
         support = data["supports"][sid]
@@ -172,10 +145,13 @@ def lookup(session, question, active, tense=None, references=None):
         if not all(matches(a) for a in query.actants):
             continue
         if causes and "CAUSE" not in args:
-            reason = causal_answer(snapshot, node, live[tag])
-            if reason:
-                found.append(Match(uid, sid, tag, question.turn.scope, (reason,), snapshot["text"],
-                                   session.conversation.connections(tag, question.turn.scope, active)))
+            from .event_links import evidence_for
+            for edge in evidence_for(session.conversation, tag, uid, live, question.turn.scope):
+                if edge["kind"] == "COORDINATION" and hypotheses is not None:
+                    hypotheses.append(edge)
+                elif edge["kind"] == "CAUSE":
+                    reason = ("CAUSE", edge["source"]["text"], edge["source"]["uid"])
+                    found.append(Match(uid, sid, tag, question.turn.scope, (reason,), snapshot["text"], (edge,)))
             continue
         if any(args.get(role.value) not in labels for role in query.requested_roles):
             continue

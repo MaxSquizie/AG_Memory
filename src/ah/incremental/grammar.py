@@ -17,7 +17,7 @@ QUESTIONS = {"где": ActantRole.LOCATION, "когда": ActantRole.TIME,
 
 
 def universal(f):
-    return not f.correction and f.pos == "ADJF" and SCOPES.get(f.lemma) == "universal" and (
+    return not f.correction and f.pos == "ADJF" and SCOPES.get(f.lemma) == "universal" and (f.lemma != "весь" or f.number == "plur") and (
         f.lemma != "весь" or f.number == "plur")
 
 

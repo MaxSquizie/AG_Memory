@@ -77,6 +77,12 @@ def build_input(memory, turn, text, steps, responses):
                         "answer": [v[1] for v in hit.answer] or True,
                     }
                 )
+        for edge in result.hypotheses:
+            if all(edge[k]["support"] in live for k in ("source", "target")):
+                payload.setdefault("hypotheses", []).append({
+                    "relation": edge["kind"], "possible_cause": edge["source"]["text"],
+                    "effect": edge["target"]["text"], "status": "HYPOTHESIS",
+                })
         if result.proof and set(result.proof["supports"]) <= live:
             payload["memory_results"].append(
                 {"deduction": True, "premises": result.proof["premises"]}

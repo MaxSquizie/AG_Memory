@@ -18,6 +18,8 @@ class Outcome:
     error: str = ""
     replayed: bool = False
     matches: tuple = ()
+    candidates: list = field(default_factory=list)
+    hypotheses: list = field(default_factory=list)
     context: list = field(default_factory=list)
     previous: dict | None = None
     model: str = ""
@@ -199,8 +201,18 @@ class MemorySession:
                     )
                     if not d.query.alternatives:
                         result.matches = lookup(
-                            self, d.query, set(result.active), tense, references
+                            self, d.query, set(result.active), tense, references, result.candidates
                         )
+            if result.candidates and not result.matches:
+                from .event_links import propose
+                propose(result, driver.selector, d.query)
+                with self.store._journal.atomic(), self.store._store._lock:
+                    live = self.store.ledger.paths()
+                    result.hypotheses = [
+                        edge for edge in result.hypotheses
+                        if all(edge[k]["support"] in live for k in ("source", "target"))
+                        and ws.reader.validate_context_receipts(result.reads)["status"] == "CURRENT"
+                    ]
             return
         if not d.admissible or result.act["function"] != "ASSERTION":
             return

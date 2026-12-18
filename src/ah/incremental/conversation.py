@@ -43,9 +43,16 @@ class Conversation:
             )
         }
         self.entries = {}
+        self.links = {}
         for rec in self.journal.scan_unprocessed(payload_kinds={KIND}):
             row = rec["payload"]
-            self.entries[row["turn"]["source"]] = row
+            self.index(row)
+
+    def index(self, row):
+        self.entries[row["turn"]["source"]] = row
+        for f in row["fragments"]:
+            if f["tag"]:
+                self.links[tuple(f["tag"])] = f.get("event_links", [])
 
     def save(self, turn, text, steps, breaks, probes):
         fragments = []
@@ -70,11 +77,15 @@ class Conversation:
                     for option in p.options
                 )
                 domains.append(SupportedDomain(values, key, digest(values)).record())
+            from .event_links import links_for
             fragments.append(
                 dict(
                     source=list(d.source),
                     tag=tag,
                     act=outcome.act,
+                    event_links=links_for(step, text, tag, self.session.store.ledger),
+                    hypotheses=outcome.hypotheses,
+                    implicit_probes=[asdict(p) for p in outcome.probes if p.slot == "causal_hypothesis"],
                     matches=[asdict(m) for m in outcome.matches],
                     dependencies=sorted(outcome.dependencies),
                     query=bool(d.query and outcome.act["function"] == "QUESTION"),
@@ -98,7 +109,7 @@ class Conversation:
             boundary_probes=[asdict(p) for p in probes],
         )
         self.journal.append("resolution_log", entry, run_id=turn.source)
-        self.entries[turn.source] = entry
+        self.index(entry)
 
     def restore(self, driver, source):
         from .driver import Driver
