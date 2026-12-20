@@ -459,6 +459,8 @@ def test_durable_slot_index_keeps_source_and_frame(session):
     record = other.memory.store.read_decision(key)
     lo, hi = record["source"]["span"]
     assert record["text"] == text[lo:hi] == "Мария работает"
+    assert record["version_state"] == record["decision"]["machine_state"] == "COMMITTED"
+    assert record["coverage"]["level"] in {"OPEN_LEXICAL", "FULL_CANONICAL"}
     assert record["source"]["source_tag"] == [report.observation_id, report.version]
     value, = record["decision"]["selected_ids"]
     candidate = record["candidates"][value]

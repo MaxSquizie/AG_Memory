@@ -65,7 +65,7 @@ def select_child(state,release,selector,region,frames,contract,context):
                     {o['candidate_id'] for o in row.get('options',())}<=source_ids)]
         chosen_sources={f.semantic.get('composition_source_ref') for f in frames if f.frame_id in selected_refs}
         for source in source_ids-chosen_sources:
-            state.reject(source,'COMPOSITION_SOURCE','Selected source alternative: '+selected)
+            state.reject(source,'COMPOSITION_SOURCE','Selected source alternative: '+selected, observed_features={"selected": selected})
 
     for cid,domain in domains.items():
         for frame in frames:

@@ -72,7 +72,7 @@ def _state(s, text, *, candidates=(), context=None, window=128, source='referenc
     state.frames = [FrameCandidate('reference:F', 'FLAT', predicate.span,
         (pronoun.span, predicate.span), (pronoun.span,), predicate_token_ref=predicate.token_id,
         argument_token_refs=(pronoun.token_id,), source_range=(0, len(text)),
-        semantic={'proposed_roles': {pronoun.token_id: 'SUBJECT'}})]
+        semantic={'discourse_scope': {'speech_act': 'ASSERTION'}, 'proposed_roles': {pronoun.token_id: 'SUBJECT'}})]
     state.observation = {'text': text, 'observation_id': source,
         'interpretation_version': version, 'request_kind': 'ASSERTION',
         'coreference_context': deepcopy(list(candidates)), 'context_snapshot': deepcopy(context or {})}
@@ -91,6 +91,7 @@ def _candidate(s, alias, *, gender='masc', supports=(), source='declared:anteced
 
 def _resolve(s, state, pronoun, release):
     slots = prepare_references(state, release)
+    structural_seal(state)
     resolve_references(state, slots, KeepAllSelector(), release)
     t4(state, None)
     s.api.update({'coreference.prepare_references', 'coreference.resolve_references',
@@ -296,7 +297,7 @@ def reference_action(s, a, p):
             state.frames.append(FrameCandidate(fid, 'FLAT', predicate.span,
                 (argument.span, predicate.span), (argument.span,), predicate_token_ref=predicate.token_id,
                 argument_token_refs=(argument.token_id,), source_range=(argument.start, predicate.end),
-                semantic={'candidate_specs': {'REFERENCE_FLY': spec}, 'proposition_args': {},
+                semantic={'discourse_scope': {'speech_act': 'ASSERTION'}, 'candidate_specs': {'REFERENCE_FLY': spec}, 'proposition_args': {},
                           'structural_unresolved': False}))
             values = ('A', 'B') if outcome == 'AMBIGUOUS' else ('A',) if outcome == 'RESOLVED' else ()
             if outcome == 'RESOLVED': values = ('REFERENCE_FLY',)

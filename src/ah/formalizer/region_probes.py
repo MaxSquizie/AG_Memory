@@ -50,6 +50,6 @@ def select_generated(state, accepted, selector, release):
         for cid in ids:
             if cid != chosen:
                 removed.add(cid)
-                state.reject(cid, 'REGION_PROBE', 'M: selected compatible alternative '+chosen)
+                state.reject(cid, 'REGION_PROBE', 'M: selected compatible alternative '+chosen, observed_features={"selected": chosen})
         # The common probe retires the resolved offer.
     return [(h, frames) for h, frames in accepted if h.local_id not in removed]

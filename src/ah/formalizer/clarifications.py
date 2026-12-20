@@ -88,7 +88,7 @@ def choose_structures(state, accepted, *, stage, provenance=None):
                     out.append((h, frames))
                 else:
                     state.reject(h.local_id, 'CLARIFICATION', 'explicit speaker selection: ' + selected,
-                                 (provenance or {}).get(h.local_id))
+                                 (provenance or {}).get(h.local_id), observed_features={"selected": selected})
     return out
 
 

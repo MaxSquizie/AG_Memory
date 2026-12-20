@@ -100,6 +100,7 @@ class Conversation:
                     answered=[d.answer[0].turn.source, *d.answer[0].span]
                     if d.answer and tag
                     else None,
+                    parse_issues=[asdict(i) for i in d.issues],
                     issues=[i.subcode or i.code for i in d.issues],
                     probes=[asdict(p) for p in d.probes],
                     domains=domains,

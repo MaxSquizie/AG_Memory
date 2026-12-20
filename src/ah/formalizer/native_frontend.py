@@ -579,7 +579,7 @@ def _propose(state,selector,release):
             offer(state,structure_key,'STRUCTURE',state.text,options)
             state.diag('STRUCTURE_UNRESOLVED','TP alternatives retained');return
         for h,fs in accepted:
-            if h.local_id!=chosen: state.reject(h.local_id,'TP_SELECTION','different validated hypothesis selected: '+chosen,tp_provenance)
+            if h.local_id!=chosen: state.reject(h.local_id,'TP_SELECTION','different validated hypothesis selected: '+chosen,tp_provenance, observed_features={"selected": chosen})
         accepted=[pair for pair in accepted if pair[0].local_id==chosen]
     # A validated proposal replaces overlapping deterministic hypotheses only by
     # recorded discard; unrelated deterministic frames remain.
@@ -594,7 +594,7 @@ def _propose(state,selector,release):
         state.logical_roots=[t for r in state.syntax_trace if r.get('literal_hypothesis')==hid for t in r['operator_forest']]
     for f in list(state.frames):
         if f.predicate_token_ref in anchors:
-            state.reject(f.frame_id,'TP','selected validated TP hypothesis'); state.frames.remove(f)
+            state.reject(f.frame_id,'TP','selected validated TP hypothesis', rule_id='TP_ANCHOR_OVERLAP', observed_features={'anchor': f.predicate_token_ref, 'selected': accepted[0][0].local_id}); state.frames.remove(f)
     state.frames.extend(fs)
 
 
@@ -767,7 +767,7 @@ def _interpret_state(state,text,selector,release,observation,morph,context_reade
                      or option['stage']=='TP' and f.predicate_token_ref in anchors}
             state.frames=[f for f in state.frames if f.frame_id not in removed]+fs
             for other in alternatives-{selected}:
-                state.reject(other,'CLARIFICATION','explicit speaker selection: '+selected,prov)
+                state.reject(other,'CLARIFICATION','explicit speaker selection: '+selected,prov, observed_features={"selected": selected})
             if not fs:
                 state.logical_roots=[t for trace in state.syntax_trace if trace.get('literal_hypothesis')==selected for t in trace['operator_forest']]
             state.clarification_candidates.remove(row)

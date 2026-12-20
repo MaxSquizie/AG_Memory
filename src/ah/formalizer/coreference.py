@@ -201,6 +201,9 @@ def prepare_references(state, release):
                     continue
                 uid=candidate['entity_ref']
                 if not _compatible(mention_features(ev),candidate['features'],policy['hard_features']):
+                    state.reject(uid, "TD", "HARD_FEATURE_CONFLICT", rule_id="CorefPolicy.hard_features",
+                                 observed_features=dict(mention_ref=tid, mention=mention_features(ev),
+                                                        candidate=candidate["features"], fields=policy["hard_features"]))
                     rejected.append({'entity_ref':uid,'reason':'HARD_FEATURE_CONFLICT'}); continue
                 candidates.setdefault(uid,[]).append(candidate)
         elif not contextual_ref and tid not in state.observation.get('deictic_dependencies',{}):

@@ -102,7 +102,8 @@ class AHStoreAdapter(Store):
 
     def read_decision(self, key):
         from .decision_index import read_decision
-        return read_decision(self._journal, key)
+        self._refresh()
+        return read_decision(self._journal, key, self.ledger.data)
 
     def read_global_head(self):
         return self._journal.read_global_head()

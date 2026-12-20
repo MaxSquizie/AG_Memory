@@ -11,4 +11,4 @@ def reject_entity_overlap(state,release,frames):
         if overlap:
             frame.semantic['structural_unresolved']=True
             frame.semantic['structural_rejection']='TEMPORAL_TOKEN_AS_ENTITY'
-            state.reject(frame.frame_id,'TEMPORAL_OWNERSHIP','Released time expression reused as ENTITY: '+str(sorted(overlap)))
+            state.reject(frame.frame_id,'TEMPORAL_OWNERSHIP','Released time expression reused as ENTITY: '+str(sorted(overlap)), rule_id="TEMPORAL_TOKEN_AS_ENTITY", observed_features={"tokens": sorted(overlap)})

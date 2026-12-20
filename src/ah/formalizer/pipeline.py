@@ -815,7 +815,8 @@ def td(state: FormalizationState) -> FormalizationState:
                     candidate_id=f"antecedent:{m.span}", stage="TD",
                     reason=(f"failed the declared agreement filter ({COREF_POLICY['policy_id']}): "
                            f"anaphora '{ev.span}' is {anaphora[0]}/{anaphora[1]}, candidate features {feats}"),
-                    provenance=prov,
+                    provenance=prov, rule_id=COREF_POLICY["policy_id"],
+                    observed_features=dict(mention=ev.token_id, agreement=list(anaphora), candidate=feats),
                 )
                 continue
             evd = [

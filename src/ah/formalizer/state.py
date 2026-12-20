@@ -251,7 +251,7 @@ class LinkedAlternative:
 
 
 @dataclass(frozen=True)
-class RejectionRecord:
+class CandidateRejection:
     """I29/§2.3 [Rev15]: a candidate is never deleted silently — ACTIVE -> REJECTED
     only with a recorded reason (D-trace), the stage that rejected it, and provenance.
     Silent deletion of an alternative is an audit violation."""
@@ -260,6 +260,13 @@ class RejectionRecord:
     stage: str  # the stage whose declared rule rejected the candidate (e.g. TD)
     reason: str  # D-trace: which declared filter/rule fired and why
     provenance: ResourceProvenance = field(default_factory=ResourceProvenance)
+
+
+    rule_id: str = ""
+    observed_features: dict = field(default_factory=dict)
+
+
+RejectionRecord = CandidateRejection
 
 
 @dataclass
@@ -279,6 +286,7 @@ class Decision:
     last_prompt: str | None = None  # rev8: recorded I/O of the bounded selection (replayable)
     raw_response: str | None = None  # rev8: the verified raw response, verbatim
     provenance: ResourceProvenance = field(default_factory=ResourceProvenance)  # Rev16/H6
+    unresolved_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -335,7 +343,7 @@ class FormalizationState:
     reference_candidates: list[ReferenceCandidate] = field(default_factory=list)  # TD [H2]
     linked_alternatives: list[LinkedAlternative] = field(default_factory=list)  # I29
     memory_mentions: tuple[str, ...] = ()  # journal window input (V5 §17.4/H5): declared, versioned
-    machine_state: str = "OPEN"  # InterpretationVersion state
+    machine_state: str = "GENERATING"
     structural_closed: bool = False  # I30 [Rev16]: set after TD+T2; T3/T4 must not add structure
     seal_snapshot_id: str | None = None  # WP1.1/§4.3: identity of the frozen structural snapshot
     structural_hash: str | None = None  # WP1.1/§4.3: deterministic hash of the frozen set (replay)
@@ -364,9 +372,11 @@ class FormalizationState:
     context_reads: list[dict] = field(default_factory=list)
 
     def reject(self, candidate_id: str, stage: str, reason: str,
-               provenance: ResourceProvenance | None = None) -> RejectionRecord:
+               provenance: ResourceProvenance | None = None, *, rule_id=None,
+               observed_features=None) -> CandidateRejection:
         """Record an explicit rejection (the ONLY way a candidate leaves the active set)."""
-        rec = RejectionRecord(candidate_id=candidate_id, stage=stage, reason=reason,
+        rec = CandidateRejection(rule_id=rule_id or stage, observed_features=observed_features or {},
+                             candidate_id=candidate_id, stage=stage, reason=reason,
                              provenance=provenance or ResourceProvenance())
         self.rejections.append(rec)
         return rec
@@ -391,18 +401,14 @@ class FormalizationState:
         replayable. Only a resolved fragment may proceed to C/T5; a budget
         interruption freezes that decision rather than choosing a survivor.
         """
+        from .processing import slot_status
         for decision in self.decisions.values():
-            if decision.lifecycle == 'COMMITTED':
-                decision.machine_state = 'COMMITTED'
-            elif decision.outcome == 'RESOLVED':
-                decision.machine_state = 'RESOLVED_LOCAL'
-            elif decision.outcome == 'COMPUTATION_LIMIT':
-                decision.machine_state = 'FROZEN'
-            elif decision.lifecycle == 'PROVISIONAL' or decision.outcome is not None:
-                decision.machine_state = 'PROVISIONAL'
-        if self.observation.get('partial_compositions'):
-            self.machine_state = 'PARTIAL'
-        elif any(d.outcome == 'RESOLVED' for d in self.decisions.values()):
+            if decision.lifecycle == "COMMITTED":
+                decision.machine_state = "COMMITTED"
+                decision.unresolved_reason = None
+            else:
+                decision.machine_state, decision.unresolved_reason = slot_status(decision, self.diagnostics)
+        if any(d.outcome == 'RESOLVED' for d in self.decisions.values()):
             self.machine_state = 'RESOLVED'
         elif self.structural_closed:
             self.machine_state = 'SEALED'

@@ -3,7 +3,7 @@
 from ah.formalizer.write_permissions import _FORMALIZATION
 from dataclasses import asdict, dataclass
 from .canonical_ledger import digest
-from .decision_index import build_index
+from .decision_index import build_index, verify_replay
 from .store_interface import (
     CommitDecision,
     MaterializationMarker,
@@ -32,7 +32,7 @@ def commit(
     pending=(),
     superseded=False,
 ):
-    index = build_index(state)
+    index = build_index(state, committed_fragments if plan_ops else ())
     receipt = {"decision_index": index, "decision_index_hash": digest(index)}
     if not plan_ops or not committed_fragments:
         for row in store.scan_unprocessed(0):
@@ -44,12 +44,7 @@ def commit(
                 and prior.get("version") == state.interpretation_version
                 and "decision_index" in prior
             ):
-                if not (
-                    digest(prior["decision_index"])
-                    == prior.get("decision_index_hash")
-                    == receipt["decision_index_hash"]
-                ):
-                    raise ValueError("INTEGRITY_ERROR: changed decision index")
+                verify_replay(prior, index)
                 return CommitReport(False, False, "", 0, TerminalOutcome.RESOLUTION_ONLY)
         store.append_journal(
             "resolution_log",
@@ -105,12 +100,8 @@ def commit(
         precheck_refs=prechecks,
     )
     if previous:
-        stored = previous.payload.get("decision_index")
-        if stored is not None and (
-            digest(stored) != previous.payload["decision_index_hash"]
-            or digest(stored) != digest(index)
-        ):
-            raise ValueError("INTEGRITY_ERROR: changed decision index")
+        if "decision_index" in previous.payload:
+            verify_replay(previous.payload, index)
         recorded = dict(previous.payload["decision"])
         recorded["marker"] = MaterializationMarker(**recorded["marker"])
         recorded["outcome"] = TerminalOutcome(recorded["outcome"])

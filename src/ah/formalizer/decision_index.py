@@ -53,7 +53,10 @@ def probe_record(tag, probe):
     )
 
 
-def build_index(state):
+def build_index(state, fragments=()):
+    from .processing import coverage, fragment_map, slot_status
+
+    owners = fragment_map(state)
     tag = source_tag(state.source_uid, state.interpretation_version)
     obs = state.observation
     start, end = obs.get("range", (0, len(state.text)))
@@ -152,6 +155,14 @@ def build_index(state):
             dict(**asdict(g), value_candidate_id=ids.get(g.value))
             for g in choice.grounds
         ]
+        machine, reason = slot_status(choice, state.diagnostics)
+        refs = sorted(
+            set(
+                owners.get(choice.frame_id.removesuffix("|" + choice.slot_id), ())
+            ).intersection(fragments)
+        )
+        if refs and machine == "RESOLVED_LOCAL":
+            machine = "JOURNALED"
         _put(
             decisions,
             key,
@@ -160,6 +171,10 @@ def build_index(state):
                 candidate_ids=sorted(set(ids.values())),
                 selected_ids=selected,
                 outcome=choice.outcome,
+                machine_state=machine,
+                unresolved_reason=reason,
+                search_complete=choice.search_complete,
+                fragment_refs=refs,
                 truth_grounds=[g for g in grounds if g["type"] in FACT_GROUNDS],
                 interpretation_grounds=[
                     g for g in grounds if g["type"] not in FACT_GROUNDS
@@ -181,6 +196,11 @@ def build_index(state):
     return dict(
         source=source,
         text_hash=digest(state.text),
+        index_version=2,
+        coverage=_record(coverage(state)),
+        version_state="JOURNALED" if fragments else "SEALED",
+        rejections=_record(state.rejections),
+        diagnostics=_record(state.diagnostics),
         frames={k: v[0] for k, v in frames.items()},
         candidates=variants,
         decisions=decisions,
@@ -196,7 +216,34 @@ def build_index(state):
     )
 
 
-def read_decision(journal, key):
+def verify_replay(payload, current):
+    stored = payload["decision_index"]
+    if digest(stored) != payload.get("decision_index_hash"):
+        raise ValueError("INTEGRITY_ERROR: damaged decision index")
+    if "index_version" not in stored:
+        extra = {
+            "index_version",
+            "coverage",
+            "version_state",
+            "rejections",
+            "diagnostics",
+        }
+        current = {k: v for k, v in current.items() if k not in extra}
+        fields = {
+            "machine_state",
+            "unresolved_reason",
+            "search_complete",
+            "fragment_refs",
+        }
+        current["decisions"] = {
+            key: {k: v for k, v in slot.items() if k not in fields}
+            for key, slot in current["decisions"].items()
+        }
+    if digest(stored) != digest(current):
+        raise ValueError("INTEGRITY_ERROR: changed decision index")
+
+
+def read_decision(journal, key, ledger=None):
     result = None
     for row in journal.scan_unprocessed(payload_kinds={"BATCH", "RESOLUTION"}):
         payload = row["payload"]
@@ -216,6 +263,10 @@ def read_decision(journal, key):
             or digest(text) != index["text_hash"]
         ):
             raise ValueError("INTEGRITY_ERROR: damaged decision index")
+        if ledger is not None and index.get("index_version") == 2:
+            from .processing import publication
+
+            publication(index, payload.get("batch_hash"), ledger)
         record = dict(index, decision=decision, text=text)
         if result is not None and digest(result) != digest(record):
             raise ValueError("INTEGRITY_ERROR: conflicting decision receipts")
