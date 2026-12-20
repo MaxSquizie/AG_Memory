@@ -1,4 +1,5 @@
 """Actual typed goal channel, WAL decisions, retraction and decision-first replay."""
+from ah.formalizer.write_permissions import _REVISION
 from dataclasses import replace
 import pytest
 from ah.formalizer.goal_executor import GoalExecutor,GoalStore,GoalRequest,PathRecord,_path_key
@@ -35,25 +36,25 @@ def test_disjoint_not_region_aborts(session):
 
 def test_withdrawal_between_pending_and_decision(session):
     req=request(session)
-    r=execute(session.store,req,interleave=lambda:session.store.retract_observation('oracle:premises',1,trigger_ref='race'))
+    r=execute(session.store,req,interleave=lambda:session.store.retract_observation('oracle:premises',1,trigger_ref='race', writer=_REVISION))
     assert r['reason']=='GOAL_PREMISES_STALE' and not session.store.ledger.data['goal_paths']
 
 def test_existing_path_dead_is_aborted(session):
     req=request(session);execute(session.store,req)
-    session.store.retract_observation('oracle:premises',1,trigger_ref='after')
+    session.store.retract_observation('oracle:premises',1,trigger_ref='after', writer=_REVISION)
     r=execute(session.store,replace(req,goal_run_id='GR2'))
     assert r['reason']=='GOAL_PREMISES_STALE' and len(session.store.ledger.data['goal_paths'])==1
 
 def test_assertion_only_withdrawal_live_support_license_failure(session):
     req=request(session);execute(session.store,req)
-    session.store.retract(req.temporal_premise_assertion_refs[-1],reason='assertion-only')
+    session.store.retract(req.temporal_premise_assertion_refs[-1],reason='assertion-only', writer=_REVISION)
     assert all(s in session.store.ledger.paths() for s in req.premise_support_ids)
     r=execute(session.store,replace(req,goal_run_id='GR2'))
     assert r['reason']=='GOAL_LICENSE_FAILED'
 
 def test_historical_applied_immutable_under_withdrawal(session):
     req=request(session);first=execute(session.store,req)
-    session.store.retract_observation('oracle:premises',1,trigger_ref='after')
+    session.store.retract_observation('oracle:premises',1,trigger_ref='after', writer=_REVISION)
     assert execute(session.store,req)==first
     assert session.store.ledger.query_proposition(first['conclusion_ref'])['answer']=='UNKNOWN'
 
@@ -64,7 +65,7 @@ def test_crash_after_decision_before_terminal(session,monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(goal_channel,'finish',crash)
         with pytest.raises(RuntimeError,match='after decision'):execute(session.store,req)
-    session.store.retract_observation('oracle:premises',1,trigger_ref='in crash window')
+    session.store.retract_observation('oracle:premises',1,trigger_ref='in crash window', writer=_REVISION)
     session.action('recover',{})
     assert decision_for(session.store,'GR1')['outcome']=='APPLIED'
     r=execute(session.store,req)

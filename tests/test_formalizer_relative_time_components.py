@@ -1,4 +1,5 @@
 """A relative relation is asserted; its unspecified event anchor is SOM-only."""
+from ah.formalizer.write_permissions import _REVISION
 import pytest
 from ah.core import AHCore
 from ah.core.journal import JournalChannel
@@ -37,7 +38,7 @@ def test_relative_anchor_has_no_root_or_absolute_time(tmp_path,text,operator):
     assert repeat.batch_hash==report.batch_hash and len(store.ledger.paths())==2
     restored_core=AHCore();restored=AHStoreAdapter(restored_core.store,journal,restored_core)
     assert len(restored.ledger.paths())==2
-    store.retract_observation(state.source_uid,1,trigger_ref='retract')
+    store.retract_observation(state.source_uid,1,trigger_ref='retract', writer=_REVISION)
     assert anchor not in store.ledger.s_accessible()
 
 

@@ -13,18 +13,18 @@ from ah.formalizer.run_binding import InterpretationRunBinding
 
 @pytest.mark.parametrize('override',[{'source_id':''},{'revision':True},{'revision':0},
     {'language':'xx'},{'batch_kind':'INVALID'},{'request_kind':'INVALID'},
-    {'range':[-1,3]},{'range':[3,1]},{'text':'\ud800'},
+    {'range':[0,12]},{'range':[-1,3]},{'range':[3,1]},{'text':'\ud800'},
     {'source_timestamp':'2026-10-09T12:00:00'}])
 def test_raw_input_rejected_before_durable_binding(tmp_path,override):
     s=Session([],tmp_path/'raw.log')
-    raw={'source_id':'source','revision':1,'text':'Мария спит.','range':[0,12],**override}
+    raw={'source_id':'source','revision':1,'text':'Мария спит.','range':[0,len('Мария спит.')],**override}
     before=s.store.read_global_head()
     with pytest.raises(ValueError):_observation(raw['text'],version=1,raw_input=raw)
     assert s.store.read_global_head()==before
 
 
 def test_revision_aliases_share_observation_and_canonical_input():
-    base={'source_id':'source','range':[0,12],'text':'Мария спит.'}
+    base={'source_id':'source','range':[0,len('Мария спит.')],'text':'Мария спит.'}
     one=_observation(base['text'],version=1,raw_input={**base,'revision':1})
     alias=_observation(base['text'],version=1,raw_input={**base,'source_revision':1})
     newer=_observation(base['text'],version=2,raw_input={**base,'revision':2})
@@ -69,7 +69,7 @@ def test_concurrent_versions_cannot_claim_one_revision_with_different_text(tmp_p
     def run(version,text):return interpret_full(text,None,None,s.store,b,version=version,
         run_id='V'+str(version),raw_input={**raw,'revision':2})[1]
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures=[pool.submit(run,2,'Пётр пришёл.'),pool.submit(run,3,'Мария ушла.')]
+        futures=[pool.submit(run,2,'Пётр пришёл.'),pool.submit(run,3,'Мария спала.')]
         reports=[f.result(timeout=10) for f in futures]
     assert sorted(r.t5_eligibility for r in reports)==['INPUT_CONFLICT','RESOURCE_MISSING']
     inputs=[r['payload']['snapshot_data'] for r in s.store._journal.scan_unprocessed()

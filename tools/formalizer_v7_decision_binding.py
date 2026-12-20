@@ -1,4 +1,5 @@
 """T4 and write-boundary stimuli; outcomes are read from project validators."""
+from ah.formalizer.write_permissions import _FORMALIZATION
 from dataclasses import replace
 from ah.formalizer.state import Decision,Ground,FormalizationState
 from ah.formalizer.pipeline import t4
@@ -54,11 +55,11 @@ def decision_action(s,a,p):
             elif fault=='OBSERVATION_OR_DERIVED':provenance['support']={'kind':'DERIVED','rule_id':'OR_ELIMINATION','premise_support_refs':sids}
             ops.append(StoreOp('ADD_TIME_ASSERTION',{'assertion_id':'bad:A','target_ref':'bad:target' if fault=='conclusion_target_mismatch' else roots[0],'support_record_id':'missing' if fault=='missing_support_record' else sids[0],
                 'region':{'kind':'POINT','point':5},'anchor':None,'provenance':provenance},d.committed))
-        s.store.append_terminal('batch:invalid',TerminalOutcome.STALE_SUPERSEDED,'fixture invalid-write plan prepared')
+        s.store.append_terminal('batch:invalid',TerminalOutcome.STALE_SUPERSEDED,'fixture invalid-write plan prepared', writer=_FORMALIZATION)
         decision=journal_plan(s.store,tuple(ops),run_id=d.run_id,observation_id=tag[0],version=1,batch_hash='invalid:actual',fragments=d.committed)
         from ah.formalizer.resources.authoring import template_catalog
         before=s.store._codec.export(s.core);template_count=len(template_catalog(s.core.store)['entries']);codes=[]
-        try:s.store.commit_transaction(tuple(ops),decision.marker,decision)
+        try:s.store.commit_transaction(tuple(ops),decision.marker,decision, writer=_FORMALIZATION)
         except Exception as exc:codes=[str(exc).split(':',1)[0]]
         after=s.store._codec.export(s.core);s.api.add('AHStoreAdapter.commit_transaction typed registry/provenance validation and draft rollback')
         return {'diagnostics':{'codes':codes},'store':{'new_node_count':len(s.store.ledger.data['nodes']),'new_template_count':len(template_catalog(s.core.store)['entries'])-template_count,

@@ -1,4 +1,5 @@
 """Lifecycle, declared resource/IR contracts and immutable run/cache bindings."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import asdict,replace
 import json
@@ -76,7 +77,8 @@ def state_action(s,a,p):
         rx=StoreOp('WRITE_COMMITTED_RX',{'record_id':'RX','source_tag':tag,
             'support_record_id':'uncommitted-support' if record_state=='REJECTED' else supports[0],
             'resource_snapshot':snapshot,'stages':stages},old.committed)
-        s.store.append_terminal('batch:'+batch,TerminalOutcome.STALE_SUPERSEDED,'fixture adds a stage-isolated RX write')
+        from ah.formalizer.write_permissions import _FORMALIZATION
+        s.store.append_terminal('batch:'+batch,TerminalOutcome.STALE_SUPERSEDED,'fixture adds a stage-isolated RX write', writer=_FORMALIZATION)
         actual=batch+':actual';ops=(*ops,rx)
         d=journal_plan(s.store,ops,run_id=old.run_id,observation_id=tag[0],version=1,batch_hash=actual,fragments=old.committed)
         s.batches[actual]=(ops,d,tag)
@@ -84,7 +86,7 @@ def state_action(s,a,p):
             try:s.commit(actual)
             except ValueError as exc:
                 if record_state!='REJECTED' or str(exc)!='RX_COMMIT_GROUND_INVALID':raise
-        if record_state=='SUPERSEDED' and s.store.ledger.data['rx_cache']:s.store.retract_observation(*tag,trigger_ref='RX-supersede')
+        if record_state=='SUPERSEDED' and s.store.ledger.data['rx_cache']:s.store.retract_observation(*tag,trigger_ref='RX-supersede', writer=_REVISION)
         rows=s.store.read_cache_snapshot({'version':'REL'}).get(read_stage,())
         cache=s.store.ledger.data['rx_cache']
         uncommitted=any(r['support_record_id'] not in s.store.ledger.data['supports'] for r in cache.values())
@@ -99,17 +101,17 @@ def state_action(s,a,p):
             # Replace uncommitted fixture plan by a fresh real journal record.
             # No AH writes have taken place; old pending is terminally retired.
             from ah.formalizer.store_interface import TerminalOutcome
-            s.store.append_terminal('batch:'+p['tx_ref'],TerminalOutcome.STALE_SUPERSEDED,'fixture revised explicit support IDs')
+            s.store.append_terminal('batch:'+p['tx_ref'],TerminalOutcome.STALE_SUPERSEDED,'fixture revised explicit support IDs', writer=_FORMALIZATION)
             bid=p['tx_ref']+':actual';d=journal_plan(s.store,ops,run_id=d.run_id,observation_id=tag[0],batch_hash=bid,version=1,fragments=['F_a','F_b'])
             s.batches[bid]=(ops,d,tag);s.commit(bid);s.aliases['N']=roots[0]
             s.aliases.update({sid:sid for sid in p['support_ids']});s.event_tag=tag
-        else:s.store.retract_observation(*s.event_tag,trigger_ref=p['tx_ref'])
+        else:s.store.retract_observation(*s.event_tag,trigger_ref=p['tx_ref'], writer=_REVISION)
         s.api.add('CanonicalLedger NodeLifecycleEvent / atomic per-observation retraction')
         return event_view(s)
     if a=='recover_node_events':
         if not s.store.ledger.data['events']:
             uid,_,_=s.obs('event-one',ATOM);s.obs('event-two',ATOM)
-            s.store.retract_observation(*s.sources['event-one'],trigger_ref='r1');s.store.retract_observation(*s.sources['event-two'],trigger_ref='r2')
+            s.store.retract_observation(*s.sources['event-one'],trigger_ref='r1', writer=_REVISION);s.store.retract_observation(*s.sources['event-two'],trigger_ref='r2', writer=_REVISION)
         data=s.store.ledger.data;before=len(data['events']);m=p['mutation']
         if m=='missing_event':data['events'].pop(1)
         elif m=='extra_event':data['events'].append({**deepcopy(data['events'][0]),'tx_ref':'foreign'})

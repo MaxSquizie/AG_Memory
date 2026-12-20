@@ -1,4 +1,5 @@
 """Invalid native writes reject at the intended validator and publish no draft."""
+from ah.formalizer.write_permissions import _REVISION
 import pytest
 
 from ah.core.journal import JournalIntegrityError
@@ -29,7 +30,7 @@ def test_unknown_assertion_retraction_raises_before_durable_mutation(tmp_path):
     s=Session([],tmp_path/'journal.log')
     before=digest(s.store._codec.export(s.core));head=s.store.read_global_head()
     with pytest.raises(JournalIntegrityError,match='INTEGRITY_ERROR: unknown retraction record'):
-        s.store.retract('absent-assertion',reason='declared unknown assertion')
+        s.store.retract('absent-assertion',reason='declared unknown assertion', writer=_REVISION)
     assert digest(s.store._codec.export(s.core))==before
     assert s.store.read_global_head()==head
 

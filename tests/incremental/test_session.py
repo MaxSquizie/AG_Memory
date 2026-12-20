@@ -371,3 +371,74 @@ def test_relation_after_reopen(session,statement):
     assert not result.hypotheses
     assert [m.answer[0][1].lower() for m in result.matches]==["шёл дождь"]
     assert result.matches[0].relations[0]["kind"]=="CAUSE"
+
+
+def test_stream_publishes_before_finish_and_replays_without_calls(session):
+    reopen, actors = session
+    driver = reopen()
+    turn = Turn("early", *actors)
+    stream = driver.portions(turn)
+    steps = stream.feed(0, "Иван спит. ")
+    assert steps[-1].boundary == "."
+    assert driver.memory.outcomes[steps[-1].decision.source].report.applied
+    stream.feed(1, "Анна читает.")
+    all_steps = stream.finish()
+    assert all_steps[0] is steps[0]
+    again = reopen()
+    restored = again.portions(turn)
+    assert not restored.feed(1, "Анна читает.")
+    assert len(restored.finish()) == len(all_steps)
+    assert not again.selector.calls
+
+
+def test_source_revision_same_range(session):
+    reopen, actors = session
+    driver = reopen()
+    turn = Turn("updated", *actors)
+    one = driver.process("Иван спит.", turn)[-1]
+    first = driver.memory.outcomes[one.decision.source].report
+    assert first.applied
+    stream = driver.portions(turn, revision=2)
+    stream.feed(0, "Яков спит.")
+    two = stream.finish()[-1]
+    outcome = driver.memory.outcomes[two.decision.source]
+    assert outcome.report and outcome.report.applied, outcome.error
+    assert outcome.report.observation_id == first.observation_id
+    assert outcome.report.version == first.version + 1
+
+
+def test_reopen_unfinished_turn_reuses_completed_frontier(session):
+    reopen, actors = session
+    first = reopen()
+    turn = Turn("interrupted", *actors)
+    stream = first.portions(turn)
+    original = stream.feed(0, "Иван спит. ")
+    report = first.memory.outcomes[original[-1].decision.source].report
+    assert report.applied
+    tick = first.memory.ignition.tick_index
+    second = reopen()
+    resumed = second.portions(turn)
+    assert not resumed.feed(0, "Иван спит. ")
+    assert not second.selector.calls
+    assert tick == second.memory.ignition.tick_index
+    resumed.feed(1, "Анна читает.")
+    resumed.finish()
+    row = second.memory.conversation.entries[turn.source]
+    assert row["fragments"][0]["tag"] == [report.observation_id, report.version]
+    assert len(row["fragments"]) == 2
+
+
+def test_revision_changes_address_and_retires_old_support(session):
+    reopen, actors = session
+    driver = reopen()
+    turn = Turn("resized", *actors)
+    step = driver.process("Иван спит.", turn)[-1]
+    first = driver.memory.outcomes[step.decision.source].report
+    stream = driver.portions(turn, revision=2)
+    stream.feed(0, "Мария спит.")
+    outcome = driver.memory.outcomes[stream.finish()[-1].decision.source]
+    assert outcome.report and outcome.report.applied, outcome.error
+    new_id = outcome.report.observation_id
+    assert new_id != first.observation_id
+    assert driver.memory.binding.input_snapshot(new_id, 1)["supersedes_observation_id"] == first.observation_id
+    assert not set(first.node_refs) & driver.memory.store.ledger.f_visible()

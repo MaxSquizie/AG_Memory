@@ -1,4 +1,5 @@
 """Prepare/freeze and resolve omitted participants through addressable choices."""
+from ah.formalizer.addressing import mention_entity_id
 from .selection_evidence import selected_candidate
 from copy import deepcopy
 from .canonical_ledger import digest
@@ -86,7 +87,7 @@ def prepare_implicit(state, release):
                     'features':common,'end':f.source_range[1],'label':unit.get('surface',ev.span)+' at characters '+str(ev.start)+':'+str(ev.end)})
                 continue
             previous.append({'key':'mention:'+mention,'kind':'MENTION','mention_ref':mention,
-                'entity_ref':state.observation.get('entity_bindings',{}).get(mention) or 'M:'+digest([state.source_uid,mention]),
+                'entity_ref':state.observation.get('entity_bindings',{}).get(mention) or mention_entity_id(state, mention),
                 'anchor_label':unit.get('surface',ev.span), 'features':common,'end':f.source_range[1],
                 'label':unit.get('surface',ev.span)+' at characters '+str(ev.start)+':'+str(ev.end)})
 

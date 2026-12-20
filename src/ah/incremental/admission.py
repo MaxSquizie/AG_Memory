@@ -44,7 +44,8 @@ class IncrementalStore(AHStoreAdapter):
     def resolve(self, report_id, *, trigger_ref):
         if not trigger_ref:
             raise ValueError("DECLARED_TRIGGER_REQUIRED")
-        self.close_report(report_id, trigger_ref=trigger_ref)
+        from ah.formalizer.write_permissions import _REVISION
+        self.close_report(report_id, trigger_ref=trigger_ref, writer=_REVISION)
 
 
 def append_edge(store, binding, release, selector, *, src, rel, dst, provenance, scope, slot_id, grounds):

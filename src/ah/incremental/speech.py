@@ -88,18 +88,20 @@ def proposals(text):
 
 class InputStream:
     def __init__(self, driver, turn):
-        self.driver, self.turn = driver, turn
-        self.chunks = []
-        self.closed = False
+        self.stream = driver.portions(turn)
+        self.ordinal = 0
+
+    @property
+    def closed(self):
+        return self.stream.closed
 
     def feed(self, text):
-        if self.closed:
-            raise ValueError("Input closed")
-        self.chunks.append(text)
+        result = self.stream.feed(self.ordinal, text)
+        self.ordinal += 1
+        return result
 
     def finish(self):
-        self.closed = True
-        return self.driver.process("".join(self.chunks), self.turn)
+        return self.stream.finish(self.ordinal)
 
 
 def boundary_candidates(tokens):

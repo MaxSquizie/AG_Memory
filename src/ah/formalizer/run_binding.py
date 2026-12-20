@@ -99,3 +99,34 @@ class InterpretationRunBinding:
         with self._lock:
             self._refresh()
             return tuple(sorted({v for o,v in {*self._bindings,*self._reservations} if o==observation_id}))
+
+
+    def predecessor(self, source, revision, span, explicit=None):
+        with self._lock:
+            self._refresh()
+            previous = {}
+            for (oid, _), row in self._inputs.items():
+                if not row or row.get("source_id") != source:
+                    continue
+                number = row.get("source_revision", row.get("revision", 1))
+                if number >= revision or "range" not in row:
+                    continue
+                left, right = row["range"]
+                if explicit is not None:
+                    if oid != explicit:
+                        continue
+                elif max(span[0], left) >= min(span[1], right):
+                    continue
+                previous.setdefault(number, {})[oid] = (left, right)
+            if not previous:
+                if explicit is not None:
+                    raise ValueError("INVALID_PREDECESSOR")
+                return None
+            candidates = previous[max(previous)]
+            if tuple(span) in candidates.values():
+                if explicit is not None:
+                    raise ValueError("INVALID_PREDECESSOR")
+                return None
+            if len(candidates) != 1:
+                raise ValueError("AMBIGUOUS_PREDECESSOR")
+            return next(iter(candidates))

@@ -1,4 +1,5 @@
 """An enclosing coordination must never leak a conjunct before selection."""
+from ah.formalizer.write_permissions import _REVISION
 from ah.core import AHCore
 import pytest
 from ah.core.journal import JournalChannel
@@ -30,7 +31,7 @@ def test_coordination_commits_and_group_identity_is_a_separate_probe(tmp_path):
     assert all(f.semantic.get('operator_forest') for f in st.frames)
     recovered_core=AHCore();recovered=AHStoreAdapter(recovered_core.store,journal,recovered_core)
     assert len(recovered.ledger.paths())==3
-    store.retract_observation(st.source_uid,1,trigger_ref='withdraw-conjunction')
+    store.retract_observation(st.source_uid,1,trigger_ref='withdraw-conjunction', writer=_REVISION)
     assert not store.ledger.paths()
 
 

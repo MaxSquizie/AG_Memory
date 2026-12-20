@@ -1,4 +1,5 @@
 """Action descriptions travel through the actual GUI/native write boundary."""
+from ah.formalizer.write_permissions import _REVISION
 import pytest
 from test_structural_relation_tasks import run,relation,unary,content_steps
 
@@ -125,7 +126,7 @@ def test_active_and_passive_query_the_same_property_without_asserting_occurrence
     answer=engine.solve(NativeBindingGoal(Pattern('POSSIBLE',(what,)),('OBJECT',),'WH'))
     assert answer.status==LogicalStatus.PROVED
     assert 'fixture:language:M:book' in str(answer.conclusion)
-    session.store.retract_observation(state.source_uid,state.interpretation_version,trigger_ref='test:retract')
+    session.store.retract_observation(state.source_uid,state.interpretation_version,trigger_ref='test:retract', writer=_REVISION)
     assert engine.solve(target).status==LogicalStatus.UNKNOWN
 
 

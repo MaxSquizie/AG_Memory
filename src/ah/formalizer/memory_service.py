@@ -4,6 +4,7 @@ Selection is explicit. A node with independent observations is never treated
 as one retractable source; all mutations stay in the V7 durable channels.
 """
 from __future__ import annotations
+from ah.formalizer.write_permissions import _REVISION
 
 from copy import deepcopy
 from .canonical_ledger import digest
@@ -52,7 +53,7 @@ class NativeMemoryService:
                     and r['payload'].get('version')==version for r in store._journal.scan_unprocessed()):
                 raise ValueError('RETRACTION_SOURCE_NOT_FOUND')
             before = store.ledger.f_visible()
-            store.retract_observation(observation_id, version, trigger_ref=trigger_ref)
+            store.retract_observation(observation_id, version, trigger_ref=trigger_ref, writer=_REVISION)
             removed = before - store.ledger.f_visible()
             self.runtime.context.formalizer_sources = [t for t in self.runtime.context.formalizer_sources if list(t) != tag]
             self._save()
@@ -68,7 +69,7 @@ class NativeMemoryService:
             if record_id not in records:
                 raise ValueError('RETRACTION_RECORD_NOT_FOUND')
             before = store.ledger.f_visible()
-            changed = store.retract(record_id, reason=trigger_ref)
+            changed = store.retract(record_id, reason=trigger_ref, writer=_REVISION)
             self._save()
             return {'record_id': record_id, 'kind': kind, 'changed': changed,
                     'lost_visibility': sorted(before - store.ledger.f_visible())}

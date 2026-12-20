@@ -40,7 +40,7 @@ class MemoryStore(Store):
         self._committed_hashes: set[str] = set()
 
     # -- journal ----------------------------------------------------------- #
-    def append_journal(self, channel: str, record: JournalRecord) -> int:
+    def append_journal(self, channel: str, record: JournalRecord, *, writer=None) -> int:
         self._seq += 1
         rec = replace(record, seq=self._seq)
         self._channels.setdefault(channel, []).append(rec)
@@ -55,7 +55,7 @@ class MemoryStore(Store):
 
     # -- commit ------------------------------------------------------------ #
     def commit_transaction(
-        self, plan_ops: Sequence[StoreOp], marker, decision: CommitDecision
+        self, plan_ops: Sequence[StoreOp], marker, decision: CommitDecision, *, writer=None
     ) -> CommitResult:
         if decision.batch_hash in self._committed_hashes:
             return CommitResult(self._seq, (), decision.outcome, idempotent_noop=True)
@@ -94,7 +94,7 @@ class MemoryStore(Store):
         )
         return self.append_journal("resolution_log", rec)
 
-    def retract(self, assertion_id: str, new_status: AssertionStatus, reason: str = "") -> bool:
+    def retract(self, assertion_id: str, new_status: AssertionStatus, reason: str = "", *, writer=None) -> bool:
         if assertion_id not in self._known and assertion_id not in self._status:
             return False
         self._status[assertion_id] = new_status  # transition only; never delete

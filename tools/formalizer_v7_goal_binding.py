@@ -1,4 +1,5 @@
 """Concrete multi-path goals and decision/retraction durable boundaries."""
+from ah.formalizer.write_permissions import _REVISION
 from dataclasses import replace
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.goal_channel import execute,recover as recover_goals,decision_for
@@ -33,7 +34,7 @@ def goal_action(s,a,p):
     if a=='interleave_dbn_retraction':
         import ah.formalizer.goal_channel as channel
         req=replace(s.active_goal,goal_run_id='GR2');count=len(s.store.ledger.data['supports'])
-        def retract():s.store.retract(req.premise_support_ids[1] if p['retract_kind']=='SUPPORT' else req.temporal_premise_assertion_refs[1],reason='DB-N race fixture')
+        def retract():s.store.retract(req.premise_support_ids[1] if p['retract_kind']=='SUPPORT' else req.temporal_premise_assertion_refs[1],reason='DB-N race fixture', writer=_REVISION)
         class Stop(Exception):pass
         if p['durable_order']=='RETRACTION_FIRST':retract()
         old=channel.finish

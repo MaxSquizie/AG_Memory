@@ -341,7 +341,8 @@ def reference_action(s, a, p):
                     'premise_support_refs': [], 'mention_features': [{'gender': gender, 'number': 'sing'}]}, decision.committed))
             binding_ids = [o.payload['binding_id'] for o in extra]
             ops = tuple(replace(o, payload={**o.payload, 'binding_refs': binding_ids}) if o.op_type == 'ADD_ROOT_SUPPORT' else o for o in ops) + tuple(extra)
-            s.store.append_terminal('batch:' + batch, TerminalOutcome.STALE_SUPERSEDED, 'fixture adds explicit antecedent bindings')
+            from ah.formalizer.write_permissions import _FORMALIZATION
+            s.store.append_terminal('batch:' + batch, TerminalOutcome.STALE_SUPERSEDED, 'fixture adds explicit antecedent bindings', writer=_FORMALIZATION)
             decision = journal_plan(s.store, ops, run_id=decision.run_id, observation_id=tag[0], version=tag[1], batch_hash=batch + ':bindings', fragments=decision.committed)
             s.batches[batch] = (ops, decision, tag); s.commit(batch); s.sources[batch] = tag
             s.reference_context = freeze_context(s.store, release, [tag])

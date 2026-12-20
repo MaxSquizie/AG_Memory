@@ -17,7 +17,7 @@ from ah.config import PersistenceSettings
 from .canonical_ledger import CanonicalLedger, KnowledgeIdentityError, digest, simultaneous
 from .support_som import FACT_GROUNDS
 from .store_interface import AssertionStatus, CommitDecision, CommitResult, JournalRecord, MaterializationMarker, RecoveryReport, Store, StoreOp, TerminalOutcome
-from .write_permissions import WriteRole, WritePermissionError, authorize_plan, authorize_write
+from .write_permissions import WriteRole, authorize_plan, authorize_write, require_writer, WritePermissionError, _FORMALIZATION
 
 
 class AHStoreAdapter(Store):
@@ -70,7 +70,8 @@ class AHStoreAdapter(Store):
                     return result
             return result
 
-    def register_op_handler(self, op_type, handler):
+    def register_op_handler(self, op_type, handler, *, writer=None):
+        require_writer(writer, WriteRole.FORMALIZATION)
         self._op_handlers[op_type] = handler
 
     def read_cache(self, stage, resource_snapshot):
@@ -91,7 +92,11 @@ class AHStoreAdapter(Store):
         with self._journal.atomic(), self._store._lock:
             return self._rx_index.report()
 
-    def append_journal(self, channel, record):
+    def append_journal(self, channel, record, *, writer=None):
+        if channel == "canonical" or record.payload.get("kind") in {"canonical_unit", "terminal"}:
+            raise WritePermissionError("DIRECT_CANONICAL_WRITE")
+        if record.payload.get("kind") == "BATCH":
+            require_writer(writer, WriteRole.FORMALIZATION)
         return self._journal.append(channel, dict(record.payload), run_id=record.run_id)
 
     def read_global_head(self):
@@ -118,14 +123,20 @@ class AHStoreAdapter(Store):
         self.ledger.validate_audit()
 
     @contextmanager
-    def canonical_read(self):
+    def _locked_read(self):
         with self._journal.atomic(), self._store._lock:
             self._refresh()
             yield self._core
 
     @contextmanager
-    def canonical_transaction(self, tx_ref):
-        with self.canonical_read():
+    def canonical_read(self):
+        with self._locked_read():
+            yield self._draft()
+
+    @contextmanager
+    def canonical_transaction(self, tx_ref, *, writer=None):
+        require_writer(writer, WriteRole.FORMALIZATION)
+        with self._locked_read():
             draft = self._draft()
             yield draft
             self._write_unit(draft, tx_ref=tx_ref)
@@ -362,11 +373,9 @@ class AHStoreAdapter(Store):
                         ledger.data['nodes'].setdefault(uid,spec)
         return tuple(applied),events
 
-    def commit_transaction(self, plan_ops: Sequence[StoreOp], marker: MaterializationMarker, decision: CommitDecision):
-        # Write-permission boundary (P02.8): the plan is authored by the
-        # formalization mechanism, so it may only carry operations that role is
-        # allowed to emit. A plan carrying any other op is rejected before any
-        # state is touched.
+    def commit_transaction(self, plan_ops: Sequence[StoreOp], marker: MaterializationMarker, decision: CommitDecision, *, writer=None):
+        require_writer(writer, WriteRole.FORMALIZATION)
+        plan_ops = tuple(plan_ops)
         authorize_plan(WriteRole.FORMALIZATION, plan_ops)
         with self._journal.atomic(), self._store._lock:
             self._refresh()
@@ -391,9 +400,9 @@ class AHStoreAdapter(Store):
                             'observation_id':marker.observation_id,'version':marker.interpretation_version,
                             'marker_hash':previous,'caller_hash':decision.batch_hash},run_id=decision.run_id)
                         raise JournalIntegrityError('INTEGRITY_ERROR: committed pair hash mismatch')
-                    self.append_terminal(aid,TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY,'pair already committed')
+                    self._append_terminal(aid,TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY,'pair already committed')
                     return CommitResult(self.read_global_head(),(),TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY)
-                self.append_terminal(aid,TerminalOutcome.APPLIED)
+                self._append_terminal(aid,TerminalOutcome.APPLIED)
                 return CommitResult(self.read_global_head(),(),TerminalOutcome.APPLIED,True)
             pending=self.pending_batches()
             match=next((r for r in pending if r['payload']['batch_hash']==decision.batch_hash),None)
@@ -403,7 +412,7 @@ class AHStoreAdapter(Store):
                     and r['payload'].get('observation_id')==marker.observation_id
                     and r['payload'].get('version')==marker.interpretation_version]
             if not owners or any(p['owner']!=decision.run_id for p in owners):
-                self.append_terminal(aid,TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY,'RUN_BINDING_FOREIGN_OWNER')
+                self._append_terminal(aid,TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY,'RUN_BINDING_FOREIGN_OWNER')
                 return CommitResult(self.read_global_head(),(),TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY)
             if digest([asdict(o) for o in plan_ops])!=decision.ops_digest or digest(match['payload']['ops'])!=digest([asdict(o) for o in plan_ops]):
                 raise JournalIntegrityError('INTEGRITY_ERROR: journaled plan changed')
@@ -413,7 +422,7 @@ class AHStoreAdapter(Store):
             if any(op.op_type in {'DECLARE_FRAGMENT', 'ADD_ROOT_SUPPORT'} and op.payload.get('source_tag') != source
                    for op in plan_ops):
                 outcome = TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
-                seq = self.append_terminal(aid, outcome, 'IDENTITY_CONFLICT: different observation')
+                seq = self._append_terminal(aid, outcome, 'IDENTITY_CONFLICT: different observation')
                 return CommitResult(seq, (), outcome)
             draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             admission = self.inference_view(ledger) if hasattr(self, 'inference_view') else ledger
@@ -422,14 +431,14 @@ class AHStoreAdapter(Store):
             stale |= any(o.op_type=='ENSURE_ENTITY' and o.payload.get('reference_existing') and not self.has_uid(o.payload['uid']) for o in plan_ops)
             stale |= any(o.op_type=='ADD_ROOT_SUPPORT' and ledger.data['observations'].get(digest(o.payload['source_tag']),{}).get('status','LIVE')!='LIVE' for o in plan_ops)
             if decision.outcome==TerminalOutcome.STALE_SUPERSEDED or stale:
-                self.append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'STALE_PLAN')
+                self._append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'STALE_PLAN')
                 return CommitResult(self.read_global_head(),(),TerminalOutcome.STALE_SUPERSEDED)
             paths=ledger.paths()
             for op in plan_ops:
                 if op.op_type!='LINK_OPEN_TEMPLATE': continue
                 p=op.payload
                 if not p.get('evidence_refs') or any(sid not in paths or ledger.data['supports'][sid].get('source_tag')!=p.get('source_tag') for sid in p['evidence_refs']):
-                    self.append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_EVIDENCE_STALE')
+                    self._append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_EVIDENCE_STALE')
                     return CommitResult(self.read_global_head(),(),TerminalOutcome.STALE_SUPERSEDED)
             retire=[o.payload for o in plan_ops if o.op_type=='SUPERSEDE_VERSION']
             retirement_events=[]
@@ -438,11 +447,11 @@ class AHStoreAdapter(Store):
                     or (not (hasattr(self,"valid_replacement") and self.valid_replacement(p)) if p.get("addressed_edit")
                         else p['source_tag'][0]!=marker.observation_id or not 0<p['source_tag'][1]<marker.interpretation_version)
                     or ledger.data['observations'].get(digest(p['source_tag']),{}).get('status')!='LIVE'):
-                    self.append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_SOURCE_STALE')
+                    self._append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_SOURCE_STALE')
                     return CommitResult(self.read_global_head(),(),TerminalOutcome.STALE_SUPERSEDED)
                 retirement_events.extend(ledger.supersede(p['source_tag']))
             if any(o.op_type=='SET_IDENTITY_BINDING' and any(p not in ledger.paths() for p in o.payload.get('premise_support_refs',())) for o in plan_ops):
-                self.append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_BINDING_STALE')
+                self._append_terminal(aid,TerminalOutcome.STALE_SUPERSEDED,'MIGRATION_BINDING_STALE')
                 return CommitResult(self.read_global_head(),(),TerminalOutcome.STALE_SUPERSEDED)
             # Retired own-version facts cannot conflict with their replacement.
             # The draft is discarded on complete rejection or any apply error.
@@ -472,7 +481,7 @@ class AHStoreAdapter(Store):
                 applied, events = self._apply(draft, selected_ops)
             except KnowledgeIdentityError as exc:
                 outcome = TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
-                seq = self.append_terminal(aid, outcome, str(exc))
+                seq = self._append_terminal(aid, outcome, str(exc))
                 return CommitResult(seq, (), outcome)
             from .scope_validation import validate_asserted_scopes
             validate_asserted_scopes(ledger)
@@ -491,7 +500,11 @@ class AHStoreAdapter(Store):
         ledger.refresh(before,D['batch_hash']+':terminal',self.read_global_head()+1)
         self._write_unit(draft,tx_ref=D['batch_hash']+':terminal',terminal={'assertion_id':aid,'outcome':D['outcome'],'committed':D.get('committed',[]),'excluded':D.get('excluded',[]),'precheck_refs':D.get('precheck_refs',[])})
 
-    def append_terminal(self, assertion_id, outcome, reason=''):
+    def append_terminal(self, assertion_id, outcome, reason='', *, writer=None):
+        require_writer(writer, WriteRole.FORMALIZATION)
+        return self._append_terminal(assertion_id, outcome, reason)
+
+    def _append_terminal(self, assertion_id, outcome, reason=''):
         if outcome in {TerminalOutcome.PENDING_ADMISSION_ORDER,TerminalOutcome.RESOLUTION_ONLY}: raise ValueError('TRANSIENT_OUTCOME_NOT_TERMINAL')
         with self._journal.atomic():
             old=self._terminal_records().get(assertion_id)
@@ -500,10 +513,9 @@ class AHStoreAdapter(Store):
                 return self.read_global_head()
             return self._journal.append('resolution_log',{'kind':'terminal','assertion_id':assertion_id,'outcome':outcome.value,'reason':reason})
 
-    def retract(self, assertion_id, new_status=AssertionStatus.SUPERSEDED, reason='', *, writer=WriteRole.REVISION):
-        # Write-permission boundary (P02.8): relevance changes belong to the
-        # revision mechanism only; any other writer is rejected before touching state.
-        authorize_write(writer, 'RETRACT')
+    def retract(self, assertion_id, new_status=AssertionStatus.SUPERSEDED, reason='', *, writer=None):
+        require_writer(writer, WriteRole.REVISION)
+        authorize_write(WriteRole.REVISION, 'RETRACT')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             if assertion_id in ledger.data['assertions']:
@@ -521,8 +533,9 @@ class AHStoreAdapter(Store):
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','assertion_id':assertion_id,'reason':reason})
             return True
 
-    def retract_observation(self, observation_id, version, *, trigger_ref, writer=WriteRole.REVISION):
-        authorize_write(writer, 'RETRACT_OBSERVATION')
+    def retract_observation(self, observation_id, version, *, trigger_ref, writer=None):
+        require_writer(writer, WriteRole.REVISION)
+        authorize_write(WriteRole.REVISION, 'RETRACT_OBSERVATION')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             old=ledger.data['observations'].get(digest([observation_id,version]))
@@ -533,8 +546,9 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
-    def supersede_observation(self,observation_id,version,*,trigger_ref, writer=WriteRole.REVISION):
-        authorize_write(writer, 'SUPERSEDE_OBSERVATION')
+    def supersede_observation(self,observation_id,version,*,trigger_ref, writer=None):
+        require_writer(writer, WriteRole.REVISION)
+        authorize_write(WriteRole.REVISION, 'SUPERSEDE_OBSERVATION')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             oid=digest([observation_id,version]); old=ledger.data['observations'].get(oid)
@@ -544,8 +558,9 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'SUPERSEDE','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
-    def retract_usage_link(self,link_id,*,trigger_ref, writer=WriteRole.REVISION):
-        authorize_write(writer, 'RETRACT_USAGE_LINK')
+    def retract_usage_link(self,link_id,*,trigger_ref, writer=None):
+        require_writer(writer, WriteRole.REVISION)
+        authorize_write(WriteRole.REVISION, 'RETRACT_USAGE_LINK')
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
             link=ledger.data['usage_links'][link_id]
@@ -555,7 +570,8 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'USAGE_LINK_SUPERSEDED','link_id':link_id,'trigger_ref':trigger_ref})
 
-    def close_report(self,report_id,*,trigger_ref):
+    def close_report(self,report_id,*,trigger_ref,writer=None):
+        require_writer(writer, WriteRole.REVISION)
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state)
             if report_id not in ledger.data['reports']: raise KeyError(report_id)
@@ -564,7 +580,8 @@ class AHStoreAdapter(Store):
             ledger.data['closed_reports'][report_id]={'report_id':report_id,'closed_by':'CLARIFICATION','tx_ref':tx}
             self._write_unit(draft,tx_ref=tx,extra={'kind':'REPORT_CLOSED','report_id':report_id,'closed_by':'CLARIFICATION','trigger_ref':trigger_ref})
 
-    def rescan_conflicts(self,release,*,trigger_ref):
+    def rescan_conflicts(self,release,*,trigger_ref,writer=None):
+        require_writer(writer, WriteRole.REVISION)
         from .canonical_ledger import incompatible
         with self._journal.atomic(),self._store._lock:
             self._refresh(); draft=self._draft(); ledger=CanonicalLedger(draft.store._state.formalizer_state); before=ledger.copy()
@@ -634,7 +651,7 @@ class AHStoreAdapter(Store):
                 recover_goals(self)
                 for r in self.pending_batches():
                     p=r['payload']; raw=p['decision']; raw['marker']=MaterializationMarker(**raw['marker']); raw['outcome']=TerminalOutcome(raw['outcome'])
-                    self.commit_transaction([StoreOp(**o) for o in p['ops']],raw['marker'],CommitDecision(**raw))
+                    self.commit_transaction([StoreOp(**o) for o in p['ops']],raw['marker'],CommitDecision(**raw),writer=_FORMALIZATION)
         return RecoveryReport(tuple(recovered),self.read_global_head(),False)
 
     def has_uid(self, uid): return self._store.has_uid(uid)

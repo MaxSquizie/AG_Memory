@@ -5,6 +5,7 @@
 при преобразовании (сохранение → загрузка) сохраняются идентификаторы элементов,
 связи, основания, временные ограничения и история изменений.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION
 import json
 
 from ah.formalizer.canonical_ledger import CanonicalLedger
@@ -32,7 +33,7 @@ def _commit_full(store, source):
     ops = plan(source) + (_temporal_constraint(source),)
     decision = journal_plan(store, ops, run_id="run:" + source, observation_id=source,
                             version=1, batch_hash="batch:" + source)
-    return store.commit_transaction(ops, decision.marker, decision)
+    return store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
 
 
 def _snapshot(led):
@@ -88,3 +89,41 @@ def test_old_base_missing_new_ledger_fields_loads():
     for key in ("assertions", "usage_links", "rx_cache", "open_template_links",
                 "goal_paths", "observations", "bindings", "closed_reports"):
         assert key in led.data, f"поле {key} не проставлено для старой базы"
+
+def legacy_file(tmp_path):
+    store = open_store(tmp_path / "legacy")
+    _commit_full(store, "one")
+    codec = store._codec
+    payload = codec.export(store._core)
+    metadata = payload["store_metadata"]
+    metadata.pop("ledger_version")
+    metadata["formalizer_state"].pop("closed_reports")
+    payload["extension"] = {"unrecognized": [12, 3]}
+    codec.path.write_text(json.dumps(payload), encoding="utf-8")
+    return codec, json.loads(codec.path.read_bytes())
+
+
+def test_upgrade_file_and_load_legacy_without_modifying_input(tmp_path):
+    codec, old = legacy_file(tmp_path)
+    assert codec.load().core.read_fact("negation")
+    assert json.loads(codec.path.read_bytes()) == old
+    assert codec.migrate()
+    expected = json.loads(json.dumps(old))
+    expected["store_metadata"]["ledger_version"] = 1
+    expected["store_metadata"]["formalizer_state"]["closed_reports"] = {}
+    assert json.loads(codec.path.read_bytes()) == expected
+    assert codec.load().core.read_fact("negation")
+    assert not codec.migrate()
+
+
+def test_future_ledger_format_is_not_silently_downgraded(tmp_path):
+    import pytest
+    from ah.core.persistence import PersistenceError
+
+    codec, old = legacy_file(tmp_path)
+    old["store_metadata"]["ledger_version"] = 2
+    raw = json.dumps(old).encode()
+    codec.path.write_bytes(raw)
+    with pytest.raises(PersistenceError, match="Unsupported ledger"):
+        codec.migrate()
+    assert codec.path.read_bytes() == raw

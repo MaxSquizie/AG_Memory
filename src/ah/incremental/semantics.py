@@ -1,3 +1,4 @@
+from ah.formalizer.addressing import mention_entity_id
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.discourse_scopes import prepare
 from ah.formalizer.seal import structural_seal
@@ -77,7 +78,7 @@ def finish(state, release, selector):
                     unit = owner.semantic["lexical_units"][speaker]
                     mid = bindings.get(speaker)
                     if not mid:
-                        mid = "M:" + digest([state.source_uid, unit["mention_ref"]])
+                        mid = mention_entity_id(state, unit["mention_ref"])
                         state.observation.setdefault("local_reference_targets", {})[mid] = {
                             "mention_ref": unit["mention_ref"],
                             "label": unit["surface"],

@@ -1,4 +1,5 @@
 """Contracts of code-generated gaps; scripted choices do not measure a model."""
+from ah.formalizer.write_permissions import _REVISION
 import json
 from copy import deepcopy
 import pytest
@@ -117,7 +118,7 @@ def test_real_commit_chain_group_and_recovery(tmp_path,morph):
     assert restored._store.get_element_any_domain(group.uid).meta==group.meta
     # All events were one source observation: retraction kills each binding
     # and support, not another source nor a guessed real-world identity.
-    store.retract_observation(st.source_uid,1,trigger_ref="test-retract")
+    store.retract_observation(st.source_uid,1,trigger_ref="test-retract", writer=_REVISION)
     assert not store.ledger.paths()
 
 

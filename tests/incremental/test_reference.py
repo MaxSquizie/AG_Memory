@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 
 import pytest
@@ -88,7 +89,7 @@ def test_x_revision_preserves_history_and_loses_projection_on_retraction(tmp_pat
         assert store.ledger.data["nodes"][root]["actants"]["SUBJECT"] == x
         root_current, = revised.node_refs
         assert store.ledger.data["nodes"][root_current]["actants"]["OBJECT"] == store.ledger.data["nodes"][root]["actants"]["OBJECT"]
-    store.retract_observation(identified.observation_id, 1, trigger_ref="withdraw")
+    store.retract_observation(identified.observation_id, 1, trigger_ref="withdraw", writer=_REVISION)
     assert merged_into(store, x) is None and root_current not in store.ledger.f_visible()
 
 
@@ -162,7 +163,7 @@ def test_direct_mentions_and_confirmed_short_names_survive_case_changes(tmp_path
         assert candidates(subject) == candidates(subject.upper()) == {subjects[i]}
     assert subjects[3] != subjects[4]
     assert candidates("МГУ") == set(subjects[3:])
-    store.retract_observation(*tags[4], trigger_ref="withdraw")
+    store.retract_observation(*tags[4], trigger_ref="withdraw", writer=_REVISION)
     store.recover_from_head()
     assert candidates("МГУ") == {subjects[3]}
     visible = store.ledger.f_visible()

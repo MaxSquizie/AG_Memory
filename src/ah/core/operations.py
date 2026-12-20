@@ -650,7 +650,7 @@ class AHCore:
 
     def read_knowledge(self, uid: str, *, point=None, window=None, audit=False) -> KnowledgeView | None:
         adapter = getattr(self, "_formalizer_adapter", None)
-        with adapter.canonical_read() if adapter else self.store._lock:
+        with adapter._locked_read() if adapter else self.store._lock:
             return knowledge_view(self, uid, point=point, window=window, audit=audit)
 
     def read_fact(self, uid: str, *, point=None, window=None) -> KnowledgeView | None:

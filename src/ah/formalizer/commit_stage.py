@@ -1,4 +1,5 @@
 """T5 journals the actual typed plan; T6 admits and applies that same plan."""
+from ah.formalizer.write_permissions import _FORMALIZATION
 from dataclasses import asdict,dataclass
 from .canonical_ledger import digest
 from .store_interface import CommitDecision,MaterializationMarker,JournalRecord,TerminalOutcome
@@ -28,7 +29,7 @@ def commit(state,store,*,run_id,plan_ops=(),committed_fragments=(),pending=(),su
         D=CommitDecision(**recorded)
     else:
         decision=asdict(D); decision['outcome']=D.outcome.value
-        store.append_journal('observation',JournalRecord('observation',run_id,{'kind':'BATCH','batch_hash':bh,'ops':raw['ops'],'decision':decision,'observation':state.observation,'resource_snapshot':state.resource_snapshot,'syntax_trace':state.syntax_trace,'rejections':[asdict(r) for r in state.rejections]}))
-    result=store.commit_transaction(plan_ops,marker,D)
+        store.append_journal('observation',JournalRecord('observation',run_id,{'kind':'BATCH','batch_hash':bh,'ops':raw['ops'],'decision':decision,'observation':state.observation,'resource_snapshot':state.resource_snapshot,'syntax_trace':state.syntax_trace,'rejections':[asdict(r) for r in state.rejections]}), writer=_FORMALIZATION)
+    result=store.commit_transaction(plan_ops,marker,D, writer=_FORMALIZATION)
     actual=store.ledger.data['decisions'].get(bh,{}) if hasattr(store,'ledger') else {}
     return CommitReport(result.outcome!=TerminalOutcome.PENDING_ADMISSION_ORDER,result.outcome==TerminalOutcome.APPLIED and not result.idempotent_noop,bh,len(plan_ops),result.outcome,tuple(actual.get('committed',())))

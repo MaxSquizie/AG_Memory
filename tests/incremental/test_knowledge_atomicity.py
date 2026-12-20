@@ -5,6 +5,7 @@
 совместно — одним транзакционным кадром канонического журнала; при сбое
 частичное применение исключено, живое состояние не меняется ни на шаг.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION
 import pytest
 
 from ah.formalizer.canonical_ledger import digest
@@ -33,7 +34,7 @@ def test_single_transaction_records_nodes_links_grounds_and_temporal_constraint(
     ops = plan("one") + (_temporal_constraint("one"),)
     decision = journal_plan(store, ops, run_id="run:one", observation_id="one",
                             version=1, batch_hash="batch:one")
-    result = store.commit_transaction(ops, decision.marker, decision)
+    result = store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
     assert result.outcome == TerminalOutcome.APPLIED
 
     core = store._core
@@ -89,7 +90,7 @@ def test_failed_transaction_applies_nothing_partially(tmp_path):
     )
     decision = journal_plan(store, ops, run_id="run:bad", observation_id="bad",
                             version=1, batch_hash="batch:bad")
-    result = store.commit_transaction(ops, decision.marker, decision)
+    result = store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
     assert result.outcome == TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
 
     # Частичное применение исключено: первая операция не оставила следа.

@@ -141,7 +141,7 @@ class Store(ABC):
 
     # -- append-only journal (§7.2) ----------------------------------------- #
     @abstractmethod
-    def append_journal(self, channel: str, record: JournalRecord) -> int:
+    def append_journal(self, channel: str, record: JournalRecord, *, writer=None) -> int:
         """Append one record to a channel and fsync it; return its ``seq``.
 
         Guarantees (AH adapter): the record is durable before this returns; seq is
@@ -164,6 +164,7 @@ class Store(ABC):
         plan_ops: Sequence[StoreOp],
         marker: MaterializationMarker,
         decision: CommitDecision,
+        *, writer=None,
     ) -> CommitResult:
         """Apply ``plan_ops`` + SetMarker + COMMIT_DECISION D as ONE atomic durable unit.
 
@@ -180,7 +181,7 @@ class Store(ABC):
 
     # -- status retraction without deletion (§8) ---------------------------- #
     @abstractmethod
-    def retract(self, assertion_id: str, new_status: AssertionStatus, reason: str = "") -> bool:
+    def retract(self, assertion_id: str, new_status: AssertionStatus, reason: str = "", *, writer=None) -> bool:
         """Transition an assertion's status (LIVE→SUPERSEDED/STALE). Never deletes.
 
         Guarantees (AH adapter): the transition is durable and auditable; the record

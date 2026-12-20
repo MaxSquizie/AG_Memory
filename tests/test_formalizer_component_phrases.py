@@ -1,4 +1,5 @@
 """Released valency composition; no diary lexemes in the algorithm."""
+from ah.formalizer.write_permissions import _REVISION
 import pytest
 from ah.core import AHCore
 from ah.core.journal import JournalChannel
@@ -54,7 +55,7 @@ def test_released_prepositional_argument_commits_and_replays(tmp_path,morph,text
     assert not second.applied and len(store.ledger.paths())==1
     restored_core=AHCore(); restored=AHStoreAdapter(restored_core.store,journal,restored_core)
     assert len(restored.ledger.paths())==1
-    store.retract_observation(st.source_uid,1,trigger_ref='test-pp-retraction')
+    store.retract_observation(st.source_uid,1,trigger_ref='test-pp-retraction', writer=_REVISION)
     assert not store.ledger.paths()
 
 

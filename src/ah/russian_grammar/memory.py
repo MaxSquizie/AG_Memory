@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _FORMALIZATION
 from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -52,7 +53,7 @@ def _adapter(core, journal):
 @contextmanager
 def _access(core, adapter, write=False):
     if adapter is not None:
-        manager = (adapter.canonical_transaction('russian_grammar:' + uuid4().hex)
+        manager = (adapter.canonical_transaction('russian_grammar:' + uuid4().hex, writer=_FORMALIZATION)
                    if write else adapter.canonical_read())
         with manager as view:
             yield view

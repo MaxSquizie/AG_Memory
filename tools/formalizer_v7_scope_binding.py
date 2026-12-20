@@ -1,4 +1,5 @@
 """Scope/query stimuli bound to typed AH APIs, independently of gold checks."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import replace
 from ah.formalizer.store_interface import StoreOp
@@ -37,7 +38,7 @@ def exact_attestation(s,p):
     elif change=='surface_as_agent':
         raw=s.core.add_abstract_symbol({'курьер:surface'});roles[0]=(roles[0][0],s.core.ref(raw.uid))
     elif change=='source_scope':source_scope=('oracle:other-source',)
-    elif change=='dead_proof':s.store.retract(sid,reason='exact-attestation source stale')
+    elif change=='dead_proof':s.store.retract(sid,reason='exact-attestation source stale', writer=_REVISION)
     elif change not in {'none','scope','absolute_query_token_position'}:raise ValueError('UNSUPPORTED_ATTESTATION_MUTATION:'+change)
     target=Pattern(lexical_anchor=anchor,actants=tuple(roles))
     if change=='scope':target=Pattern('NOT',(target,))

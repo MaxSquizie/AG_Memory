@@ -6,6 +6,7 @@
 изменять актуальность знаний. Остальным механизмам доступ предоставлен только
 на чтение. Проверка fail-closed: неизвестный op_type не записываем никем.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 import pytest
 
 from ah.formalizer.store_interface import StoreOp, TerminalOutcome
@@ -37,7 +38,7 @@ def test_formalization_cannot_emit_revision_ops(tmp_path):
     decision = journal_plan(store, ops, run_id="run:bad", observation_id="bad",
                             version=1, batch_hash="batch:bad")
     with pytest.raises(WritePermissionError, match="WRITE_PERMISSION_DENIED:FORMALIZATION:RETRACT"):
-        store.commit_transaction(ops, decision.marker, decision)
+        store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
 
 
 def test_inference_cannot_emit_root_grounds_or_fragments():
@@ -71,17 +72,16 @@ def test_retraction_rejects_non_revision_writer(tmp_path):
     """Методы отзыва отклоняют запись не-пересмотрщиком до захвата журнала."""
     store = open_store(tmp_path / "ledger")
     assert submit(store, "one").outcome == TerminalOutcome.APPLIED
-    with pytest.raises(WritePermissionError, match="WRITE_PERMISSION_DENIED:FORMALIZATION:RETRACT_OBSERVATION"):
+    with pytest.raises(WritePermissionError, match="WRITE_PERMISSION_REQUIRED:REVISION"):
         store.retract_observation("one", 1, trigger_ref="t", writer=_F)
     # Знание не тронуто: отказ произошёл до изменения состояния.
     assert store._core.read_fact("negation") is not None
 
 
-def test_retraction_default_writer_is_revision(tmp_path):
-    """Роль пересмотра по умолчанию: существующие вызовы продолжают работать."""
+def test_retraction_with_revision_grant(tmp_path):
     store = open_store(tmp_path / "ledger")
     assert submit(store, "one").outcome == TerminalOutcome.APPLIED
-    store.retract_observation("one", 1, trigger_ref="withdraw")
+    store.retract_observation("one", 1, trigger_ref="withdraw", writer=_REVISION)
     assert store._core.read_fact("negation") is None
 
 
@@ -113,3 +113,33 @@ def test_every_known_op_type_has_at_least_one_role():
     for op_type, roles in WRITE_PERMISSIONS.items():
         assert roles, f"{op_type} не записываем ни одной ролью"
         assert all(isinstance(r, WriteRole) for r in roles)
+
+def test_reader_cannot_change_published_state(tmp_path):
+    path = tmp_path / "ledger"
+    store = open_store(path)
+    submit(store, "one")
+    head = store.read_global_head()
+    for writer in (None, _R, _FORMALIZATION, object()):
+        with pytest.raises(WritePermissionError):
+            store.retract("proof:one", writer=writer)
+    with pytest.raises(WritePermissionError):
+        with store.canonical_transaction("direct"):
+            pytest.fail()
+    with pytest.raises(WritePermissionError):
+        store.commit_transaction((), None, None)
+    with store.canonical_read() as view:
+        uid = view.ensure_abstract_symbol("пример").uid
+    assert not store.has_uid(uid)
+    assert store.read_global_head() == head
+    assert open_store(path)._core.read_fact("negation")
+
+
+def test_journal_does_not_grant_authority(tmp_path):
+    from ah.formalizer.store_interface import JournalRecord
+
+    store = open_store(tmp_path / "ledger")
+    head = store.read_global_head()
+    for kind in ("BATCH", "canonical_unit"):
+        with pytest.raises(WritePermissionError):
+            store.append_journal("observation", JournalRecord("observation", "r", {"kind": kind}))
+    assert store.read_global_head() == head

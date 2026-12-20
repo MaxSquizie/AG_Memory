@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import asdict, replace
 
@@ -54,12 +55,15 @@ class Conversation:
             if f["tag"]:
                 self.links[tuple(f["tag"])] = f.get("event_links", [])
 
-    def save(self, turn, text, steps, breaks, probes):
+    def save(self, turn, text, steps, breaks, probes, *, partial=False, restored=None):
         fragments = []
         for step in steps:
             if not step.boundary:
                 continue
             d = step.decision
+            if restored and d.source in restored:
+                fragments.append(restored[d.source])
+                continue
             outcome = self.session.outcomes[d.source]
             report = outcome.report
             tag = (
@@ -101,15 +105,16 @@ class Conversation:
                 )
             )
         entry = dict(
-            kind=KIND,
+            kind="INPUT_FRONTIER" if partial else KIND,
             turn=asdict(turn),
-            text=text,
+            text=None if partial else text,
             fragments=fragments,
             breaks=list(breaks),
             boundary_probes=[asdict(p) for p in probes],
         )
         self.journal.append("resolution_log", entry, run_id=turn.source)
-        self.index(entry)
+        if not partial:
+            self.index(entry)
 
     def restore(self, driver, source):
         from .driver import Driver
@@ -129,10 +134,22 @@ class Conversation:
         replay.history = dict(driver.history)
         steps = replay.process(row["text"], turn)
         driver.history[source] = turn, row["text"], steps
+        self.restore_outcomes(row["fragments"])
+        for step in steps:
+            if step.decision.query and any(
+                f["query"]
+                and tuple(f["source"]) not in self.withdrawn
+                and tuple(f["source"]) == step.decision.source
+                for f in row["fragments"]
+            ):
+                driver.questions.setdefault(step.decision.source, step.decision.query)
+        return steps
+
+    def restore_outcomes(self, fragments):
         from .recall import Match
         from .runtime import Outcome
 
-        for f in row["fragments"]:
+        for f in fragments:
             address = tuple(f["source"])
             live = self.session.store.ledger.paths() if f.get("matches") or f.get("hypotheses") else set()
             matches = tuple(
@@ -146,15 +163,6 @@ class Conversation:
                         hypotheses=[edge for edge in f.get("hypotheses", ())
                                     if all(edge[k]["support"] in live for k in ("source","target"))]),
             )
-        for step in steps:
-            if step.decision.query and any(
-                f["query"]
-                and tuple(f["source"]) not in self.withdrawn
-                and tuple(f["source"]) == step.decision.source
-                for f in row["fragments"]
-            ):
-                driver.questions.setdefault(step.decision.source, step.decision.query)
-        return steps
 
     def restore_questions(self, driver):
         for source, row in self.entries.items():
@@ -224,7 +232,7 @@ class Conversation:
                 driver.questions.pop(tuple(source), None)
                 return
             store.retract_observation(
-                *preview["tag"], trigger_ref=digest([source, speaker, preview])
+                *preview["tag"], trigger_ref=digest([source, speaker, preview]), writer=_REVISION
             )
             for k, q in driver.questions.items():
                 if tuple(source) in q.answers:

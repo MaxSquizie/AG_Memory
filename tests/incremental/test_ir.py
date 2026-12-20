@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _REVISION
 from unittest.mock import patch
 
 import pytest
@@ -169,7 +170,7 @@ def test_ellipsis_reuses_only_licensed_predicate(tmp_path):
     assert left["lexical_lemma"] == right["lexical_lemma"]
     assert set(left["actants"].values()).isdisjoint(right["actants"].values())
     assert after.node_refs[0] in store.ledger.f_visible()
-    store.retract_observation(before.observation_id,1,trigger_ref="remove-antecedent")
+    store.retract_observation(before.observation_id,1,trigger_ref="remove-antecedent", writer=_REVISION)
     assert after.node_refs[0] not in store.ledger.f_visible()
     with pytest.raises(ValueError,match="ELLIPSIS_UNGROUNDED"):
         commit_ellipsis(d,second,store,binding,release,NativeSelector())

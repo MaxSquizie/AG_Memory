@@ -19,6 +19,7 @@ mid-retraction cannot leave a half-applied state.
 
 from __future__ import annotations
 
+from .write_permissions import _REVISION
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -89,5 +90,5 @@ class RetractionProtocol:
         """
         outcome = self.decide(evidence, retracted_ids)
         if not outcome.survives and self._store is not None:
-            self._store.retract(assertion_id, AssertionStatus.SUPERSEDED, reason="independent evidence exhausted")
+            self._store.retract(assertion_id, AssertionStatus.SUPERSEDED, reason="independent evidence exhausted", writer=_REVISION)
         return outcome

@@ -3,6 +3,7 @@
 The payload formula is an input fixture; observations are decoded from actual AH
 objects. This is not a raw-text front-end adapter and does not claim gate PASS.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 from copy import deepcopy
 from dataclasses import asdict,replace
 from pathlib import Path
@@ -138,7 +139,7 @@ class Session:
         return roots,supports,assertions
 
     def commit(self,batch):
-        ops,d,_=self.batches[batch];self.api.add('AHStoreAdapter.commit_transaction');return self.store.commit_transaction(ops,d.marker,d)
+        ops,d,_=self.batches[batch];self.api.add('AHStoreAdapter.commit_transaction');return self.store.commit_transaction(ops,d.marker,d, writer=_FORMALIZATION)
 
     def decode(self,uid):
         if isinstance(uid,Ref):uid=uid.uid
@@ -322,7 +323,7 @@ class Session:
         if action=='journal_batches':
             for b in sorted(p['batches'],key=lambda x:x['seq']):
                 self.prepare(b['batch'],b['fragments'])
-                if b.get('stale'):self.store.retract_observation(*self.batches[b['batch']][2],trigger_ref='oracle:stale:'+b['batch'])
+                if b.get('stale'):self.store.retract_observation(*self.batches[b['batch']][2],trigger_ref='oracle:stale:'+b['batch'], writer=_REVISION)
             return self.snapshot()
         if action=='execute_head_calls':
             batches=list(self.batches)

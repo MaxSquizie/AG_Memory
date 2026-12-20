@@ -1,7 +1,7 @@
 from .grammar import QUESTIONS
 from dataclasses import asdict, dataclass
 
-from ah.formalizer.addressing import observation_id as _observation_id
+from ah.formalizer.addressing import resolve_observation
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import MorphProvider
 from ah.formalizer.selection_protocol import ProtocolError, load_decision_schema
@@ -358,6 +358,7 @@ def commit_frontier(
     selector,
     *,
     version=1,
+    source_revision=1,
     morph=None,
     references=(),
     trigger=None,
@@ -375,9 +376,23 @@ def commit_frontier(
     release.validate_store(store._store)
     from .templates import resolve_senses
 
-    oid = _observation_id(source, start, end)
+    oid = resolve_observation(source, start, end, binding=binding)
+    edit = {}
+    if source_revision > 1:
+        versions = binding.versions(oid)
+        for previous_version in reversed(versions):
+            old = binding.input_snapshot(oid, previous_version)
+            if not old:
+                continue
+            if old.get("source_revision", 1) == source_revision:
+                version = previous_version
+                edit = {k: old[k] for k in ("supersedes_version", "trigger_ref") if k in old}
+            else:
+                version = previous_version + 1
+                edit = {"supersedes_version": previous_version, "trigger_ref": f"source_revision:{source_revision}"}
+            break
     frozen = binding.input_snapshot(oid, version)
-    if not frozen and version > 1:
+    if not frozen and version > 1 and not edit:
         frozen = binding.input_snapshot(oid, version - 1)
     if frozen:
         from .probes import Probe
@@ -392,10 +407,10 @@ def commit_frontier(
     else:
         grammar = FrontierGrammar(step, senses=resolve_senses(step, text, store._store, release, selector))
     revision = {}
-    if version != 1:
+    if version != 1 and not edit:
         if not trigger or not references or version < 2:
             raise ValueError("DECLARED_TRIGGER_REQUIRED")
-        oid = _observation_id(source, start, end)
+        oid = resolve_observation(source, start, end, binding=binding)
         previous = binding.input_snapshot(oid, version - 1)
         if not previous or digest(previous["frontier_evidence"]) != digest(grammar.evidence()):
             raise ValueError("SOURCE_CHANGED")
@@ -498,6 +513,8 @@ def commit_frontier(
         raw_input={
             "source_id": source,
             "range": [start, end],
+            "source_revision": source_revision,
+            **edit,
             **revision,
             **({"reading_support_refs":list(dependencies)} if dependencies else {}),
             **({"replaces_observation":list(replacement)} if replacement else {}),
@@ -609,6 +626,7 @@ def commit_answer(driver, step, store, binding, release, selector):
         grammar=grammar,
         raw_input={
             "source_id": turn.source,
+            "source_revision": turn.source_revision,
             "range": [a0, a1],
             "time_anchor": turn.time_anchor,
             "discourse_scope": turn.scope,
@@ -637,7 +655,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
     parent, left, right = recovery.antecedent
-    oid = _observation_id(parent, left, right)
+    oid = resolve_observation(parent, left, right, binding=binding)
     ledger = store.ledger
     live = ledger.paths()
     grounds = [
@@ -673,6 +691,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
         raw_input={
             "source_id": source,
             "range": [start, end],
+            "source_revision": driver.history[source][0].source_revision,
             "discourse_scope": step.discourse_scope,
             "context_snapshot": {"user_ref": step.speaker, "self_ref": step.addressee},
             "entity_binding_grounds": {

@@ -5,6 +5,7 @@ antecedents; a selected reference carries concrete source support IDs, so a
 later retraction invalidates its IdentityBinding through the ordinary cascade.
 """
 from __future__ import annotations
+from ah.formalizer.addressing import mention_entity_id
 from copy import deepcopy
 import json
 import re
@@ -152,7 +153,7 @@ def prepare_references(state, release):
         if speaker:
             units=[f.semantic.get('lexical_units',{}).get(speaker,{}) for f in state.frames if speaker in f.argument_token_refs]
             unit=units[0] if units else {};mention=unit.get('mention_ref',speaker)
-            contextual_ref=explicit.get(mention) or 'M:'+digest([state.source_uid,mention])
+            contextual_ref=explicit.get(mention) or mention_entity_id(state, mention)
             if any(v.pos=='NPRO' for v in evidence[speaker].variants) and mention not in explicit:
                 # A speaker slot is established, its identity is not. Defer
                 # the deictic binding until that slot resolves; never create
@@ -180,7 +181,7 @@ def prepare_references(state, release):
                 units=[f.semantic.get('lexical_units',{}).get(antecedent,{}) for f in state.frames if antecedent in f.argument_token_refs]
                 unit=units[0] if units else {}
                 mention=unit.get('mention_ref',antecedent)
-                uid=explicit.get(mention) or 'M:'+digest([state.source_uid,mention])
+                uid=explicit.get(mention) or mention_entity_id(state, mention)
                 local_targets.setdefault(uid,{'mention_ref':mention,'label':unit.get('surface',a.span)})
                 local.append({'entity_ref':uid,'binding_ref':'local:'+mention,
                     'source_tag':[state.source_uid,state.interpretation_version],

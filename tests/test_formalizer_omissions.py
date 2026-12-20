@@ -1,4 +1,5 @@
 """Resource-licensed missing ENTITY slots, never known-to-open fallback."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 import pytest
 from ah.core import AHCore
@@ -43,7 +44,7 @@ def test_real_commit_preserves_required_role_without_invented_identity(tmp_path,
     restored_core=AHCore(); restored=AHStoreAdapter(restored_core.store,journal,restored_core)
     assert restored._store.get_element_any_domain(entity.uid).meta==entity.meta
     assert len(restored.ledger.paths())==len(store.ledger.paths())>0
-    store.retract_observation(st.source_uid,1,trigger_ref='test-retract')
+    store.retract_observation(st.source_uid,1,trigger_ref='test-retract', writer=_REVISION)
     assert not store.ledger.paths()
 
 

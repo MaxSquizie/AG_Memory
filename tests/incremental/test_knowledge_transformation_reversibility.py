@@ -6,6 +6,7 @@
 хвост прерванной записи отбрасывается при восстановлении, черновик отбрасывается
 при сбое применения — живое состояние не меняется ни на шаг.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION
 from ah.formalizer.store_interface import StoreOp, TerminalOutcome
 from tools.formalizer_v7_test_support import journal_plan
 
@@ -29,7 +30,7 @@ def test_failed_transformation_restores_original_state_without_data_loss(tmp_pat
     )
     decision = journal_plan(store, ops, run_id="run:bad", observation_id="bad",
                             version=1, batch_hash="batch:bad")
-    result = store.commit_transaction(ops, decision.marker, decision)
+    result = store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
     assert result.outcome == TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY
 
     # Исходное состояние восстановлено: ни одна операция отказа не оставила следа.
@@ -63,3 +64,37 @@ def test_interrupted_transformation_recovers_and_store_keeps_working(tmp_path):
     assert reloaded._core.read_fact("negation") is not None
     # И повторное открытие по-прежнему даёт согласованное состояние.
     assert open_store(path)._core.read_fact("negation") is not None
+
+def test_interrupted_ledger_upgrade_keeps_exact_original(tmp_path, monkeypatch):
+    import pytest
+    from tests.incremental.test_knowledge_storage_format import legacy_file
+
+    codec, _ = legacy_file(tmp_path)
+    original = codec.path.read_bytes()
+
+    def interrupt(*args):
+        raise InterruptedError()
+
+    with monkeypatch.context() as patch:
+        patch.setattr("ah.core.persistence.os.replace", interrupt)
+        with pytest.raises(InterruptedError):
+            codec.migrate()
+    assert codec.path.read_bytes() == original
+    assert codec.load().core.read_fact("negation")
+    assert codec.migrate()
+
+
+def test_invalid_staged_conversion_never_replaces_original(tmp_path, monkeypatch):
+    import pytest
+    from ah.core.persistence import PersistenceError
+    from tests.incremental.test_knowledge_storage_format import legacy_file
+
+    codec, _ = legacy_file(tmp_path)
+    original = codec.path.read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr("ah.core.persistence.json.dumps", lambda *args, **kwargs: "{}")
+        with pytest.raises(PersistenceError, match="verification"):
+            codec.migrate()
+    assert codec.path.read_bytes() == original
+    assert codec.load().core.read_fact("negation")
+    assert not list(tmp_path.glob("*.tmp"))

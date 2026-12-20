@@ -276,8 +276,8 @@ class DocumentProcessor:
                             'range': [chunk.start, chunk.end]}
                 if source_timestamp is not None:
                     declared['time_anchor'] = source_timestamp.isoformat()
-                from ah.formalizer.addressing import observation_id as _observation_id
-                oid = _observation_id(source_ref, declared['range'][0], declared['range'][1])
+                from ah.formalizer.addressing import resolve_observation
+                oid = resolve_observation(source_ref, *declared['range'], binding=perception._formalizer._binding)
                 original = perception._formalizer._binding.input_snapshot(oid, 1)
                 if original is not None:
                     if original['text'] != chunk.text or source_timestamp is not None and original.get('time_anchor') != declared['time_anchor']:

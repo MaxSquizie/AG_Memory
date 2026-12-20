@@ -30,8 +30,11 @@ class Turn:
     function: str = "AUTO"
     relation: str = "NONE"
     confidence: float | None = None
+    source_revision: int = 1
 
     def __post_init__(self):
+        if type(self.source_revision) is not int or self.source_revision < 1:
+            raise ValueError("Invalid source revision")
         if self.confidence is not None and not 0<=self.confidence<=1:
             raise ValueError("Invalid confidence")
         if self.relation!="NONE" and not self.previous_source:

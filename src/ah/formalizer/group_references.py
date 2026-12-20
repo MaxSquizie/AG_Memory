@@ -1,4 +1,5 @@
 """TD references to selected nominal groups preserve their member identities."""
+from ah.formalizer.addressing import mention_entity_id
 from .canonical_ledger import digest
 
 
@@ -19,7 +20,7 @@ def candidates(state,mention_ref=None,window_size=None):
                 # Pronouns with unresolved identities cannot create members.
                 known=state.observation.get('entity_bindings',{}).get(mention)
                 if not known and any(v.pos=='NPRO' for v in evidence[tid].variants):break
-                members.append({'entity_ref':known or 'M:'+digest([state.source_uid,mention]),
+                members.append({'entity_ref':known or mention_entity_id(state, mention),
                     'mention_ref':mention,'source_token_ref':tid,'label':unit.get('surface',evidence[tid].span),'existing':bool(known)})
             else:
                 ids=sorted({m['entity_ref'] for m in members})

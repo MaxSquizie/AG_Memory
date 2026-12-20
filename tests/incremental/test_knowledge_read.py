@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 
 import pytest
@@ -66,7 +67,7 @@ def test_negated_operand_is_content_only(memory):
     assert view.content_accessible and not view.fact_visible
     assert view.usages[0]["parent_ref"] == uid
     assert core.read_fact(child) is None
-    store.retract(negation.eligible_support_ids[0])
+    store.retract(negation.eligible_support_ids[0], writer=_REVISION)
     assert core.read_knowledge(child) is None
     assert not core.read_knowledge(child, audit=True).content_accessible
 
@@ -82,7 +83,7 @@ def test_independent_dates_retraction_and_reload(memory, tmp_path):
     assert morning.eligible_support_ids != evening.eligible_support_ids
     assert core.read_fact(uid, point=12) is None
     assert len(evening.assertions) == 2
-    store.retract(evening.eligible_support_ids[0])
+    store.retract(evening.eligible_support_ids[0], writer=_REVISION)
     restored = AHCore()
     IncrementalStore(restored.store, JournalChannel(tmp_path / "ledger"), restored)
     assert restored.read_fact(uid, point=14) is None
@@ -113,7 +114,7 @@ def test_retracted_date_cannot_authorize_point_or_window(memory):
     uid = commit("time", point=0)
     fact = core.read_fact(uid, point=0)
     aid, = fact.eligible_assertion_ids
-    assert store.retract(aid)
+    assert store.retract(aid, writer=_REVISION)
     assert core.read_fact(uid, point=0) is None
     assert core.read_fact(uid, window=(-1, 1)) is None
     undated = core.read_fact(uid)
@@ -128,7 +129,7 @@ def test_read_refreshes_after_external_change_and_keeps_old_view(memory, tmp_pat
     uid = commit("s")
     prior = other.read_fact(uid)
     assert prior == core.read_fact(uid)
-    store.retract(prior.eligible_support_ids[0])
+    store.retract(prior.eligible_support_ids[0], writer=_REVISION)
     assert other.read_fact(uid) is None
     audit = other.read_knowledge(uid, audit=True)
     assert not audit.fact_visible

@@ -1,3 +1,4 @@
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 import pytest
 
 from ah.core import AHCore
@@ -44,7 +45,7 @@ def submit(store, source, changes=None):
     ops = plan(source, changes)
     decision = journal_plan(store, ops, run_id="run:"+source, observation_id=source, version=1,
                             batch_hash="batch:"+source)
-    return store.commit_transaction(ops, decision.marker, decision)
+    return store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
 
 
 def test_one_graph_with_two_independent_observations_and_replay(tmp_path):
@@ -69,9 +70,9 @@ def test_one_graph_with_two_independent_observations_and_replay(tmp_path):
     assert fact.element.operands == (core.ref("event"),)
     assert fact.eligible_support_ids == ("proof:one", "proof:two")
     assert [row["type"] for row in fact.history] == ["CREATED", "SUPPORT_ADDED", "SUPPORT_ADDED"]
-    store.retract_observation("one", 1, trigger_ref="withdraw-one")
+    store.retract_observation("one", 1, trigger_ref="withdraw-one", writer=_REVISION)
     assert core.read_fact("negation").eligible_support_ids == ("proof:two",)
-    store.retract_observation("two", 1, trigger_ref="withdraw-two")
+    store.retract_observation("two", 1, trigger_ref="withdraw-two", writer=_REVISION)
     assert open_store(path)._core.read_fact("negation") is None
 
 
@@ -108,7 +109,7 @@ def test_direct_observations_can_support_an_existing_node_without_recreating_it(
     before = set(core.store.all_uids())
     ops = plan("two")[-2:]
     decision = journal_plan(store, ops, run_id="second", observation_id="two", version=1, batch_hash="second")
-    result = store.commit_transaction(ops, decision.marker, decision)
+    result = store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
     assert result.outcome == TerminalOutcome.APPLIED
     assert not result.applied_uids
     assert set(core.store.all_uids()) == before

@@ -20,9 +20,9 @@ def internal_period(tokens, i, text):
         return False
     if prev.surface.isupper() and nxt.surface[0].isupper():
         return True
-    return (nxt.surface[0].islower() or nxt.surface in {"--", "—", "–", ",", ";"}) and any(
-        "Abbr" in p.tag for p in analyzer().parse(prev.surface)
-    )
+    return (
+        nxt.surface[0].islower() or nxt.surface in {"--", "—", "–", ",", ";"}
+    ) and any("Abbr" in p.tag for p in analyzer().parse(prev.surface))
 
 
 def syntax_tokens(tokens):
@@ -56,3 +56,48 @@ def syntax_tokens(tokens):
         else:
             result.append(token)
     return tuple(result)
+
+
+def stable_tokens(text, offset, final):
+    tokens = tuple(
+        Occurrence(m[0], m.start(), m.end()) for m in TOKEN.finditer(text, offset)
+    )
+    if final:
+        return tokens, len(tokens)
+    limit = max(
+        (i for i in range(len(text) - 1, offset - 1, -1) if text[i].isspace()),
+        default=offset,
+    )
+    count = 0
+    for i, t in enumerate(tokens):
+        if t.end > limit:
+            break
+        if t.surface[0].isdecimal() and re.fullmatch(
+            r"[ \u00a0\u202f]\d{0,3}", text[t.end :]
+        ):
+            break
+        if (
+            t.surface == "."
+            and i
+            and len(tokens[i - 1].surface) == 1
+            and tokens[i - 1].surface.isalpha()
+            and i + 1 == len(tokens)
+        ):
+            count -= 1
+            break
+        count += 1
+    return tokens, count
+
+
+def source_offsets(text, start, end):
+    if not 0 <= start <= end <= len(text):
+        raise ValueError("Invalid source range")
+
+    def position(i):
+        prefix = text[:i]
+        return len(prefix.encode("utf-8")), len(
+            prefix.replace("\r\n", "\n").encode("utf-16-le")
+        ) // 2
+
+    left, right = position(start), position(end)
+    return (left[0], right[0]), (left[1], right[1])

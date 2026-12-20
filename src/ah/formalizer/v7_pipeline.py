@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass,field
 from uuid import uuid4
-from .addressing import observation_id as _observation_id
+from .addressing import resolve_observation
 from .canonical_ledger import digest
 from .native_frontend import run_native
 from .native_plan import build_plan
@@ -24,7 +24,7 @@ class InterpretationReport:
     node_refs: tuple[str,...]=()
 
 
-def _observation(text,*,version,observation_id=None,raw_input=None,context_facts=(),incremental=False):
+def _observation(text,*,version,observation_id=None,raw_input=None,context_facts=(),incremental=False,binding=None):
     raw=dict(raw_input or {})
     if raw.get('clarification_channel','AVAILABLE') not in {'AVAILABLE','UNAVAILABLE'}:
         raise ValueError('CLARIFICATION_CHANNEL_INVALID')
@@ -100,8 +100,13 @@ def _observation(text,*,version,observation_id=None,raw_input=None,context_facts
     if raw.get('source_id') is not None:
         raw.setdefault('revision',revision)
         # Source revision identifies an interpretation input, not the observation.
-        oid=_observation_id(raw['source_id'],raw['range'][0],raw['range'][1])
-        if observation_id and observation_id!=oid: raise ValueError('OBSERVATION_ID_MISMATCH')
+        if span[1]-span[0] != len(text) and not (incremental and ("dialogue_ground" in raw or "ellipsis_ground" in raw or "completion" in raw)):
+            raise ValueError("INPUT_REJECTED: source range length")
+        oid=resolve_observation(raw["source_id"], *span, binding=binding, supplied=observation_id)
+        if binding is not None and (revision > 1 or "supersedes_observation_id" in raw):
+            prior = binding.predecessor(raw["source_id"], revision, span, raw.get("supersedes_observation_id"))
+            if prior:
+                raw["supersedes_observation_id"] = prior
     else: oid=observation_id or 'observation:'+uuid4().hex
     raw.update(observation_id=oid,interpretation_version=version,context_facts=list(context_facts or raw.get('context_facts',())))
     return raw
@@ -129,7 +134,7 @@ def run_from_state(state,store,binding,*,schema=None,run_id=None,version=1,obser
 
 def interpret_full(text,schema,selector,store,binding,*,morph=None,context_facts=(),run_id=None,version=1,observation_id=None,template_map=None,registry=None,policy=None,release=None,raw_input=None,ignition=None,structure_mode='region_probes',grammar=None):
     if release is not None: release.assert_integrity()
-    observation=_observation(text,version=version,observation_id=observation_id,raw_input=raw_input,context_facts=context_facts,incremental=grammar is not None)
+    observation=_observation(text,version=version,observation_id=observation_id,raw_input=raw_input,context_facts=context_facts,incremental=grammar is not None,binding=binding)
     if structure_mode not in {'region_probes','legacy_proposal'}: raise ValueError('STRUCTURAL_CONTRACT_INVALID')
     if grammar is not None:
         observation['frontier_evidence'] = grammar.evidence()

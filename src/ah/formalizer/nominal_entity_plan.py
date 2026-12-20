@@ -1,4 +1,5 @@
 """One compiler for entity introductions and local-reference anchor introductions."""
+from ah.formalizer.addressing import mention_entity_id
 from .canonical_ledger import digest
 
 
@@ -14,7 +15,7 @@ def operations(state,frame,tid,tag,measures=(),reference=None):
     known=reference['target_ref'] if reference else state.observation.get('entity_bindings',{}).get(mention_ref)
     from .referential_placeholder import payload as unknown_reference, uid as reference_uid
     placeholder=unknown_reference(state,unit)
-    mid=reference_uid(placeholder['referential_placeholder']) if placeholder else known or 'M:'+digest([state.source_uid,mention_ref])
+    mid=reference_uid(placeholder['referential_placeholder']) if placeholder else known or mention_entity_id(state, mention_ref)
     local=state.observation.get('local_reference_targets',{}).get(mid)
     name=None if placeholder else local['label'] if local else unit.get('surface',ev.span)
     scalar=[]

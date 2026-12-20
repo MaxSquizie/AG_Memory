@@ -1,4 +1,5 @@
 """Two-boundary time: source coverage, uncertainty, commit and replay."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from datetime import datetime
 import pytest
@@ -131,7 +132,7 @@ def test_interval_commits_recovers_replays_and_retracts_through_actual_store(tmp
     assert digest(store.ledger.data)==before
     core2=AHCore();restored=AHStoreAdapter(core2.store,journal,core2)
     assert digest(restored.ledger.data)==before
-    store.retract_observation(state.source_uid,1,trigger_ref='retract-range')
+    store.retract_observation(state.source_uid,1,trigger_ref='retract-range', writer=_REVISION)
     assert not store.ledger.paths()
     assert store.ledger.data['assertions'][assertion['assertion_id']]['status']=='RETRACTED'
 

@@ -1,4 +1,5 @@
 """Concrete recovery/migration boundary checks, independent of gold answers."""
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 from copy import deepcopy
 from dataclasses import replace
 
@@ -83,7 +84,7 @@ def test_binding_premise_death_is_terminal_in_same_cascade(tmp_path):
     session=Session([ATOM,OTHER],tmp_path/'journal')
     _,antecedent_sid,_=session.obs('antecedent',ATOM)
     session.prepare('dependent',[OTHER]);ops,provisional,tag=session.batches['dependent']
-    session.store.append_terminal('batch:dependent',TerminalOutcome.STALE_SUPERSEDED,'retagged typed fixture')
+    session.store.append_terminal('batch:dependent',TerminalOutcome.STALE_SUPERSEDED,'retagged typed fixture', writer=_FORMALIZATION)
     binding=StoreOp('SET_IDENTITY_BINDING',{
         'binding_id':'B','target_ref':'fixture:M:'+digest('book'),
         'mention_ref':'mention:dependent','premise_support_refs':[antecedent_sid],
@@ -97,10 +98,10 @@ def test_binding_premise_death_is_terminal_in_same_cascade(tmp_path):
     adjusted=tuple(adjusted)
     decision=journal_plan(session.store,adjusted,run_id=provisional.run_id,
         observation_id=tag[0],version=tag[1],batch_hash='dependent-bound',fragments=provisional.committed)
-    session.store.commit_transaction(adjusted,decision.marker,decision)
+    session.store.commit_transaction(adjusted,decision.marker,decision, writer=_FORMALIZATION)
     assert session.store.ledger.data['bindings']['B']['status']=='LIVE'
     dependent_sids=[sid for sid,s in session.store.ledger.data['supports'].items() if s.get('source_tag')==tag]
-    session.store.retract_observation('oracle:antecedent',1,trigger_ref='premise-death')
+    session.store.retract_observation('oracle:antecedent',1,trigger_ref='premise-death', writer=_REVISION)
     assert session.store.ledger.data['bindings']['B']['status']=='INVALID'
     assert all(session.store.ledger.data['supports'][sid]['status']=='SUPERSEDED' for sid in dependent_sids)
     session.store.recover_from_head()

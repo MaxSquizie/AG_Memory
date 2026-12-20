@@ -1,4 +1,5 @@
 """Whole-variant modifier forests and incomplete search boundaries."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 import pytest
 from ah.core import AHCore
@@ -75,7 +76,7 @@ def test_linked_adjectives_and_head_survive_real_commit_recovery(tmp_path):
     rebuilt=AHCore();restored=AHStoreAdapter(rebuilt.store,journal,rebuilt)
     from ah.formalizer.canonical_ledger import digest
     assert digest(restored.ledger.data)==digest(store.ledger.data)
-    store.retract_observation(st.source_uid,1,trigger_ref='retract')
+    store.retract_observation(st.source_uid,1,trigger_ref='retract', writer=_REVISION)
     assert not store.ledger.f_visible() and not store.ledger.s_accessible()
 
 

@@ -5,6 +5,7 @@ releases independently of corpus answers. Every checkpoint below comes from
 the actual ledger, binding, provider log, or migration receipt. No gold checks
 are accepted by this module.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 from copy import deepcopy
 from dataclasses import asdict, replace
 
@@ -52,8 +53,8 @@ def _releases(session, ambiguous=False):
                   'edges':[{'kind':'ARGUMENT','from':'p','to':'a','role_id':'SUBJECT'}]},
         'constraints':[{'kind':'BEFORE','left':'a','right':'p'}],
         'priority':0,'min_evidence':2,'coverage_tag':'TEST_ONLY'}
-    senses=[('MIG_ARRIVE','прийти','VERB',[role('SUBJECT')],'EVENT')]
-    if ambiguous: senses.append(('MIG_ARRIVE_OTHER','прийти','VERB',[role('SUBJECT')],'EVENT'))
+    senses=[('MIG_ARRIVE','прийти','VERB',[role('SUBJECT')],'EVENT','Reach a destination')]
+    if ambiguous: senses.append(('MIG_ARRIVE_OTHER','прийти','VERB',[role('SUBJECT')],'EVENT','Enter a new state'))
     known=test_release(session.core,senses,[rule])
     m=deepcopy(known.manifest)
     for bucket in m['entries']:
@@ -91,7 +92,7 @@ def _version_fixture(session, oid, versions):
         # a discarded provisional fixture plan is made terminal before the
         # replacement journal record, so it cannot block the global head.
         from ah.formalizer.store_interface import TerminalOutcome
-        session.store.append_terminal('batch:'+batch,TerminalOutcome.STALE_SUPERSEDED,'fixture retag before execution')
+        session.store.append_terminal('batch:'+batch,TerminalOutcome.STALE_SUPERSEDED,'fixture retag before execution', writer=_FORMALIZATION)
         tag=[oid,version]
         adjusted=tuple(replace(op,payload={**op.payload,'source_tag':tag})
             if 'source_tag' in op.payload else op for op in ops)
@@ -182,7 +183,7 @@ def _execute_migration(session,p):
     if failure=='AFTER_STORE_BEFORE_TERMINAL': session.store.recover_from_head()
     retirement_checkpoint={sid:deepcopy(session.store.ledger.data['supports'][sid]) for sid in old_supports}
     if failure=='AFTER_SUCCESS_RETRACT_V2':
-        session.store.retract_observation(oid,p['to_version'],trigger_ref='oracle:retract-migrated-version')
+        session.store.retract_observation(oid,p['to_version'],trigger_ref='oracle:retract-migrated-version', writer=_REVISION)
     session.api.update({'migration.reinterpret_observation / v7_pipeline.interpret_full',
         'AHStoreAdapter.commit_transaction / SUPERSEDE_VERSION / LINK_OPEN_TEMPLATE'})
     result=_migration_view(session,old_supports,baseline,retirement_checkpoint)
@@ -285,7 +286,7 @@ def migration_action(session,action,p):
         links=_links(session,oid,1,sids);bad=p['invalid_condition']
         item={'observation_id':oid,'previous_version':1,'open_template_links':links}
         if bad=='name_similarity_only':item['open_template_links'][0]['evidence_refs']=[]
-        elif bad=='dead_equivalence_support': session.store.retract(sids[0],reason='fixture declared equivalence retraction')
+        elif bad=='dead_equivalence_support': session.store.retract(sids[0],reason='fixture declared equivalence retraction', writer=_REVISION)
         elif bad=='changed_frozen_source_text':binding._inputs[(oid,1)]['text']='changed bytes'
         elif bad=='reused_target_version':
             reserved_input=binding.input_snapshot(oid,1)
@@ -307,7 +308,7 @@ def migration_action(session,action,p):
         return {'migration':{'applied':bool(session.store.ledger.data['open_template_links'])},'aliases':_actual_graph_links(session),'diagnostics':{'codes':codes}}
     if action=='supersede_version':
         _version_fixture(session,p['observation'],p['versions'])
-        session.store.supersede_observation(p['observation'],p['supersede'],trigger_ref='oracle:version-supersede')
+        session.store.supersede_observation(p['observation'],p['supersede'],trigger_ref='oracle:version-supersede', writer=_REVISION)
         grouped={}
         for support in session.store.ledger.data['supports'].values():
             oid,version=support['source_tag'];grouped[oid+':v'+str(version)]=support['status']
@@ -338,7 +339,7 @@ def migration_action(session,action,p):
               'role_id':locative['roles']['LOCATION'],'key_roles':[locative['roles']['THEME']]}
         bucket['entries']=[rule];m['dependency_versions']['IncompatibilityRules']=bucket['version']
         release=_resign(m);before={sid:s['status'] for sid,s in session.store.ledger.data['supports'].items()}
-        session.store.rescan_conflicts(release,trigger_ref='oracle:declared-incompatibility-release')
+        session.store.rescan_conflicts(release,trigger_ref='oracle:declared-incompatibility-release', writer=_REVISION)
         session.release=release;result=session.snapshot()
         result['store']['auto_retraction_count']=sum(session.store.ledger.data['supports'][sid]['status']!=v for sid,v in before.items())
         session.api.add('AHStoreAdapter.rescan_conflicts / signed IncompatibilityRules release')
@@ -383,8 +384,8 @@ def migration_action(session,action,p):
             from ah.formalizer.store_interface import JournalRecord
             payload={'kind':'BATCH','batch_hash':decision.batch_hash,'ops':[asdict(o) for o in ops],
                 'decision':{**asdict(decision),'outcome':decision.outcome.value}}
-            session.store.append_journal('observation',JournalRecord('observation',decision.run_id,payload))
-        try: result=session.store.commit_transaction(ops,decision.marker,decision);codes=[]
+            session.store.append_journal('observation',JournalRecord('observation',decision.run_id,payload), writer=_FORMALIZATION)
+        try: result=session.store.commit_transaction(ops,decision.marker,decision, writer=_FORMALIZATION);codes=[]
         except JournalIntegrityError: result=None;codes=['INTEGRITY_ERROR']
         session.api.add('AHStoreAdapter.commit_transaction committed marker hash guard')
         return {'store':{'repeated_operation_count':len(result.applied_uids) if result is not None else 0},

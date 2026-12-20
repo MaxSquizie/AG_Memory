@@ -390,11 +390,10 @@ class IncrementalWindow(QMainWindow):
         self.source.setPlainText(text)
         cursor = self.source.textCursor()
 
-        def units(i):
-            return len(text[:i].replace("\r\n", "\n").encode("utf-16-le")) // 2
-
-        cursor.setPosition(units(start))
-        cursor.setPosition(units(end), QTextCursor.KeepAnchor)
+        from ah.incremental.segmentation import source_offsets
+        _, (left, right) = source_offsets(text, start, end)
+        cursor.setPosition(left)
+        cursor.setPosition(right, QTextCursor.KeepAnchor)
         self.source.setTextCursor(cursor)
         self.source.ensureCursorVisible()
 

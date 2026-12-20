@@ -219,6 +219,16 @@ class MemorySession:
         args = self.store, self.binding, self.release, driver.selector
         try:
             target = None
+            if turn.source_revision > 1 and not turn.replacement:
+                parent = self.binding.predecessor(turn.source, turn.source_revision, d.source[1:])
+                if parent:
+                    for v in reversed(self.binding.versions(parent)):
+                        tag = [parent, v]
+                        row = self.store.ledger.data["observations"].get(digest(tag), {})
+                        if row.get("status") == "LIVE":
+                            target = tag
+                            ws.excluded_tag = tuple(tag)
+                            break
             if turn.replacement:
                 if d.answer or d.recovery:
                     raise ValueError("Нужна самостоятельная замена")
@@ -264,6 +274,7 @@ class MemorySession:
                     *args,
                     references=refs,
                     replacement=target,
+                    source_revision=turn.source_revision,
                     dependencies=sorted(result.dependencies),
                     reads=result.reads,
                     reference_probes=[asdict(p) for p in result.probes],

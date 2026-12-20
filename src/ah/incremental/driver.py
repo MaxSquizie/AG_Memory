@@ -59,7 +59,26 @@ class Driver:
         )
 
     def process(self, text: str, turn: Turn) -> tuple[Step, ...]:
-        if not turn.source or not text.strip():
+        if not isinstance(text, str):
+            stream = self.portions(turn)
+            for ordinal, content in text:
+                stream.feed(ordinal, content)
+            return stream.finish()
+        reader = self._reader(turn)
+        next(reader)
+        try:
+            reader.send((text, True))
+        except StopIteration as done:
+            return done.value
+        raise RuntimeError("Unfinished input")
+
+    def portions(self, turn, *, revision=None, journal=None):
+        from .portions import PortionStream
+
+        return PortionStream(self, turn, revision=revision, journal=journal)
+
+    def _reader(self, turn, checkpoints=()):
+        if not turn.source:
             raise ValueError("Source and text required")
         if (
             self.memory
@@ -67,24 +86,29 @@ class Driver:
             and turn.source in self.memory.conversation.entries
         ):
             self.memory.conversation.restore(self, turn.source)
-        if turn.source in self.history:
-            prior, original, steps = self.history[turn.source]
-            if prior != turn or original != text:
+        prior = self.history.get(turn.source)
+        if prior and turn.source_revision <= prior[0].source_revision:
+            if prior[0] != turn:
                 raise ValueError("Source revision conflict")
-            return steps
-        if turn.replacement:
-            if not self.memory or turn.function != "AUTO":
-                raise ValueError("Нужна запись утверждения")
-            marks = [t for t in source_tokens(text) if t.surface in {".", "?", "!"}]
-            if (
-                len(marks) > 1
-                or marks
-                and text[marks[0].end :].strip()
-                or re.search(r"\n\s*\n", text)
-            ):
-                raise ValueError("Замена требует одного фрагмента")
-            if not self.memory.conversation.preview(turn.replacement, turn.speaker)["tag"]:
-                raise ValueError("Нет исходного утверждения")
+            offset = 0
+            while True:
+                chunk, final = yield ()
+                if not prior[1].startswith(chunk, offset):
+                    raise ValueError("Source revision conflict")
+                offset += len(chunk)
+                if final:
+                    if offset != len(prior[1]):
+                        raise ValueError("Source revision conflict")
+                    return prior[2]
+        text = ""
+        restored = {
+            tuple(f["source"]): f for row in checkpoints for f in row["fragments"]
+        }
+        if restored:
+            from .conversation import Playback
+
+            playback = Playback(restored.values())
+            self.memory.conversation.restore_outcomes(restored.values())
         steps = []
         questions = dict(self.questions)
         prefix = PrefixPairs()
@@ -94,11 +118,19 @@ class Driver:
 
         def advance(boundary, end=None):
             nonlocal forest
-            selector = self.selector
-            if boundary and self.memory:
+            address = (turn.source, prefix.tokens[0].start, prefix.tokens[-1].end)
+            replayed = boundary and address in restored
+            selector = playback if replayed else self.selector
+            if boundary and self.memory and not replayed:
+                if prior:
+                    self.memory.outcomes.pop(
+                        (turn.source, prefix.tokens[0].start, prefix.tokens[-1].end),
+                        None,
+                    )
                 self.memory.begin(text, turn, prefix, end or prefix.tokens[-1].end)
                 if getattr(type(selector), "automatic", False) or boundary == "?":
                     from .contextual import prepare
+
                     prepare(self.memory, turn, prefix, steps, text)
                 if (
                     self.memory.conversation.feedback
@@ -154,14 +186,19 @@ class Driver:
                 if self.memory:
                     previous = self.memory.antecedents(self, turn, previous)
                 decision = recover(
-                    prefix, decision, turn, text, (*previous, *steps), self.selector
+                    prefix,
+                    decision,
+                    turn,
+                    text,
+                    (*previous, *steps),
+                    playback if replayed else self.selector,
                 )
             view = syntax_tokens(prefix.tokens)
             if forest is None or view != forest.tokens:
                 forest = Forest(view, forest)
             if boundary and boundary != "?" and view == prefix.tokens:
                 decision, forest = short_projection(
-                    forest, decision, text, self.selector
+                    forest, decision, text, playback if replayed else self.selector
                 )
             steps.append(
                 Step(
@@ -184,13 +221,20 @@ class Driver:
             )
             if boundary:
                 forest = None
-                if self.memory:
+                if self.memory and not replayed:
                     self.questions = questions
                     self.history[turn.source] = turn, text, tuple(steps)
                     try:
                         self.memory.finish(self, steps[-1], text)
+                        if not final:
+                            self.memory.conversation.save(
+                                turn, text, steps[-1:], breaks, probes, partial=True
+                            )
                     finally:
-                        del self.history[turn.source]
+                        if prior:
+                            self.history[turn.source] = prior
+                        else:
+                            del self.history[turn.source]
             if decision.query and (
                 not self.memory
                 or self.memory.outcomes[decision.source].act["function"] == "QUESTION"
@@ -204,51 +248,117 @@ class Driver:
 
         previous_end = 0
         stack = []
-        tokens = source_tokens(text)
         from .speech import separate
+        from .segmentation import stable_tokens
 
-        breaks, probes = self.breaks.get(turn.source, ((), ()))
-        if self.memory:
-            breaks, probes = separate(tokens, text, turn, self.selector)
-            self.breaks[turn.source] = (breaks, probes)
-        split = dict(breaks)
-        for index, token in enumerate(tokens):
-            if index in split and prefix.tokens:
-                advance("UTTERANCE")
-                prefix = PrefixPairs()
-                opened, closed = IncrementalSolver(), IncrementalSolver()
-                if split[index] > index:
-                    continue
-            if (
-                prefix.tokens
-                and not stack
-                and re.search(r"\n\s*\n", text[previous_end : token.start])
-            ):
-                advance("PARAGRAPH")
-                prefix = PrefixPairs()
-                opened, closed = IncrementalSolver(), IncrementalSolver()
-            previous_end = token.end
-            delimit(stack, token.surface)
-            if (
-                not stack
-                and token.surface in {".", "?", "!"}
-                and not internal_period(tokens, index, text)
-            ):
-                if prefix.tokens:
-                    marks = re.match(r"[.?!]+", text[token.start :])[0]
-                    advance(
-                        "?" if "?" in marks else token.surface, token.start + len(marks)
+        breaks, probes = (
+            self.breaks.get(turn.source, ((), ())) if not prior else ((), ())
+        )
+        if checkpoints:
+            breaks = checkpoints[0]["breaks"]
+            from .probes import Probe
+
+            probes = tuple(Probe(**data) for data in checkpoints[0]["boundary_probes"])
+        base = cursor = emitted = 0
+        speech_pending = bool(
+            not checkpoints
+            and self.memory
+            and self.selector
+            and not turn.reply_to
+            and turn.function == "AUTO"
+        )
+        while True:
+            chunk, final = yield tuple(steps[emitted:])
+            emitted = len(steps)
+            text += chunk
+            if final and not text.strip():
+                raise ValueError("Source and text required")
+            if turn.replacement and not final:
+                continue
+            if turn.replacement:
+                if not self.memory or turn.function != "AUTO":
+                    raise ValueError("Нужна запись утверждения")
+                marks = [t for t in source_tokens(text) if t.surface in {".", "?", "!"}]
+                if (
+                    len(marks) > 1
+                    or marks
+                    and text[marks[0].end :].strip()
+                    or re.search(r"\n\s*\n", text)
+                ):
+                    raise ValueError("Замена требует одного фрагмента")
+                if not self.memory.conversation.preview(turn.replacement, turn.speaker)[
+                    "tag"
+                ]:
+                    raise ValueError("Нет исходного утверждения")
+            tokens, count = stable_tokens(text, cursor, final)
+            if speech_pending:
+                from .prefix_pairs import finite
+                from .morphology import lexical_readings
+
+                ready = tokens[:count]
+                if final or any(t.surface in {".", "?", "!", ":", ";"} for t in ready):
+                    breaks, probes = separate(
+                        (*prefix.tokens, *ready), text, turn, self.selector
                     )
+                    self.breaks[turn.source] = (breaks, probes)
+                    speech_pending = False
+                elif not any(finite(f) for domain in prefix.domains for f in domain):
+                    count = next(
+                        (
+                            i + 1
+                            for i, t in enumerate(ready)
+                            if any(finite(f) for f in lexical_readings(t))
+                        ),
+                        count,
+                    )
+                else:
+                    count = 0
+            split = dict(breaks)
+            for index, token in enumerate(tokens[:count]):
+                if base + index in split and prefix.tokens:
+                    advance("UTTERANCE")
                     prefix = PrefixPairs()
                     opened, closed = IncrementalSolver(), IncrementalSolver()
-                continue
-            prefix.append(token)
-            advance(None)
+                    if split[base + index] > base + index:
+                        continue
+                if (
+                    prefix.tokens
+                    and not stack
+                    and re.search(r"\n\s*\n", text[previous_end : token.start])
+                ):
+                    advance("PARAGRAPH")
+                    prefix = PrefixPairs()
+                    opened, closed = IncrementalSolver(), IncrementalSolver()
+                previous_end = token.end
+                delimit(stack, token.surface)
+                if (
+                    not stack
+                    and token.surface in {".", "?", "!"}
+                    and not internal_period(tokens, index, text)
+                ):
+                    if prefix.tokens:
+                        marks = re.match(r"[.?!]+", text[token.start :])[0]
+                        advance(
+                            "?" if "?" in marks else token.surface,
+                            token.start + len(marks),
+                        )
+                        prefix = PrefixPairs()
+                        opened, closed = IncrementalSolver(), IncrementalSolver()
+                    continue
+                prefix.append(token)
+                advance(None)
+            base += count
+            if count:
+                cursor = tokens[count - 1].end
+            if final:
+                break
         if prefix.tokens:
             advance("END_OF_TEXT")
         result = tuple(steps)
         self.questions = questions
         if self.memory:
-            self.memory.conversation.save(turn, text, result, breaks, probes)
+            self.memory.conversation.save(
+                turn, text, result, breaks, probes, restored=restored
+            )
         self.history[turn.source] = turn, text, result
         return result

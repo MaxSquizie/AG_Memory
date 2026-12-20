@@ -91,5 +91,6 @@ def journal_plan(store,ops,run_id='run-1',observation_id='obs1',version=2,batch_
     decision=CommitDecision(run_id,batch_hash,marker,digest([asdict(op) for op in ops]),TerminalOutcome.APPLIED,committed=tuple(fragments))
     assert InterpretationRunBinding(store._journal).acquire(run_id,observation_id,version)
     payload={'kind':'BATCH','batch_hash':batch_hash,'ops':[asdict(op) for op in ops],'decision':{**asdict(decision),'outcome':decision.outcome.value}}
-    store.append_journal('observation',JournalRecord('observation',run_id,payload))
+    from ah.formalizer.write_permissions import _FORMALIZATION
+    store.append_journal('observation',JournalRecord('observation',run_id,payload), writer=_FORMALIZATION)
     return decision

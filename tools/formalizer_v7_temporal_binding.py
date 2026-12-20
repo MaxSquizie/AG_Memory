@@ -4,6 +4,7 @@ Input payloads specify fixtures and schedules only. All outputs are read from
 canonical records, the immutable WAL, or actual rule validation; no gold checks
 are received by this module.
 """
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import replace
 from tools import formalizer_v7_runtime_adapter as base
@@ -272,13 +273,13 @@ def temporal_action(s, action, p):
         s.aliases[p['assertion_id']] = aid
         before = len(s.store._journal.scan_unprocessed(0))
         if scope == 'OBSERVATION':
-            s.store.retract_observation(*s.sources['time-source'], trigger_ref='oracle:whole-observation')
+            s.store.retract_observation(*s.sources['time-source'], trigger_ref='oracle:whole-observation', writer=_REVISION)
         elif scope == 'ASSERTION':
-            s.store.retract(aid, reason='oracle:exact-assertion')
+            s.store.retract(aid, reason='oracle:exact-assertion', writer=_REVISION)
         elif scope == 'BINDING':
-            s.store.retract(s.aliases['B'], reason='oracle:binding-invalid')
+            s.store.retract(s.aliases['B'], reason='oracle:binding-invalid', writer=_REVISION)
         elif scope == 'PREMISE':
-            s.store.retract(ground, reason='oracle:binding-premise-dead')
+            s.store.retract(ground, reason='oracle:binding-premise-dead', writer=_REVISION)
         else:
             raise ValueError('UNKNOWN_RETRACTION_SCOPE')
         rows = s.store._journal.scan_unprocessed(0)[before:]
@@ -321,7 +322,7 @@ def temporal_action(s, action, p):
         }
         release, _ = sign_test_release(manifest)
         before = sum(v['status'] != 'LIVE' for v in s.store.ledger.data['supports'].values())
-        s.store.rescan_conflicts(release, trigger_ref='oracle:declared-resource-change')
+        s.store.rescan_conflicts(release, trigger_ref='oracle:declared-resource-change', writer=_REVISION)
         s.release = release
         result = s.snapshot()
         result['store']['auto_retraction_count'] = sum(v['status'] != 'LIVE' for v in s.store.ledger.data['supports'].values()) - before
@@ -338,7 +339,7 @@ def temporal_action(s, action, p):
             paths.extend(own)
         value = independent(s.store.ledger, *paths)
         closures = [source_premise_closure(s.store.ledger, sid) for sid in paths]
-        s.store.retract_observation(*s.sources[p['observation_sources'][0]], trigger_ref='oracle:independence')
+        s.store.retract_observation(*s.sources[p['observation_sources'][0]], trigger_ref='oracle:independence', writer=_REVISION)
         s.api.add('proof_closure.source_premise_closure / independent / path-local observation retraction')
         return {**s.snapshot(), 'proof': {'independent': value, 'closures': closures,
                                         'retract_O1_keeps_s2': paths[1] in s.store.ledger.paths()}}
@@ -455,7 +456,7 @@ def temporal_action(s, action, p):
             if not refs:
                 raise ValueError('FIXTURE_HAS_NO_CONFLICT_EVIDENCE')
             for ref in sorted(set(refs)):
-                s.store.retract(ref, reason='oracle:conflict-evidence-change-before-recovery')
+                s.store.retract(ref, reason='oracle:conflict-evidence-change-before-recovery', writer=_REVISION)
         s.api.add('AHStoreAdapter.retract concrete conflict evidence before decision recovery')
         return s.snapshot()
     if action == 'seed_temporal_or':
@@ -468,7 +469,7 @@ def temporal_action(s, action, p):
         return s.snapshot()
     if action == 'replace_not_observation':
         state = s.temporal_or
-        s.store.retract_observation(*s.sources[p['old_source']], trigger_ref='oracle:replace-negative-observation')
+        s.store.retract_observation(*s.sources[p['old_source']], trigger_ref='oracle:replace-negative-observation', writer=_REVISION)
         _, paths, assertions, _ = observation(s, p['new_source'], state['negative'], p['not_window'])
         state.update(not_paths=paths, not_assertions=assertions, not_source=p['new_source'])
         return s.snapshot()

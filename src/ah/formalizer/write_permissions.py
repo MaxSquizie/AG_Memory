@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Write-permission model (P02.8) — separation of write rights between mechanisms.
 
 V8 «Разграничение прав записи»: three mechanisms receive distinct write
@@ -23,82 +22,69 @@ The matrix is deliberately explicit: an operation that is not listed here is
 not writable by anyone (fail-closed), so a new mutation type cannot silently
 become world-writable.
 """
+
 from __future__ import annotations
 
 from enum import Enum
+from types import MappingProxyType
 from typing import Iterable
 
 
 class WriteRole(str, Enum):
     """The three write-capable mechanisms of the formalizer."""
 
-    FORMALIZATION = "FORMALIZATION"  # T6: received information (facts)
-    INFERENCE = "INFERENCE"          # goal executor: proven consequences
-    REVISION = "REVISION"            # T6b / retraction: relevance changes
+    FORMALIZATION = "FORMALIZATION"
+    INFERENCE = "INFERENCE"
+    REVISION = "REVISION"
 
 
 class WritePermissionError(ValueError):
     """A writer role attempted an operation it is not allowed to perform."""
 
 
-# --------------------------------------------------------------------------- #
-# Operation type -> writer roles allowed to emit it. Fail-closed: an op_type
-# absent from this map is not writable by any role.
-# --------------------------------------------------------------------------- #
 _F = WriteRole.FORMALIZATION
 _I = WriteRole.INFERENCE
 _R = WriteRole.REVISION
 
-WRITE_PERMISSIONS: dict[str, frozenset[WriteRole]] = {
-    # -- formalization: received information (facts) ------------------------ #
-    "DECLARE_FRAGMENT":        frozenset({_F}),
-    "ADD_ROOT_SUPPORT":        frozenset({_F}),
-    "SET_IDENTITY_BINDING":    frozenset({_F}),
-    "WRITE_COMMITTED_RX":      frozenset({_F}),
-    "LINK_OPEN_TEMPLATE":      frozenset({_F}),
-    "ENSURE_ENTITY":           frozenset({_F}),
-    "ENSURE_TEMPLATE":         frozenset({_F}),
-    "ENSURE_GROUP":            frozenset({_F}),
-    "ENSURE_LINK":             frozenset({_F}),
-    "ENSURE_LEXICAL_FORMS":    frozenset({_F}),
-    # Retiring the superseded version is part of committing the new one, so it
-    # rides the formalization plan (native_plan.py), not a revision action.
-    "SUPERSEDE_VERSION":       frozenset({_F}),
-    # Graph op-types emitted by the formalization path (ir_to_graph.py). They
-    # are listed so the matrix covers every known formalization op-type; note
-    # that _apply currently rejects them as LEGACY_MUTATION_NOT_ALLOWED, so
-    # they are not yet writable through commit_transaction in practice.
-    "ADD_SYMBOL":              frozenset({_F}),
-    "ADD_TEMPLATE":            frozenset({_F}),
-    "ADD_HYPERNODE":           frozenset({_F}),
-    "ADD_LINK":                frozenset({_F}),
-    "ADD_GROUP":               frozenset({_F}),
-    "ADD_SCOPE":               frozenset({_F}),
-    # -- shared: a derivation states its consequence with these too --------- #
-    # T6 also emits these while recording received information (e.g. the
-    # AND_ELIMINATION conjuncts of a conjunction), so they are not inference-
-    # exclusive; what inference may NOT do is add ROOT grounds or fragments.
-    "ADD_TIME_ASSERTION":      frozenset({_F, _I}),
-    "ADD_DERIVED_SUPPORT":     frozenset({_F, _I}),
-    "ENSURE_NODE":             frozenset({_F, _I}),
-    "ENSURE_FUNCTION":         frozenset({_F, _I}),
-    "MATERIALIZE_USAGE_LINK":  frozenset({_F, _I}),
-    # -- revision: relevance changes ---------------------------------------- #
-    # Retraction-family store methods (not StoreOp types; enforced by the
-    # revision-role write methods themselves). Fail-closed: only REVISION.
-    "RETRACT":                 frozenset({_R}),
-    "RETRACT_OBSERVATION":     frozenset({_R}),
-    "SUPERSEDE_OBSERVATION":   frozenset({_R}),
-    "RETRACT_USAGE_LINK":      frozenset({_R}),
-}
+WRITE_PERMISSIONS = MappingProxyType(
+    {
+        "DECLARE_FRAGMENT": frozenset({_F}),
+        "ADD_ROOT_SUPPORT": frozenset({_F}),
+        "SET_IDENTITY_BINDING": frozenset({_F}),
+        "WRITE_COMMITTED_RX": frozenset({_F}),
+        "LINK_OPEN_TEMPLATE": frozenset({_F}),
+        "ENSURE_ENTITY": frozenset({_F}),
+        "ENSURE_TEMPLATE": frozenset({_F}),
+        "ENSURE_GROUP": frozenset({_F}),
+        "ENSURE_LINK": frozenset({_F}),
+        "ENSURE_LEXICAL_FORMS": frozenset({_F}),
+        "SUPERSEDE_VERSION": frozenset({_F}),
+        "ADD_SYMBOL": frozenset({_F}),
+        "ADD_TEMPLATE": frozenset({_F}),
+        "ADD_HYPERNODE": frozenset({_F}),
+        "ADD_LINK": frozenset({_F}),
+        "ADD_GROUP": frozenset({_F}),
+        "ADD_SCOPE": frozenset({_F}),
+        "ADD_TIME_ASSERTION": frozenset({_F, _I}),
+        "ADD_DERIVED_SUPPORT": frozenset({_F, _I}),
+        "ENSURE_NODE": frozenset({_F, _I}),
+        "ENSURE_FUNCTION": frozenset({_F, _I}),
+        "MATERIALIZE_USAGE_LINK": frozenset({_F, _I}),
+        "RETRACT": frozenset({_R}),
+        "RETRACT_OBSERVATION": frozenset({_R}),
+        "SUPERSEDE_OBSERVATION": frozenset({_R}),
+        "RETRACT_USAGE_LINK": frozenset({_R}),
+    }
+)
 
-# Retraction-family store methods, all owned by the revision role.
-RETRACTION_METHODS: frozenset[str] = frozenset({
-    "retract",
-    "retract_observation",
-    "supersede_observation",
-    "retract_usage_link",
-})
+RETRACTION_METHODS: frozenset[str] = frozenset(
+    {
+        "retract",
+        "retract_observation",
+        "supersede_observation",
+        "retract_usage_link",
+    }
+)
 
 
 def allowed_roles(op_type: str) -> frozenset[WriteRole]:
@@ -114,11 +100,20 @@ def authorize_write(writer: WriteRole, op_type: str) -> None:
     if allowed is None:
         raise WritePermissionError(f"WRITE_PERMISSION_UNKNOWN_OP:{op_type}")
     if writer not in allowed:
-        raise WritePermissionError(
-            f"WRITE_PERMISSION_DENIED:{writer.value}:{op_type}")
+        raise WritePermissionError(f"WRITE_PERMISSION_DENIED:{writer.value}:{op_type}")
 
 
 def authorize_plan(writer: WriteRole, ops: Iterable) -> None:
     """Authorize every op in a commit plan against ``writer`` (fail-closed)."""
     for op in ops:
         authorize_write(writer, op.op_type)
+
+
+_FORMALIZATION = object()
+_REVISION = object()
+
+
+def require_writer(grant, role):
+    expected = {_F: _FORMALIZATION, _R: _REVISION}.get(role)
+    if expected is None or grant is not expected:
+        raise WritePermissionError(f"WRITE_PERMISSION_REQUIRED:{role.value}")

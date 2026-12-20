@@ -1,4 +1,5 @@
 """Terminal entity introductions in the current accepted source structure."""
+from ah.formalizer.addressing import mention_entity_id
 from .canonical_ledger import digest
 
 
@@ -38,7 +39,7 @@ def rows(state,constraint):
                     or tid in state.observation.get('unresolved_references',())):continue
             known=state.observation.get('entity_bindings',{}).get(mention)
             if frame.semantic.get('morph_bindings',{}).get(tid,{}).get('pos')=='NPRO' and not known:continue
-            mid=known or 'M:'+digest([state.source_uid,mention])
+            mid=known or mention_entity_id(state, mention)
             tag=[state.source_uid,state.interpretation_version]
             basis=digest(canonical([frame.semantic,d.selected,known,
                 state.observation.get('local_reference_targets',{}).get(mid),

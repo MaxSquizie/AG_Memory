@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from enum import Enum
@@ -339,6 +340,9 @@ class JsonPersistence:
             return
         payload = self.export(core, ignition=ignition, context=context)
 
+        self._publish(payload)
+
+    def _publish(self, payload, *, original=None):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         data = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
         fd, tmp_name = tempfile.mkstemp(prefix=self.path.name + ".", suffix=".tmp", dir=self.path.parent)
@@ -347,10 +351,46 @@ class JsonPersistence:
                 fh.write(data)
                 fh.flush()
                 os.fsync(fh.fileno())
+            if original is not None:
+                staged = json.loads(Path(tmp_name).read_bytes())
+                if staged != payload:
+                    raise PersistenceError("Migration verification failed")
+                self.import_payload(staged)
+                if self.path.read_bytes() != original:
+                    raise PersistenceError("Source changed during migration")
             os.replace(tmp_name, self.path)
+            from ah.core.journal import _fsync_dir_best_effort
+            _fsync_dir_best_effort(self.path.parent)
         finally:
             if os.path.exists(tmp_name):
                 os.unlink(tmp_name)
+
+    @staticmethod
+    def _upgrade_ledger(metadata):
+        from ah.formalizer.canonical_ledger import CanonicalLedger
+
+        version = metadata.get("ledger_version", 0)
+        if type(version) is not int or version not in (0, 1):
+            raise PersistenceError(f"Unsupported ledger version {version}")
+        data = deepcopy(metadata.get("formalizer_state", {}))
+        if not isinstance(data, dict):
+            raise PersistenceError("Invalid formalizer state")
+        if data:
+            ledger = CanonicalLedger(data)
+            ledger.validate_audit()
+        return data
+
+    def migrate(self):
+        original = self.path.read_bytes()
+        payload = json.loads(original)
+        self.import_payload(deepcopy(payload))
+        metadata = payload.setdefault("store_metadata", {})
+        if metadata.get("ledger_version") == 1:
+            return False
+        metadata["formalizer_state"] = self._upgrade_ledger(metadata)
+        metadata["ledger_version"] = 1
+        self._publish(payload, original=original)
+        return True
 
     def export(self, core: AHCore, *, ignition=None, context=None) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -381,6 +421,7 @@ class JsonPersistence:
             # canonical AH. It never participates in identity/inference and is
             # optional for backward compatibility with older schema-1 files.
             "store_metadata": {
+                "ledger_version": 1,
                 "formalizer_state": core.store._state.formalizer_state,
                 "creation_sequence": {
                     uid: int(seq)
@@ -520,7 +561,7 @@ class JsonPersistence:
 
         store.rebuild_indexes()
         metadata = raw.get("store_metadata") or {}
-        store._state.formalizer_state = metadata.get("formalizer_state") or {}
+        store._state.formalizer_state = self._upgrade_ledger(metadata)
         creation_raw = metadata.get("creation_sequence") or {}
         if creation_raw:
             store._restore_creation_sequence(

@@ -1,4 +1,5 @@
 """Local/shared scope is a closed choice, not nearest-clause attachment."""
+from ah.formalizer.write_permissions import _REVISION
 import json
 from types import SimpleNamespace
 import pytest
@@ -65,7 +66,7 @@ def test_shared_scope_commits_outer_only_and_restores(tmp_path,text):
     assert again.batch_hash==result.batch_hash
     fresh=AHCore();restored=AHStoreAdapter(fresh.store,journal,fresh)
     assert digest(restored.ledger.data)==digest(store.ledger.data)
-    store.retract_observation(st.source_uid,1,trigger_ref='retract-shared')
+    store.retract_observation(st.source_uid,1,trigger_ref='retract-shared', writer=_REVISION)
     assert not store.ledger.f_visible() and not store.ledger.s_accessible()
 
 

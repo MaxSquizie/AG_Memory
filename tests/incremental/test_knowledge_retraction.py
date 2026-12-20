@@ -5,6 +5,7 @@
 действующего основания утверждение и зависимые от него выводы исключаются из
 доступных фактов; история изменений сохраняется и переживает перезагрузку.
 """
+from ah.formalizer.write_permissions import _FORMALIZATION, _REVISION
 import pytest
 
 from ah.formalizer.canonical_ledger import digest
@@ -25,7 +26,7 @@ def _add_dependent(store, conclusion, premise_support, *, rule="MODUS_PONENS", g
     )
     decision = journal_plan(store, ops, run_id="run:" + conclusion, observation_id=conclusion,
                             version=1, batch_hash="batch:" + conclusion)
-    return store.commit_transaction(ops, decision.marker, decision)
+    return store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
 
 
 def test_retract_one_of_two_independent_grounds_keeps_fact(tmp_path):
@@ -35,7 +36,7 @@ def test_retract_one_of_two_independent_grounds_keeps_fact(tmp_path):
     core = store._core
     assert core.read_fact("negation").eligible_support_ids == ("proof:one", "proof:two")
     # Отзыв одного основания не убивает утверждение: второе остаётся действительным.
-    assert store.retract("proof:one") is True
+    assert store.retract("proof:one", writer=_REVISION) is True
     fact = core.read_fact("negation")
     assert fact is not None
     assert fact.eligible_support_ids == ("proof:two",)
@@ -55,11 +56,11 @@ def test_last_ground_excludes_assertion_and_dependent_conclusions(tmp_path):
     assert core.read_fact("derived") is not None
     # Отзыв основания, на котором стоит вывод: вывод исчезает, но утверждение
     # выживает на независимом втором основании.
-    assert store.retract("proof:one") is True
+    assert store.retract("proof:one", writer=_REVISION) is True
     assert core.read_fact("derived") is None
     assert core.read_fact("negation").eligible_support_ids == ("proof:two",)
     # Отзыв последнего основания исключает и само утверждение.
-    assert store.retract("proof:two") is True
+    assert store.retract("proof:two", writer=_REVISION) is True
     assert core.read_fact("negation") is None
     # История изменений сохранена и переживает перезагрузку.
     audit = core.read_knowledge("negation", audit=True)
@@ -75,9 +76,9 @@ def test_last_ground_excludes_assertion_and_dependent_conclusions(tmp_path):
 def test_retraction_is_idempotent(tmp_path):
     store = open_store(tmp_path / "ledger")
     assert submit(store, "one").outcome == TerminalOutcome.APPLIED
-    assert store.retract("proof:one") is True
+    assert store.retract("proof:one", writer=_REVISION) is True
     # Повторный отзыв того же основания — no-op, состояние не меняется.
-    assert store.retract("proof:one") is False
+    assert store.retract("proof:one", writer=_REVISION) is False
     assert store._core.read_fact("negation") is None
 
 
@@ -85,7 +86,7 @@ def test_reaccession_restores_visibility(tmp_path):
     store = open_store(tmp_path / "ledger")
     assert submit(store, "one").outcome == TerminalOutcome.APPLIED
     core = store._core
-    assert store.retract("proof:one") is True
+    assert store.retract("proof:one", writer=_REVISION) is True
     assert core.read_fact("negation") is None
     # Новое независимое основание возвращает утверждение в доступные факты.
     ops = (StoreOp("ADD_ROOT_SUPPORT", dict(record_id="proof:three", conclusion_ref="negation",
@@ -93,7 +94,7 @@ def test_reaccession_restores_visibility(tmp_path):
                                             reading_support_refs=[]), ("F1",)),)
     decision = journal_plan(store, ops, run_id="run:three", observation_id="three",
                             version=1, batch_hash="batch:three")
-    assert store.commit_transaction(ops, decision.marker, decision).outcome == TerminalOutcome.APPLIED
+    assert store.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION).outcome == TerminalOutcome.APPLIED
     fact = core.read_fact("negation")
     assert fact is not None
     assert fact.eligible_support_ids == ("proof:three",)

@@ -3,6 +3,7 @@
 Each supported action below has an actual runtime call. Unsupported boundary
 stimuli block the case before any write; they never manufacture empty success.
 """
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -281,14 +282,14 @@ class Session(base.Session):
             if not self.store.ledger.data['usage_links']:self.obs('link',{'operator':'NOT','operands':[ATOM]})
             lid=self.aliases.get(p['link_id']) or next(iter(self.store.ledger.data['usage_links']))
             codes=[]
-            try:self.store.retract_usage_link(lid,trigger_ref='oracle:usage-retraction')
+            try:self.store.retract_usage_link(lid,trigger_ref='oracle:usage-retraction', writer=_REVISION)
             except ValueError as exc:codes=[str(exc)]
             self.api.add('AHStoreAdapter.retract_usage_link')
             return {**self.snapshot(),'diagnostics':{'codes':codes},'usage':{p['link_id']:{'status':self.store.ledger.data['usage_links'][lid]['status']}}}
         if a=='retract_observation':
             source=p['observation'];tag=self.sources.get(source)
             if tag is None:raise ValueError('UNBOUND_SOURCE_ALIAS:'+source)
-            self.store.retract_observation(*tag,trigger_ref='oracle:retract:'+source)
+            self.store.retract_observation(*tag,trigger_ref='oracle:retract:'+source, writer=_REVISION)
             self.api.add('AHStoreAdapter.retract_observation / cascade')
             return self.snapshot()
         if a in {'retract_assertion','explicit_assertion_retraction'}:
@@ -298,9 +299,9 @@ class Session(base.Session):
             mode=p.get('mode');codes=[]
             target='unknown-assertion' if mode=='UNKNOWN_ID' else aid
             from ah.core.journal import JournalIntegrityError
-            try:self.store.retract(target,reason='oracle:per-assertion')
+            try:self.store.retract(target,reason='oracle:per-assertion', writer=_REVISION)
             except JournalIntegrityError as exc:codes=[str(exc).split(':',1)[0]]
-            if mode in {'REPEAT','REPEAT_ID'}:self.store.retract(target,reason='oracle:per-assertion')
+            if mode in {'REPEAT','REPEAT_ID'}:self.store.retract(target,reason='oracle:per-assertion', writer=_REVISION)
             self.api.add('AHStoreAdapter.retract(assertion_id)')
             r=self.snapshot();s=self.aliases.get('support');root=self.aliases.get('root')
             r['supports'].update(original_alive=s in self.store.ledger.paths() if s else None)
@@ -334,7 +335,7 @@ class Session(base.Session):
             class Stop(Exception):pass
             old_finish=channel.finish
             if stored:
-                if stored['outcome']=='ABORTED':self.store.retract(req.premise_support_ids[1],reason='fixture historical aborted')
+                if stored['outcome']=='ABORTED':self.store.retract(req.premise_support_ids[1],reason='fixture historical aborted', writer=_REVISION)
                 elif stored['outcome']=='APPLIED_NOOP' and not p['dedup_path_exists']:execute(self.store,replace(req,goal_run_id='GR0'))
                 channel.finish=lambda *args: (_ for _ in ()).throw(Stop())
                 try:execute(self.store,req)
@@ -343,8 +344,8 @@ class Session(base.Session):
             else:
                 try:execute(self.store,req,interleave=lambda: (_ for _ in ()).throw(Stop()))
                 except Stop:pass
-            if not p['premises_live']:self.store.retract(req.premise_support_ids[1],reason='fixture premise stale')
-            elif not p['license_valid']:self.store.retract(req.temporal_premise_assertion_refs[1],reason='fixture temporal license lost')
+            if not p['premises_live']:self.store.retract(req.premise_support_ids[1],reason='fixture premise stale', writer=_REVISION)
+            elif not p['license_valid']:self.store.retract(req.temporal_premise_assertion_refs[1],reason='fixture temporal license lost', writer=_REVISION)
             count=sum(s['kind']=='DERIVED' for s in self.store.ledger.data['supports'].values())
             recover_goals(self.store);d=decision_for(self.store,'GR1')
             rows=self.store._journal.scan_unprocessed(0)

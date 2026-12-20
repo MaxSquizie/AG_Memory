@@ -1,4 +1,5 @@
 """Cardinal clocks preserve uncertainty, scope, durability and short probes."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from datetime import datetime
 import pytest
@@ -90,7 +91,7 @@ def test_symbolic_clock_and_direction_commit_restore_retract(tmp_path):
     assert again.batch_hash==out.batch_hash
     fresh=AHCore();restored=AHStoreAdapter(fresh.store,j,fresh)
     assert digest(restored.ledger.data)==digest(store.ledger.data)
-    store.retract_observation(s.source_uid,1,trigger_ref='retract-clock')
+    store.retract_observation(s.source_uid,1,trigger_ref='retract-clock', writer=_REVISION)
     assert store.ledger.data['assertions'][a['assertion_id']]['status']=='RETRACTED'
     assert not store.ledger.paths()
 

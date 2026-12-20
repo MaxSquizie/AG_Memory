@@ -1,4 +1,5 @@
 """Fixture formulas become actual AH inputs; answers come from InferenceEngine."""
+from ah.formalizer.write_permissions import _REVISION
 from copy import deepcopy
 from dataclasses import replace
 from ah.config import InferenceSettings
@@ -62,7 +63,7 @@ def certify(s,pat,var,win,variant,closure='ENUMERATED',supports_live=True,body_m
     m['entries'].append({'kind':'FormulaDomainCertificate','version':'test-v1','schema_version':'v7','dependency_versions':{},'entries':[cert]})
     m['dependency_versions']['FormulaDomainCertificate']='test-v1';rehash_coverage(m)
     release,_=sign_test_release(m);release.validate_store(s.core.store);s.store.resource_release=release
-    if not supports_live or variant in {'STALE_SUPPORT','DEAD_COMPLETENESS_SUPPORT'}:s.store.retract(sid,reason='certificate evidence stale')
+    if not supports_live or variant in {'STALE_SUPPORT','DEAD_COMPLETENESS_SUPPORT'}:s.store.retract(sid,reason='certificate evidence stale', writer=_REVISION)
     return release
 
 def solve(s,goal,limit=5000,workspace=None):
@@ -119,7 +120,7 @@ def certificate_mutation(s,p):
     if change=='source_scope':source_scope=('oracle:foreign-source',)
     if change=='dead_support':
         cert=release.entries('FormulaDomainCertificate')[0]
-        s.store.retract(cert['completeness_evidence'][0],reason='explicit certificate evidence retraction')
+        s.store.retract(cert['completeness_evidence'][0],reason='explicit certificate evidence retraction', writer=_REVISION)
     actual_window=[2,3] if change=='time_window' else window
     goal=NativeBindingGoal(pattern(s,after,query_var),(query_var,),mode='COUNT',
                           temporal_window=tuple(actual_window) if actual_window else None,
@@ -163,7 +164,7 @@ def query_action(s,a,p):
             bound_body=body if p['bounds_body_matches'] else {'predicate':'ARRIVE','roles':{'AGENT':{'bound_var':var}}};ensure_templates(s,[bound_body])
             for name,value in [('AT_LEAST_N',p['asserted_lower']),('AT_MOST_N',p['asserted_upper'])]:
                 uid,sid,_=s.obs('bound:'+name,{'operator':name,'operands':[{'bound_var':var},bound_body,{'count_literal':value}]})
-                if not p['bounds_proof_live']:s.store.retract(sid,reason='bounds proof stale')
+                if not p['bounds_proof_live']:s.store.retract(sid,reason='bounds proof stale', writer=_REVISION)
         pat=pattern(s,body,var);variant=p.get('certificate','VALID' if p.get('certificate_present') else 'NONE')
         release=None
         if variant!='NONE':release=certify(s,pat,var,window,variant,p.get('closure_mode','ENUMERATED'),p.get('certificate_supports_live',True),p.get('certificate_body_matches',True))

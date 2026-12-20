@@ -1,4 +1,5 @@
 """General predicate/scope constructors; scripted choices test contracts only."""
+from ah.formalizer.write_permissions import _REVISION
 import pytest
 from ah.formalizer.canonical_ledger import digest
 from ah.core import AHCore
@@ -37,7 +38,7 @@ def test_scoped_modifier_commits_only_outer_truth_and_replays(tmp_path,text,root
     assert again.batch_hash==report.batch_hash
     restored_core=AHCore();restored=AHStoreAdapter(restored_core.store,journal,restored_core)
     assert digest(restored.ledger.data)==digest(store.ledger.data)
-    store.retract_observation(st.source_uid,1,trigger_ref='retract')
+    store.retract_observation(st.source_uid,1,trigger_ref='retract', writer=_REVISION)
     assert not store.ledger.paths()
     assert by_surface[child] not in store.ledger.s_accessible()
 

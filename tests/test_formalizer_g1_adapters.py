@@ -136,15 +136,21 @@ class TestCrashRecovery(unittest.TestCase):
     def test_decided_applied_batch_restored_from_d_without_readmission(self):
         with tempfile.TemporaryDirectory() as tmp:
             a = self._adapter(tmp)
-            # Commit an APPLIED batch but crash BEFORE appending its terminal status.
-            a.commit_transaction([StoreOp("ADD_ELEMENT", {"uid": "n1"})],
-                                 MaterializationMarker("obs1", 0), _decision(batch_hash="H-crash"))
-
-            # A fresh adapter over the SAME durable file (process restart): in-memory state is empty.
+            from unittest.mock import patch
+            from ah.formalizer.write_permissions import _FORMALIZATION
+            from tools.formalizer_v7_test_support import journal_plan
+            ops = [StoreOp("ENSURE_ENTITY", {"uid": "n1", "name": "Иван"}, ("F1",))]
+            decision = journal_plan(a, ops, batch_hash="H-crash")
+            with patch.object(a, "_finish_batch", side_effect=InterruptedError):
+                with self.assertRaises(InterruptedError):
+                    a.commit_transaction(ops, decision.marker, decision, writer=_FORMALIZATION)
+            self.assertNotIn("batch:H-crash", a._terminal_records())
             b = self._adapter(tmp)
             report = b.recover_from_head()
-            self.assertFalse(report.re_admitted)                 # restored from D, not re-admitted
-            self.assertIn(("batch:H-crash", TerminalOutcome.APPLIED), report.recovered)
+            self.assertFalse(report.re_admitted)
+            self.assertTrue(b.has_uid("n1"))
+            self.assertEqual(b._terminal_records()["batch:H-crash"]["outcome"], "APPLIED")
+            self.assertFalse(b.recover_from_head().recovered)
 
 
 class TestKnownMappingFailure(unittest.TestCase):
@@ -206,7 +212,7 @@ class TestProposalValidation(unittest.TestCase):
         return StructureProposalRequest(**base)
 
     def test_valid_reply_is_accepted(self):
-        raw = json.dumps({"hypotheses": [{"local_id": "h1",
+        raw = json.dumps({"hypotheses": [{"local_id": "h1", "alignment": ["s0:"],
                                          "nodes": [{"kind": "T", "anchor_spans": ["s0:"]}],
                                          "edges": []}]})
         self.assertEqual(len(parse_and_validate(self._req(), raw)), 1)
