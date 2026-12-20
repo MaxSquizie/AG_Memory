@@ -29,7 +29,9 @@ class BoundVar:
     sort: VariableSort = VariableSort.UNKNOWN
 
     def __post_init__(self) -> None:
-        if self.local_id < 0:
+        if not isinstance(self.sort, VariableSort):
+            raise ValueError("Invalid variable sort")
+        if type(self.local_id) is not int or self.local_id < 0:
             raise ValueError("BoundVar.local_id must be >= 0")
 
 
@@ -61,3 +63,25 @@ class CountLiteral:
 
 
 Operand = Ref | BoundVar | TimeLiteral | CountLiteral
+
+
+COMMUTATIVE = frozenset({"AND", "OR", "XOR"})
+
+
+def operand_key(value):
+    if isinstance(value, Ref):
+        return "REF", value.kind.value, value.uid
+    if isinstance(value, BoundVar):
+        return "VAR", value.sort.value, value.local_id
+    if isinstance(value, TimeLiteral):
+        return "TIME", value.bounds
+    if isinstance(value, CountLiteral):
+        return "COUNT", value.value
+    if isinstance(value, str):
+        return "LABEL", value
+    raise ValueError("Unsupported operator argument")
+
+
+def function_key(name, operands):
+    keys = tuple(map(operand_key, operands))
+    return name, tuple(sorted(keys)) if name in COMMUTATIVE else keys

@@ -412,6 +412,8 @@ class AHStore:
 
     # ---------- canonical insertions ----------
     def _assert_uid_free(self, uid: str) -> None:
+        if not isinstance(uid, str) or not uid.strip():
+            raise ValueError("Invalid element UID")
         if uid in self._state.uid_kind:
             raise ValueError(f"UID already exists: {uid}")
 
@@ -575,6 +577,8 @@ class AHStore:
         self._index_symbol(symbol)
 
     def _insert_element(self, domain: Domain, element: CanonicalElement, kind: RefKind) -> None:
+        if not isinstance(domain, Domain):
+            raise ValueError("Invalid memory domain")
         self._assert_uid_free(element.uid)
         self._state.domains[domain][element.uid] = element
         self._state.uid_kind[element.uid] = kind

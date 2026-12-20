@@ -268,6 +268,8 @@ class AHStoreAdapter(Store):
                 continue
             if op.op_type=='ADD_ROOT_SUPPORT' or op.op_type=='ADD_DERIVED_SUPPORT':
                 if p['conclusion_ref'] not in ledger.data['nodes']: raise ValueError('SUPPORT_CONCLUSION_MISSING')
+                from ah.core.validation import validate_closed_formula
+                validate_closed_formula(draft.store, draft.ref(p["conclusion_ref"]))
                 if op.op_type == 'ADD_ROOT_SUPPORT':
                     if p.get('kind') != 'ROOT' or p.get('ground_type') not in FACT_GROUNDS or not p.get('source_tag'):
                         raise KnowledgeIdentityError('INVALID_FACT_GROUND')

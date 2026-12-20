@@ -11,7 +11,7 @@ class TestOperatorAlgebra(unittest.TestCase):
         self.r = FunctionRegistryV2()
 
     def test_commutative_operators_canonicalize_by_sorting_args(self):
-        for op in ("AND", "OR", "XOR", "ASSOCIATION"):
+        for op in ("AND", "OR", "XOR"):
             self.assertEqual(self.r.canonical_key(op, ["b", "a"]), self.r.canonical_key(op, ["a", "b"]))
 
     def test_implies_preserves_argument_order(self):

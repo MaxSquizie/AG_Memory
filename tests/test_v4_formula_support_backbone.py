@@ -75,7 +75,13 @@ def test_bound_var_function_operand_roundtrips(tmp_path) -> None:
     core = AHCore(uid_generator=SequentialUidGenerator())
     domain = Domain.C
     var = BoundVar(0, VariableSort.ENTITY)
-    g = core.add_function(domain, "FORALL", (var,))
+    from ah.model import ActantRole
+    symbol = core.ensure_abstract_symbol("существовать")
+    template = core.add_template(domain, core.ref(symbol.uid), (ActantRole.SUBJECT,))
+    node, _ = core.add_hypernode(domain, core.ref(template.uid), {ActantRole.SUBJECT: var}, 1.0,
+                                meta={"semantic_scope": "QUANTIFIED"})
+    body = core.ref(node.uid)
+    g = core.add_function(domain, "FORALL", (var, body))
 
     path = tmp_path / "memory.json"
     persistence = JsonPersistence(
@@ -85,4 +91,4 @@ def test_bound_var_function_operand_roundtrips(tmp_path) -> None:
     persistence.save(core)
     loaded = persistence.load(uid_generator=SequentialUidGenerator()).core
     restored = loaded.store.get_element_any_domain(g.uid)
-    assert restored.operands == (var,)
+    assert restored.operands == (var, body)

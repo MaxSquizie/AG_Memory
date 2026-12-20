@@ -52,6 +52,10 @@ class Ref:
     uid: UID
     kind: RefKind
 
+    def __post_init__(self):
+        if not isinstance(self.kind, RefKind) or not isinstance(self.uid, str) or not self.uid.strip():
+            raise ValueError("Invalid typed reference")
+
 
 @dataclass(frozen=True, slots=True)
 class Property:
@@ -106,6 +110,8 @@ class Template:
     def __post_init__(self) -> None:
         if self.predicate.kind is not RefKind.S:
             raise ValueError("Template.predicate must reference S")
+        if not all(isinstance(role, ActantRole) for role in self.roles):
+            raise ValueError("Invalid template role")
         if len(set(self.roles)) != len(self.roles):
             raise ValueError("Template.roles must be unique")
 
@@ -120,6 +126,8 @@ class Hypernode:
     meta: MetaMap = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if not all(isinstance(role, ActantRole) for role in self.actants):
+            raise ValueError("Invalid actant role")
         if self.template.kind is not RefKind.T:
             raise ValueError("Hypernode.template must reference T")
         if not 0.0 <= self.weight <= 1.0:
@@ -135,6 +143,8 @@ class Link:
     target: Ref
 
     def __post_init__(self) -> None:
+        if not isinstance(self.relation_id, str) or not self.relation_id.strip():
+            raise ValueError("Missing relation")
         if not 0.0 <= self.weight <= 1.0:
             raise ValueError("Link.weight must be in [0, 1]")
 

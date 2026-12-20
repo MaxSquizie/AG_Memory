@@ -951,8 +951,7 @@ class GroundFormulaReasoner:
                     quantifier_refs = tuple(item[0] for item in chain)
                     premises = self._merge_refs(
                         proof.premise_refs,
-                        quantifier_refs,
-                        (implication_ref,),
+                        (quantifier_refs[0],),
                     )
                     trace = (*proof.uid_trace, *quantifier_refs, implication_ref, target)
                     return self._outcome(

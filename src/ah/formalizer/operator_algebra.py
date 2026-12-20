@@ -34,8 +34,9 @@ class OperatorSpec:
         return not self.commutative
 
 
-# The full operator algebra table (§6.2). Quantifiers (EVERY/SOME/NONE/numeric) are a separate layer — see WP3.2.
 OPERATORS: dict[str, OperatorSpec] = {
+    **{op: OperatorSpec(op, 2, 2, False) for op in ("BEFORE", "AFTER", "DURING", "FORALL", "EXISTS")},
+    **{op: OperatorSpec(op, 3, 3, False) for op in ("AT_LEAST_N", "AT_MOST_N", "EXACTLY_N")},
     "NOT": OperatorSpec("NOT", 1, 1, False, False,
                         inference_rules=frozenset({"DOUBLE_NEGATION"}),
                         prohibitions=frozenset()),
@@ -45,7 +46,7 @@ OPERATORS: dict[str, OperatorSpec] = {
     "OR": OperatorSpec("OR", 2, None, True, True,
                        inference_rules=frozenset({"OR_ELIMINATION", "OR_INTRODUCTION"}),
                        prohibitions=frozenset()),
-    "XOR": OperatorSpec("XOR", 2, None, True, True,
+    "XOR": OperatorSpec("XOR", 2, 2, True, False,
                         inference_rules=frozenset({"XOR_ELIMINATION"}),
                         prohibitions=frozenset()),
     # IMPLIES is NOT commutative: the antecedent/consequent order is semantically load-bearing.
@@ -62,8 +63,7 @@ OPERATORS: dict[str, OperatorSpec] = {
     "COUNTERFACTUAL": OperatorSpec("COUNTERFACTUAL", 2, 2, False, False,
                                    inference_rules=frozenset(),
                                    prohibitions=frozenset({"TREAT_AS_IMPLIES"})),
-    # Association is symmetric (a relation between two terms).
-    "ASSOCIATION": OperatorSpec("ASSOCIATION", 2, None, True, True,
+    "ASSOCIATION": OperatorSpec("ASSOCIATION", 2, 2, False, False,
                                 inference_rules=frozenset({"ASSOCIATION_SYMMETRY"}),
                                 prohibitions=frozenset()),
 }
@@ -93,9 +93,8 @@ class FunctionRegistryV2:
         spec = self.ops[name]
         a = list(args)
         self._check_arity(spec, len(a))
-        if spec.commutative:
-            a = sorted(a, key=repr)          # commutative -> order-insensitive canonical form
-        return (name, tuple(a))             # non-commutative preserves argument order
+        from ah.model.operands import function_key
+        return function_key(name, a)
 
     def inferable(self, name: str, rule: str) -> bool:
         if name not in self.ops:

@@ -89,7 +89,7 @@ def _parse_operand(raw: dict[str, Any]) -> Ref | BoundVar | TimeLiteral | CountL
         return TimeLiteral(tuple(raw['bounds']))
     if raw.get("__operand__") == "BOUND_VAR":
         return BoundVar(
-            int(raw["local_id"]),
+            raw["local_id"],
             VariableSort(str(raw.get("sort", VariableSort.UNKNOWN.value))),
         )
     return _parse_ref(raw)
@@ -603,6 +603,8 @@ class JsonPersistence:
             if records:
                 restored_supports[str(conclusion_uid)] = records
         core.supports.restore(restored_supports)
+        from .validation import validate_supported_graph
+        validate_supported_graph(core)
 
         if self.settings.save_runtime_state:
             states_raw = raw.get("runtime_states") or {}

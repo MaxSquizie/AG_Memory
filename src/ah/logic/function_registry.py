@@ -300,6 +300,18 @@ class FunctionRegistry:
     def get(self, function_id: str) -> FunctionSpec:
         return self._specs[self.canonical_id(function_id)]
 
+    def canonical_key(self, function_id, operands):
+        from ah.model.operands import function_key
+        canonical = self.canonical_id(function_id)
+        self.validate(canonical, operands)
+        if canonical in {"FORALL", "EXISTS"} and len(operands) != 2:
+            raise ValueError("QUANTIFIER_ARITY_INVALID")
+        if canonical == "XOR" and len(operands) != 2:
+            raise ValueError("XOR_ARITY_INVALID")
+        if canonical in {"AND", "OR"} and any(x.kind in {RefKind.S, RefKind.T, RefKind.L} for x in operands):
+            raise ValueError("Expected proposition or participant operands")
+        return function_key(canonical, operands)
+
     def validate(self, function_id: str, operands: tuple[Operand, ...]) -> FunctionSpec:
         spec = self.get(function_id)
         spec.validate_operands(operands)

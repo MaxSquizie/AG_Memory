@@ -282,6 +282,8 @@ def ensure_template(core,p):
 
 
 def native_operand(core,value):
+    if isinstance(value, dict) and len(value.keys() & {"ref", "bound_var", "count_literal", "time_literal"}) != 1:
+        raise ValueError("INVALID_OPERAND_TYPE")
     if isinstance(value,dict) and 'count_literal' in value:
         return CountLiteral(value['count_literal'])
     if isinstance(value,dict) and 'time_literal' in value:
@@ -326,16 +328,13 @@ def ensure_function(core,p):
     except KeyError as exc:
         raise RegistryReject('REGISTRY_REJECT: unknown function '+str(p['function_id'])) from exc
     operands=tuple(native_operand(core,x) for x in p['operands'])
-    core.function_registry.validate(fid,operands)
+    key = core.function_registry.canonical_key(fid, operands)
     if fid in {'BEFORE','AFTER','DURING'} and all(isinstance(x,TimeLiteral) for x in operands):
         from .temporal_order import compare_anchors
         if compare_anchors(fid,*operands) is False: raise ValueError('CONSTRAINT_CONFLICT')
-    if fid in {'AND','OR','XOR'}:
-        operands=tuple(sorted(operands,key=lambda x:(getattr(x,'kind',None).value if isinstance(x,Ref) else 'VAR',getattr(x,'uid',str(x)))))
-    if fid in {'FORALL','EXISTS'} and len(operands)!=2: raise ValueError('QUANTIFIER_ARITY_INVALID')
     if core.store.has_uid(uid):
         old=core.store.get_element_any_domain(uid)
-        if getattr(old, 'function_id', None) != fid or old.operands != operands:
+        if not hasattr(old, 'function_id') or core.function_registry.canonical_key(old.function_id, old.operands) != key:
             raise KnowledgeIdentityError('INTEGRITY_ERROR: function content changed')
     else: core.add_function(Domain(p.get('domain','C')),fid,operands,uid=uid)
     return uid

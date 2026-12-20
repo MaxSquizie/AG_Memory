@@ -24,7 +24,7 @@ from .signatures import hypernode_signature
 from .supports import SupportLedger, SupportRecord
 from .store import AHStore, AHTransaction
 from .uid import UidGenerator, UuidUidGenerator
-from .validation import ValidationError, validate_hypernode, validate_ref_exists
+from .validation import ValidationError, validate_hypernode, validate_ref_exists, validate_closed_formula, validate_supported_graph
 
 
 _KIND_BY_TYPE = {
@@ -99,7 +99,7 @@ class AHCore:
         operands: tuple[Operand, ...],
         uid: str | None = None,
     ) -> FunctionSymbol:
-        self.function_registry.validate(function_id, operands)
+        self.function_registry.canonical_key(function_id, operands)
         for operand in operands:
             if isinstance(operand, Ref):
                 validate_ref_exists(self.store, operand)
@@ -390,13 +390,15 @@ class AHCore:
         elif isinstance(element, Hypernode):
             validate_hypernode(self.store, element)
         elif isinstance(element, FunctionSymbol):
-            self.function_registry.validate(element.function_id, element.operands)
+            self.function_registry.canonical_key(element.function_id, element.operands)
             for operand in element.operands:
                 if isinstance(operand, Ref):
                     validate_ref_exists(self.store, operand)
         elif isinstance(element, Group):
             for ref in element.members:
                 validate_ref_exists(self.store, ref)
+        if isinstance(element, (Hypernode, FunctionSymbol, Group)):
+            validate_supported_graph(self, element)
         self.store._replace_element(domain, element, kind)
         return element
 
@@ -471,13 +473,16 @@ class AHCore:
         function_id: str,
         operands: tuple[Operand, ...],
     ) -> tuple[FunctionSymbol, bool]:
+        if not isinstance(domain, Domain):
+            raise ValidationError("Invalid memory domain")
         normalized = function_id.strip().upper()
-        self.function_registry.validate(normalized, operands)
+        key = self.function_registry.canonical_key(normalized, operands)
         for element in self.store.elements(domain):
             if (
                 isinstance(element, FunctionSymbol)
-                and element.function_id.upper() == normalized
-                and element.operands == operands
+                and self.function_registry.canonical_id(element.function_id) == key[0]
+                and len(element.operands) == len(operands)
+                and self.function_registry.canonical_key(element.function_id, element.operands) == key
             ):
                 return element, False
         return self.add_function(domain, normalized, operands), True
@@ -644,8 +649,9 @@ class AHCore:
     def add_support(self, conclusion: Ref, support: SupportRecord) -> bool:
         if not self.store.has_uid(conclusion.uid):
             raise KeyError(conclusion.uid)
+        validate_closed_formula(self.store, conclusion)
         for premise in support.premise_refs:
-            validate_ref_exists(self.store, premise)
+            validate_closed_formula(self.store, premise)
         return self.supports.add(conclusion.uid, support)
 
     def read_knowledge(self, uid: str, *, point=None, window=None, audit=False) -> KnowledgeView | None:
