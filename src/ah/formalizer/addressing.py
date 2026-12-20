@@ -1,4 +1,5 @@
 import hashlib
+import math
 import struct
 
 _NULL = 0
@@ -18,6 +19,8 @@ def _encode(value, out):
     elif isinstance(value, int):
         out.append(bytes((_INT,)) + (8).to_bytes(4, "big") + struct.pack(">q", value))
     elif isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("NON_FINITE_FIELD")
         out.append(bytes((_FLOAT,)) + (8).to_bytes(4, "big") + struct.pack(">d", value))
     elif isinstance(value, str):
         blob = value.encode("utf-8")
@@ -28,7 +31,7 @@ def _encode(value, out):
             _encode(item, out)
     elif isinstance(value, dict):
         out.append(bytes((_MAP,)) + len(value).to_bytes(4, "big"))
-        for key in sorted(value):
+        for key in sorted(value, key=canonical):
             _encode(key, out)
             _encode(value[key], out)
     else:
@@ -82,3 +85,33 @@ def mention_entity_id(state, mention):
     if revision > 1:
         key.append(revision)
     return "M:" + digest(key)
+
+
+def source_tag(observation_id, interpretation_version):
+    if not isinstance(observation_id, str) or not observation_id.strip():
+        raise ValueError("INVALID_OBSERVATION_ID")
+    if type(interpretation_version) is not int or interpretation_version < 1:
+        raise ValueError("INVALID_INTERPRETATION_VERSION")
+    return observation_id, interpretation_version
+
+
+def candidate_id(tag, kind, source_spans, producer_rule_id, payload):
+    if not kind or not producer_rule_id:
+        raise ValueError("INVALID_CANDIDATE_ADDRESS")
+    if not isinstance(source_spans, (tuple, list)):
+        raise ValueError("UNORDERED_SPANS")
+    for start, end in source_spans:
+        if type(start) is not int or type(end) is not int or not 0 <= start <= end:
+            raise ValueError("INVALID_SOURCE_SPAN")
+    return "candidate:" + canonical_hash(
+        source_tag(*tag), kind, source_spans, producer_rule_id, payload
+    )
+
+
+def decision_id(tag, slot, candidates):
+    if not slot or isinstance(candidates, (str, bytes)):
+        raise ValueError("INVALID_DECISION_ADDRESS")
+    ids = tuple(candidates)
+    if any(not isinstance(key, str) or not key for key in ids):
+        raise ValueError("INVALID_CANDIDATE_REFERENCE")
+    return "decision:" + canonical_hash(source_tag(*tag), slot, sorted(set(ids)))

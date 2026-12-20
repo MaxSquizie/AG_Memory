@@ -14,6 +14,7 @@ from ah.core.journal import JournalChannel, JournalIntegrityError
 from ah.core.operations import AHCore
 from ah.core.persistence import JsonPersistence
 from ah.config import PersistenceSettings
+from .addressing import candidate_id
 from .canonical_ledger import CanonicalLedger, KnowledgeIdentityError, digest, simultaneous
 from .support_som import FACT_GROUNDS
 from .store_interface import AssertionStatus, CommitDecision, CommitResult, JournalRecord, MaterializationMarker, RecoveryReport, Store, StoreOp, TerminalOutcome
@@ -98,6 +99,10 @@ class AHStoreAdapter(Store):
         if record.payload.get("kind") == "BATCH":
             require_writer(writer, WriteRole.FORMALIZATION)
         return self._journal.append(channel, dict(record.payload), run_id=record.run_id)
+
+    def read_decision(self, key):
+        from .decision_index import read_decision
+        return read_decision(self._journal, key)
 
     def read_global_head(self):
         return self._journal.read_global_head()
@@ -214,7 +219,10 @@ class AHStoreAdapter(Store):
             for value in (fa,fb):
                 if value is None: continue
                 excluded.add(value['fragment_id']); value=deepcopy(value)
-                value['candidate_record_id']='candidate:'+digest([value['source_tag'],value['fragment_id'],value['content_key'],value['polarity']])
+                value["candidate_record_id"] = candidate_id(
+                    value["source_tag"], "FRAGMENT", value.get("source_spans", []),
+                    "DECLARE_FRAGMENT", value
+                )
                 candidates.append(value)
             refs=[{'kind':'CANDIDATE','record_id':c['candidate_record_id']} for c in candidates]
             if committed: refs.append(committed)
@@ -244,7 +252,9 @@ class AHStoreAdapter(Store):
             for c in e['candidates']:
                 oid=digest(c['source_tag'])
                 observation=ledger.data['observations'].setdefault(oid,{'source_tag':c['source_tag'],'status':'LIVE'})
-                ledger.data['candidates'].setdefault(c['candidate_record_id'],{**deepcopy(c),'status':observation['status']})
+                saved = ledger.data['candidates'].setdefault(c['candidate_record_id'],{**deepcopy(c),'status':observation['status']})
+                if digest({k:v for k,v in saved.items() if k != "status"}) != digest(c):
+                    raise JournalIntegrityError("INTEGRITY_ERROR: conflicting candidate record")
             ledger.data['reports'].setdefault(e['report_id'],deepcopy(e))
 
     def _apply(self, draft, ops):

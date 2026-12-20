@@ -4,6 +4,8 @@ from dataclasses import asdict, replace
 
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.partial_readings import SupportedDomain
+from ah.formalizer.addressing import resolve_observation, source_tag
+from ah.formalizer.decision_index import probe_record
 
 from .dialogue import Turn
 
@@ -72,15 +74,17 @@ class Conversation:
                 else None
             )
             domains = []
-            for p in d.probes:
-                if p.effect not in {"uncertain", "invalid"}:
-                    continue
-                key = digest([d.source, p.slot, p.span, p.options])
-                values = tuple(
-                    dict(candidate_id=digest([key, option]), label=option)
-                    for option in p.options
+            receipts = []
+            if d.probes or outcome.probes:
+                address = source_tag(report.observation_id, report.version) if report else source_tag(
+                    resolve_observation(*d.source, binding=self.session.binding), turn.source_revision
                 )
-                domains.append(SupportedDomain(values, key, digest(values)).record())
+                for probe in (*d.probes, *outcome.probes):
+                    item = probe_record(address, probe)
+                    receipts.append(item)
+                    if probe in d.probes and probe.effect in {"uncertain", "invalid"}:
+                        values = item["candidates"]
+                        domains.append(SupportedDomain(tuple(values), item["decision_id"], digest(values)).record())
             from .event_links import links_for
             fragments.append(
                 dict(
@@ -99,6 +103,7 @@ class Conversation:
                     issues=[i.subcode or i.code for i in d.issues],
                     probes=[asdict(p) for p in d.probes],
                     domains=domains,
+                    probe_decisions=receipts,
                     expectations=[str(e.closes_on) for e in d.expectations],
                     receipts=[r["result_hash"] for r in outcome.reads],
                     error=outcome.error,

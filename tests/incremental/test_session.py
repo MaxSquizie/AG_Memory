@@ -442,3 +442,29 @@ def test_revision_changes_address_and_retires_old_support(session):
     assert new_id != first.observation_id
     assert driver.memory.binding.input_snapshot(new_id, 1)["supersedes_observation_id"] == first.observation_id
     assert not set(first.node_refs) & driver.memory.store.ledger.f_visible()
+
+
+def test_durable_slot_index_keeps_source_and_frame(session):
+    reopen, actors = session
+    driver = reopen()
+    turn = Turn("indexed", *actors)
+    text = "Иван спит. Мария работает."
+    steps = driver.process(text, turn)
+    report = driver.memory.outcomes[steps[-1].decision.source].report
+    store = driver.memory.store
+    batch = next(r.payload for r in store.scan_unprocessed()
+                 if r.payload.get("kind") == "BATCH" and r.payload["batch_hash"] == report.batch_hash)
+    key, = batch["decision_index"]["decisions"]
+    other = reopen()
+    record = other.memory.store.read_decision(key)
+    lo, hi = record["source"]["span"]
+    assert record["text"] == text[lo:hi] == "Мария работает"
+    assert record["source"]["source_tag"] == [report.observation_id, report.version]
+    value, = record["decision"]["selected_ids"]
+    candidate = record["candidates"][value]
+    parent, = candidate["parent_candidate_ids"]
+    frame = record["candidates"][parent]
+    assert frame["spans"] == [[lo, hi]]
+    assert frame["pattern_ids"] and frame["resource_versions"]
+    assert record["context_receipts"]
+    assert not other.selector.calls
