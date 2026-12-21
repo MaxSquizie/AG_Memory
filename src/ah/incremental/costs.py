@@ -1,6 +1,6 @@
 from contextvars import ContextVar
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 
 current = ContextVar("work_window", default=None)
 KINDS = frozenset({"proof", "structure", "features", "solver", "calls", "tokens"})
@@ -52,6 +52,33 @@ class Costs:
         costs.policy = policy["version"]
         costs.window_tokens = policy["window_tokens"]
         return costs
+
+    def checkpoint(self, turn, anchor=None):
+        def included(source):
+            return source[:2] == (turn.source, turn.source_revision) and (
+                anchor is None or source[2] == anchor or source[2] == "tokens"
+            )
+
+        return {
+            "used": [
+                [source, kind, value, (source, kind) in self.estimated]
+                for (source, kind), value in self.used.items()
+                if included(source)
+            ],
+            "stops": [asdict(stop) for stop in self.stops if included(stop.source)],
+        }
+
+    def restore(self, record):
+        for source, kind, value, estimated in record.get("used", ()):
+            key = tuple(source), kind
+            self.used[key] = value
+            if estimated:
+                self.estimated.add(key)
+        for data in record.get("stops", ()):
+            stop = Charge(**{**data, "source": tuple(data["source"])})
+            if stop not in self.stops:
+                self.stops.append(stop)
+            self.last[stop.source, stop.kind] = stop
 
     @contextmanager
     def window(self, source):

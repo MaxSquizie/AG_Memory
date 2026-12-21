@@ -1200,6 +1200,14 @@ def submit(core, text, choose=None, *, source='user', speaker_ref=None, addresse
     distributions, result = distribution_selection.select(rows, result, choose, budget)
     if result.status != 'PARSED_FRAGMENT':
         return GrammarReply(result.status, 'Не установлена область распределения.', analysis=result)
-    with _access(core, _adapter(core, journal), write=True) as draft:
-        reference = _remember(draft, result, rows, source, distributions)
+    adapter = _adapter(core, journal)
+    if adapter:
+        reference = adapter.apply_transaction(
+            'russian_grammar:' + uuid4().hex,
+            lambda draft: _remember(draft, result, rows, source, distributions),
+            writer=_FORMALIZATION,
+        )
+    else:
+        with _access(core, None, write=True) as draft:
+            reference = _remember(draft, result, rows, source, distributions)
     return GrammarReply('STORED', 'Наблюдение записано.', reference, result)

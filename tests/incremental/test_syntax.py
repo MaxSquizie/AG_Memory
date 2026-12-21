@@ -35,7 +35,7 @@ def test_narrowed_passive_preserves_one_group_and_one_agent(tmp_path):
         def select_probe(self, text, probe):
             assert probe.slot == "structure"
             return str(
-                next(i for i, option in enumerate(probe.options, 1) if option.startswith("obl:agent "))
+                probe.options.index("obl:agent") + 1
             )
 
     text = "Большое письмо отправлено Иваном."

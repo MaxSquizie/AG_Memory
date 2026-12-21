@@ -21,6 +21,22 @@ from .store_interface import AssertionStatus, CommitDecision, CommitResult, Jour
 from .write_permissions import WriteRole, authorize_plan, authorize_write, require_writer, WritePermissionError, _FORMALIZATION
 
 
+class StaleDraft(RuntimeError):
+    pass
+
+
+def revalidate_on_change(operation):
+    from functools import wraps
+    @wraps(operation)
+    def retry(self, *args, **kwargs):
+        try:
+            return operation(self, *args, **kwargs)
+        except StaleDraft:
+            with self._locked_read():
+                return operation(self, *args, **kwargs)
+    return retry
+
+
 class AHStoreAdapter(Store):
     def __init__(self, store: Any, journal: JournalChannel, core: Any = None):
         self._store, self._journal = store, journal
@@ -128,8 +144,11 @@ class AHStoreAdapter(Store):
             restored = self._codec.import_payload(p['snapshot'], uid_generator=self._core.uid).core
             CanonicalLedger(restored.store._state.formalizer_state).validate_audit()
             data = restored.store._state.formalizer_state
+            saved = data.get("decisions", {}).get(p["tx_ref"])
+            if saved is not None or p["tx_ref"] in data.get("markers", {}).values():
+                if p.get("decision") is None:
+                    raise JournalIntegrityError("INTEGRITY_ERROR: applied batch without decision")
             if p.get("decision") is not None:
-                saved = data.get("decisions", {}).get(p["tx_ref"])
                 if digest(saved) != digest(p["decision"]):
                     raise JournalIntegrityError("INTEGRITY_ERROR: decision differs from committed transaction")
                 verify_batch(self._journal, p["decision"], r["seq"])
@@ -155,8 +174,18 @@ class AHStoreAdapter(Store):
         require_writer(writer, WriteRole.FORMALIZATION)
         with self._locked_read():
             draft = self._draft()
+            initial = digest(self._codec.export(draft))
             yield draft
+            if initial == digest(self._codec.export(draft)):
+                self._refresh()
+                self.ledger.validate_audit()
+                return
             self._write_unit(draft, tx_ref=tx_ref)
+
+    @revalidate_on_change
+    def apply_transaction(self, tx_ref, operation, *, writer=None):
+        with self.canonical_transaction(tx_ref, writer=writer) as draft:
+            return operation(draft)
 
     def _draft(self):
         return AHCore(self._store.clone(),self._core.uid,self._core.supports.clone(),self._core.function_registry)
@@ -168,7 +197,7 @@ class AHStoreAdapter(Store):
         expected = draft.store._state.formalizer_state.get("wal_seq", 0)
         if expected != self._store._state.formalizer_state.get("wal_seq", 0) or self._journal.scan_unprocessed(expected, payload_kinds={"canonical_unit"}):
             self._refresh()
-            raise JournalIntegrityError("STALE_PLAN: canonical state advanced")
+            raise StaleDraft("STALE_PLAN: canonical state advanced")
         unit = dict(kind="canonical_unit", tx_ref=tx_ref, snapshot=payload, snapshot_hash=digest(payload),
                     decision=decision, terminal=terminal, extra=extra, previous_seq=expected)
         unit["unit_hash"] = digest(unit)
@@ -404,6 +433,7 @@ class AHStoreAdapter(Store):
                         ledger.data['nodes'].setdefault(uid,spec)
         return tuple(applied),events
 
+    @revalidate_on_change
     def commit_transaction(self, plan_ops: Sequence[StoreOp], marker: MaterializationMarker, decision: CommitDecision, *, writer=None):
         require_writer(writer, WriteRole.FORMALIZATION)
         plan_ops = tuple(plan_ops)
@@ -548,6 +578,7 @@ class AHStoreAdapter(Store):
                 return self.read_global_head()
             return self._journal.append('resolution_log',{'kind':'terminal','assertion_id':assertion_id,'outcome':outcome.value,'reason':reason})
 
+    @revalidate_on_change
     def retract(self, assertion_id, new_status=AssertionStatus.SUPERSEDED, reason='', *, writer=None):
         require_writer(writer, WriteRole.REVISION)
         authorize_write(WriteRole.REVISION, 'RETRACT')
@@ -568,6 +599,7 @@ class AHStoreAdapter(Store):
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','assertion_id':assertion_id,'reason':reason})
             return True
 
+    @revalidate_on_change
     def retract_observation(self, observation_id, version, *, trigger_ref, writer=None):
         require_writer(writer, WriteRole.REVISION)
         authorize_write(WriteRole.REVISION, 'RETRACT_OBSERVATION')
@@ -581,6 +613,7 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'RETRACTION','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
+    @revalidate_on_change
     def supersede_observation(self,observation_id,version,*,trigger_ref, writer=None):
         require_writer(writer, WriteRole.REVISION)
         authorize_write(WriteRole.REVISION, 'SUPERSEDE_OBSERVATION')
@@ -593,6 +626,7 @@ class AHStoreAdapter(Store):
             ledger.refresh(before,tx,self.read_global_head()+1,events)
             self._write_unit(draft,tx_ref=tx,extra={'kind':'SUPERSEDE','source_tag':[observation_id,version],'trigger_ref':trigger_ref})
 
+    @revalidate_on_change
     def retract_usage_link(self,link_id,*,trigger_ref, writer=None):
         require_writer(writer, WriteRole.REVISION)
         authorize_write(WriteRole.REVISION, 'RETRACT_USAGE_LINK')

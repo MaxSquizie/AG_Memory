@@ -11,11 +11,19 @@ class Question:
         return self.pattern.format(*self.arguments)
 
 
+@dataclass(frozen=True)
+class Contrast:
+    fields: tuple
+    target: str
+    rows: tuple = ()
+
+
 class Templates:
     def __init__(self, journal=None):
         self.journal = journal
         self.patterns = {}
         self.created = self.reused = 0
+        self.generated = self.generated_reused = 0
         if journal:
             for row in journal.scan_unprocessed(payload_kinds={"PROBE_TEMPLATE"}):
                 p = row["payload"]
@@ -27,7 +35,7 @@ class Templates:
                 ):
                     raise ValueError("INTEGRITY_ERROR: invalid probe template")
 
-    def render(self, slot, question, fields=()):
+    def render(self, slot, question, fields=(), *, target=None, input_types=()):
         if isinstance(question, Question):
             pattern, args = question.pattern, question.arguments
         else:
@@ -38,17 +46,21 @@ class Templates:
             isinstance(k, str) and k.isascii() and k.isidentifier() for k in fields
         ):
             raise ValueError("INVALID_TEMPLATE")
+        automatic = not pattern
+        if automatic and target is not None:
+            args = (target,)
         kinds = [type(arg).__name__ for arg in args]
         conditions = [
             slot,
             list(fields),
             kinds,
             "number/0/?",
-            digest(pattern) if pattern else "contrast-v1",
+            digest(pattern) if pattern else ["contrast-v2", input_types],
         ]
         key = digest(conditions)
         if key in self.patterns:
             self.reused += 1
+            self.generated_reused += int(automatic)
         else:
             if not pattern:
                 names = " and ".join(f.replace("_", " ") for f in fields)
@@ -56,9 +68,10 @@ class Templates:
                     "Which "
                     + names
                     + (" fits" if len(fields) == 1 else " fit")
-                    + " the marked text?"
+                    + (" «{}»?" if target is not None else " the marked text?")
                 )
             self.created += 1
+            self.generated += int(automatic)
             if self.journal:
                 self.journal.append(
                     "resolution_log",
@@ -73,13 +86,22 @@ class Templates:
             self.patterns[key] = pattern
         return self.patterns[key].format(*args) if args else self.patterns[key]
 
-    def contrast(self, slot, rows):
-        if not rows or any(row.keys() != rows[0].keys() for row in rows):
+    def contrast(self, slot, rows, *, target=None, compact=False):
+        if (
+            not rows
+            or not all(isinstance(row, dict) for row in rows)
+            or any(row.keys() != rows[0].keys() for row in rows)
+        ):
             raise ValueError("INCOMPATIBLE_OPTIONS")
         fields = sorted(k for k in rows[0] if len({digest(row[k]) for row in rows}) > 1)
         if not fields:
             raise ValueError("INDISTINGUISHABLE_OPTIONS")
-        question = self.render(slot, "", fields)
+        types = [
+            [key, sorted({type(row[key]).__name__ for row in rows})] for key in fields
+        ]
+        question = self.render(slot, "", fields, target=target, input_types=types)
+        if compact and len(fields) == 1:
+            return question, tuple(str(row[fields[0]]) for row in rows)
         return question, tuple(
             ", ".join(f"{k}={row[k]}" for k in fields) for row in rows
         )

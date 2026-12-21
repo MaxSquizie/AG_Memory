@@ -223,6 +223,35 @@ def _possible_ast(expr, domains, state, release, window, spend):
     return {True, False, None}
 
 
+def validate_lookup(resource, key):
+    from .resources.schemas import RESOURCE_SCHEMAS
+    from jsonschema import Draft202012Validator
+    if resource not in RESOURCE_SCHEMAS:
+        raise SyntaxRuleError("Unknown schema")
+    bound = False
+    for path, value in key.items():
+        field = RESOURCE_SCHEMAS[resource]
+        for part in path.split("."):
+            field = field.get("properties", {}).get(part)
+            if not field:
+                raise SyntaxRuleError("Unknown lookup field: " + path)
+        if isinstance(value, dict):
+            feature = value["field"].split(".")[-1]
+            if feature in {"cases", "features"}:
+                raise SyntaxRuleError("Lookup requires scalar feature")
+            expected = "boolean" if feature == "oov" else "string"
+            actual = field.get("type")
+            if expected not in (actual if isinstance(actual,list) else [actual]):
+                raise SyntaxRuleError("Incompatible lookup field: " + path)
+            bound = True
+        elif not Draft202012Validator(field).is_valid(value):
+            raise SyntaxRuleError("Lookup value type mismatch: " + path)
+        elif isinstance(value, str) and "enum" not in field:
+            raise SyntaxRuleError("Literal lexical lookup")
+    if not bound:
+        raise SyntaxRuleError("Lookup must depend on captured features")
+
+
 def grammar_only(pattern):
     if isinstance(pattern, list):
         for value in pattern:
@@ -234,9 +263,7 @@ def grammar_only(pattern):
         ):
             raise SyntaxRuleError("Direct lexical tests belong in declared resources")
         if pattern.get("op") == "schema_lookup":
-            if any(not isinstance(value, dict) for name, value in pattern["key"].items()
-                   if name.split(".")[-1] in ("lemma", "surface")):
-                raise SyntaxRuleError("Literal lexical lookup")
+            validate_lookup(pattern["resource"], pattern["key"])
             return
         for value in pattern.values():
             grammar_only(value)
@@ -485,6 +512,8 @@ def enumerate_matches(state, rules, stage, policy, release):
                 for i in range(lo, hi):
                     token = state.evidence[i]
                     for variant_index,variant in enumerate(token.variants or (None,)):
+                        from ah.incremental.costs import charge
+                        charge("features")
                         spend()
                         if stage=='T2':
                             from .grammar_domains import chart

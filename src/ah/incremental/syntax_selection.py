@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Contrast
 from dataclasses import replace
 
 from .compiler import Reading
@@ -31,7 +31,9 @@ def choose_dependencies(forest, source, text, selector):
             uid,
             (token.start, token.end),
             text[start:end],
-            Question('Which structure includes {}?', (describe(forest.tokens, i),)),
+            Contrast(("structure",), describe(forest.tokens, i),
+                     tuple({"dependency": rel, "governing_word": describe(forest.tokens, h-1) if h else "root"}
+                           for h, rel in edges) if len({h for h, _ in edges}) == 1 or len({rel for _,rel in edges}) == 1 else ()),
             options,
             slot="structure",
             offset=start,
@@ -43,7 +45,7 @@ def choose_dependencies(forest, source, text, selector):
         reduced = forest.restrict(i, edges[int(answer) - 1])
         if not 0 < reduced.count < forest.count:
             raise ValueError("UNSUPPORTED_DEPENDENCY")
-        probes.append(replace(probe, effect=f"{forest.count} → {reduced.count}"))
+        probes.append(replace(probe, reduction=(forest.count, reduced.count)))
         forest = reduced
     return forest, tuple(probes)
 

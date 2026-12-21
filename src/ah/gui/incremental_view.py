@@ -590,7 +590,9 @@ class Inspector(QWidget):
                 rows.append("Основания · " + ", ".join(label(g) for g in probe.grounds if len(g) < 60))
                 if reply in map(str, range(1, len(opts) + 1)):
                     rows.extend("× " + opt for j, opt in enumerate(opts, 1) if j != int(reply))
-            if "→" in probe.effect:
+            if probe.reduction:
+                rows.append("Осталось разборов · %d → %d" % tuple(probe.reduction))
+            elif "→" in probe.effect:
                 rows.append("Осталось разборов · " + probe.effect)
             if choice == "Нет ответа":
                 rows.append("Получено · " + repr(reply[:160]))

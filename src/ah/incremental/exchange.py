@@ -10,7 +10,7 @@ position = ContextVar("probe_position", default=None)
 
 
 class Exchange:
-    def __init__(self, probe):
+    def __init__(self, probe, candidate_ids=()):
         self.run = active_run.get()
         self.index = 0
         self.site = [
@@ -22,6 +22,8 @@ class Exchange:
             probe.grounds,
             probe.options,
         ]
+        if candidate_ids:
+            self.site.append(tuple(candidate_ids))
         self.records = []
         if self.run:
             self.run.ordinal += 1

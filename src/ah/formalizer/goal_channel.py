@@ -192,6 +192,15 @@ def root_id(ledger,req):
 
 
 def execute(store,req,interleave=None):
+    from .ah_adapter import StaleDraft
+    try:
+        return _execute(store, req, interleave)
+    except StaleDraft:
+        with store._locked_read():
+            return _execute(store, req)
+
+
+def _execute(store,req,interleave=None):
     payload=asdict(req)
     payload['conclusion_ops']=[asdict(o) for o in req.conclusion_ops]
     # Preserve hashes of pre-extension requests already in durable journals.

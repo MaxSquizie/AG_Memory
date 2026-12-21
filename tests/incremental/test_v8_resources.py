@@ -124,22 +124,37 @@ def test_wait_for_missing_case_and_retry():
 
 
 def test_constructions_and_lexical_removal(tmp_path):
-    _, _, full = native_fixture(tmp_path / "ledger")
-    empty = test_release(AHCore())
-    rule = grammar()
+    from ah.incremental.driver import Driver
+    from ah.incremental.morphology import occurrences
+    from ah.formalizer.resources.coverage import release_coverage
+
+    manifest, entries = manifest_v8(tmp_path)
+    releases = {}
+    for mode in ("full", "without_entry", "grammar"):
+        for key in ("R-S", "R-V", "TemplateMap"):
+            if mode != "full":
+                entries[key]["entries"] = [
+                    row
+                    for row in entries[key]["entries"]
+                    if mode == "without_entry" and row["sense_id"] != "LIKE"
+                ]
+        releases[mode] = ResourceRelease(deepcopy(manifest), require_review=False)
 
     def evaluate(kind, text, mode):
-        state = state_for(text, "ins" if text.endswith("книгой") else "acc")
-        release = {"grammar": None, "full": full, "without_entry": empty}[mode]
-        structures = []
-        for match in enumerate_matches(
-            state, [rule], "T2", {"max_source_tokens": 64}, release
-        ):
-            structures.append(match.rule["rule_id"])
-            if release:
-                lemma = "любить" if text.split()[1] == "любит" else "читать"
-                entry = lexical_entry(release, text.split()[1], lemma, "VERB")
-                structures.extend(entry.senses)
+        release = releases[mode]
+        prefix = Driver(release=release).new_prefix()
+        for token in occurrences(text):
+            prefix.append(token)
+        structures = set()
+        for rid, bindings in prefix.rules.matches:
+            if rid != kind:
+                continue
+            structures.add((rid, bindings))
+            i, form = next((i, v) for k, i, v in bindings if k == "p")
+            entry = lexical_entry(
+                release, prefix.tokens[i].surface, form.lemma, form.pos
+            )
+            structures.update((rid, bindings, sense) for sense in entry.senses)
         return structures
 
     cases = {
@@ -150,8 +165,11 @@ def test_constructions_and_lexical_removal(tmp_path):
         )
     }
     text = cases["transitive"][0]
-    assert evaluate("transitive", text, "full") == ["transitive", "LIKE"]
-    assert evaluate("transitive", text, "without_entry") == ["transitive"]
+    full = evaluate("transitive", text, "full")
+    reduced = evaluate("transitive", text, "without_entry")
+    assert any(row[-1] == "LIKE" for row in full)
+    assert reduced == {row for row in full if len(row) == 2}
+    assert release_coverage(releases["full"], cases, evaluate) == {"transitive": ()}
     assert construction_coverage(["transitive", "missing"], cases, evaluate) == {
         "transitive": (),
         "missing": ("MISSING_SAMPLE",),
@@ -180,17 +198,65 @@ def test_prefix_class_coverage():
         "preposition_government": ("столе на", "столе без", "шкафу в"),
     }
 
-    def evaluate(kind, text, mode):
-        head, dependent = map(lexical_readings, occurrences(text))
-        return [
-            (h, d, label)
-            for h in head
-            for d in dependent
-            for label, reason in relations(h, d)
-            if reason == kind
-        ]
+    import ast
+    import inspect
+    from functools import lru_cache
+    from ah.incremental.templates import candidates
+    from tools.formalizer_v7_test_support import role
 
-    report = construction_coverage(cases, cases, evaluate)
+    tree = ast.parse(inspect.getsource(relations))
+    declared = {
+        n.value.elts[1].value for n in ast.walk(tree) if isinstance(n, ast.Yield)
+    }
+    assert declared == cases.keys()
+
+    @lru_cache(None)
+    def releases(word):
+        forms = lexical_readings(occurrences(word)[0])
+        lemmas = sorted({(x.lemma, x.pos) for x in forms if x.pos and not x.correction})
+        assert lemmas
+        entries = [
+            ("sense_" + str(i), lemma, pos, [role("SUBJECT")])
+            for i, (lemma, pos) in enumerate(lemmas)
+        ]
+        entries.append(("retained", "наблюдение", "NOUN", [role("SUBJECT")]))
+        core = AHCore()
+        full = test_release(core, entries)
+        manifest = deepcopy(full.manifest)
+        del manifest["signed_review_id"], manifest["coverage_report"]
+        for item in manifest["entries"]:
+            if item["kind"] in {"R-S", "R-V", "TemplateMap"}:
+                item["entries"] = [
+                    row for row in item["entries"] if row["sense_id"] == "retained"
+                ]
+        reduced = ResourceRelease(manifest, require_review=False)
+        reduced.validate_store(core.store)
+        return {"grammar": None, "full": full, "without_entry": reduced}
+
+    def evaluate(kind, text, mode):
+        first, second = occurrences(text)
+        release = releases(first.surface)[mode]
+        head, dependent = map(lexical_readings, (first, second))
+        readings = set()
+        for h in head:
+            meanings = ()
+            if release:
+                mappings = {h.lemma: release.entries("TemplateMap")}
+                meanings = tuple(
+                    candidates(release, mappings, h.lemma, h.pos, ["SUBJECT"])
+                )
+                if h.pos and not h.correction:
+                    assert bool(meanings) == (mode == "full")
+            for d in dependent:
+                for label, reason in relations(h, d):
+                    if reason == kind:
+                        readings.add((h, d, label))
+                        readings.update(
+                            (h, d, label, m["sense_id"]) for m, _, _ in meanings
+                        )
+        return readings
+
+    report = construction_coverage(declared, cases, evaluate)
     assert not {k: v for k, v in report.items() if v}
 
 
@@ -219,3 +285,175 @@ def test_reject_cyclic_output_and_untyped_guard():
     }
     with pytest.raises(SyntaxRuleError, match="type mismatch"):
         validate_rules([rule], {"SUBJECT", "OBJECT"})
+
+
+def manifest_v8(tmp_path):
+    _, _, release = native_fixture(tmp_path / "data")
+    manifest = deepcopy(release.manifest)
+    del manifest["signed_review_id"], manifest["coverage_report"]
+    manifest["schema_version"] = "v8"
+    entries = {x["kind"]: x for x in manifest["entries"]}
+    entries["SyntaxRules"]["entries"] = [grammar()]
+    return manifest, entries
+
+
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        {"missing_field": {"field": "a.lemma"}},
+        {"lemma": {"field": "p.lemma"}, "meaning_en": "Private example"},
+        {"lemma": {"field": "p.lemma"}, "sense_id": "LIKE"},
+        {"lemma": {"field": "p.oov"}},
+    ],
+)
+def test_lookup_requires_typed_general_fields(tmp_path, lookup):
+    manifest, entries = manifest_v8(tmp_path)
+    syntax = entries["SyntaxRules"]
+    syntax["dependency_versions"] = {"R-S": "test-v1"}
+    syntax["entries"][0]["input_feature_pattern"]["where"] = dict(
+        op="schema_lookup", resource="R-S", key=lookup
+    )
+    with pytest.raises(ResourceMissing, match="SyntaxRules"):
+        ResourceRelease(manifest, require_review=False)
+
+
+def test_driver_rechecks_missing_case(tmp_path):
+    from ah.incremental.driver import Driver, Turn
+    from ah.incremental.morphology import occurrences, lexical_readings
+
+    manifest, entries = manifest_v8(tmp_path)
+    driver = Driver(release=ResourceRelease(manifest, require_review=False))
+    text = "Автор пишет книгу"
+    tokens = occurrences(text)
+    prefix = driver.new_prefix()
+    for token in tokens[:-1]:
+        prefix.append(token)
+    noun = next(x for x in lexical_readings(tokens[-1]) if x.case == "accs")
+    prefix.append(tokens[-1], [replace(noun, case=None)])
+    assert not prefix.rules.matches
+    assert any(
+        e.token == 2 and e.closes_on == "FEATURE_CHANGED" for e in prefix.rules.pending
+    )
+    prefix.replace_readings(2, [noun])
+    assert prefix.rules.matches and not any(e.token == 2 for e in prefix.rules.pending)
+    assert driver.process(text, Turn("s"))[-1].rule_matches
+
+
+def test_required_role_and_repeated_expansion(tmp_path):
+    from tools.formalizer_v7_test_support import role
+
+    manifest, entries = manifest_v8(tmp_path)
+    frame = next(row for row in entries["R-V"]["entries"] if row["sense_id"] == "LIKE")
+    frame["roles"].append(role("LOCATION"))
+    with pytest.raises(ResourceMissing, match="valency"):
+        ResourceRelease(manifest, require_review=False)
+    frame["roles"].pop()
+    entries["PredicateSchema"]["entries"] = [
+        dict(
+            lemma="быть",
+            value_ids=["HAVE"],
+            value_expansions=[
+                dict(rule_id=k, value_ids=["HAVE_PART"]) for k in ("a", "b")
+            ],
+        )
+    ]
+    with pytest.raises(ResourceMissing, match="repeated value expansion"):
+        ResourceRelease(manifest, require_review=False)
+
+
+@pytest.mark.parametrize(
+    "kind,field,extra",
+    [
+        (
+            "EventIdentityRule",
+            "predicate_patterns",
+            dict(identity_conditions=["undefined"], merge_policy="SAME_EVENT"),
+        ),
+        (
+            "StateTransitionRule",
+            "sense_ids",
+            dict(conditions=["same_place"], transition="START"),
+        ),
+        (
+            "ReportBridgingRule",
+            "attitude_triggers",
+            dict(conditions=["same_source"], bridged_attitudes=["QUOTED"]),
+        ),
+    ],
+)
+def test_policy_rejects_unknown_or_insufficient_conditions(
+    tmp_path, kind, field, extra
+):
+    manifest, entries = manifest_v8(tmp_path)
+    row = dict(
+        rule_id="R",
+        roles=["SUBJECT"],
+        evidence_rule_id="E",
+        **{field: ["LIKE"]},
+        **extra,
+    )
+    manifest["entries"].append(
+        dict(
+            kind=kind,
+            version="1",
+            schema_version="v8",
+            entries=[row],
+            dependency_versions={"R-S": "test-v1"},
+        )
+    )
+    manifest["dependency_versions"][kind] = "1"
+    with pytest.raises(ResourceMissing, match="condition"):
+        ResourceRelease(manifest, require_review=False)
+
+
+def test_inventory_includes_all_released_rules_and_constructions(tmp_path):
+    from ah.formalizer.resources.coverage import release_coverage
+
+    manifest, entries = manifest_v8(tmp_path)
+    entries["R-V"]["entries"][0]["construction_id"] = "new_frame"
+    release = ResourceRelease(manifest, require_review=False)
+    report = release_coverage(release, {}, None, grammar_classes={"nominal"})
+    assert report == {
+        key: ("MISSING_SAMPLE",) for key in ("nominal", "new_frame", "transitive")
+    }
+
+
+def test_feature_costs_for_rules_and_links(tmp_path):
+    from ah.incremental.costs import Costs
+    from ah.incremental.dependencies import compile_links
+    from ah.incremental.morphology import occurrences
+
+    state = state_for("автор пишет книгу", "acc")
+    state.observation["syntax_budget_scope"] = "SOURCE_WINDOW_V1"
+    meter = Costs()
+    with meter.window(("s",)):
+        enumerate_matches(state, [grammar()], "T2", {"max_source_tokens": 64}, None)
+        checks = sum(
+            len(row["checks"])
+            for row in state.syntax_trace
+            if row["event"] == "FEATURE_CHECK_BATCH"
+        )
+        assert checks and meter.used[("s",), "features"] == checks
+        links = compile_links(occurrences("Автор пишет книгу"))
+        assert links[-1] and meter.used[("s",), "features"] == checks + links[-1]
+
+
+def test_rule_cannot_borrow_another_rules_read():
+    import json
+    from ah.formalizer.resources.rule_dsl import compile_rules, RuleDslError
+
+    rule = grammar()
+
+    def source(name, reads):
+        return (
+            f"rule {name}:1 {{ stage=T2, reads [{reads}], captures="
+            + json.dumps(rule["input_feature_pattern"]["captures"])
+            + ', when LOOKUP(R-S,{"lemma":{"field":"p.lemma"}}), emit Emit CANDIDATE_GRAPH '
+            + json.dumps(rule["output"])
+            + ', priority=0, min_evidence=3, coverage_tag="TEST_ONLY" }'
+        )
+
+    first = source("first", "R-S:entries@1")
+    compile_rules(first, {"SUBJECT", "OBJECT"}, {"R-S": "1"})
+    with pytest.raises(RuleDslError, match="undeclared"):
+        compile_rules(first + source("second", ""), {"SUBJECT", "OBJECT"}, {"R-S": "1"})

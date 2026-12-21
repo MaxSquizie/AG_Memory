@@ -205,6 +205,7 @@ def test_template_growth_across_48_sentences():
 
     driver = Driver(Select())
     growth = []
+    generated = []
     for name, role, obj, verb, place in [
         ("Нина", "архитектор", "проект", "изучает", "в офисе"),
         ("Руслан", "геолог", "образец", "рассматривает", "в лаборатории"),
@@ -227,6 +228,9 @@ def test_template_growth_across_48_sentences():
         ):
             driver.process(line, Turn(name + str(k)))
         growth.append(driver.templates.created)
+        generated.append(driver.templates.generated)
+    assert generated == [1,2,2,2,3,3,3,3]
+    assert driver.templates.generated_reused == 9
     assert growth == [2, 3, 3, 3, 4, 4, 4, 4]
     assert driver.templates.reused == 16
 

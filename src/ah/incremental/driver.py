@@ -33,14 +33,18 @@ class Step:
     time_anchor: str | None = None
     syntax_tokens: tuple = ()
     syntax: Forest | None = None
+    rule_matches: tuple = ()
 
 
 class Driver:
-    def __init__(self, selector=None, *, require_commit=False, memory=None, costs=None, replay_only=False):
+    def __init__(self, selector=None, *, require_commit=False, memory=None, costs=None, replay_only=False, release=None):
         self.replay_only = replay_only
+        if memory and release and release.sha256 != memory.release.sha256:
+            raise ValueError("MISMATCHED_RELEASE")
+        self.release = memory.release if memory else release.pin() if release else None
         from .probe_templates import Templates
         self.templates = Templates(memory.conversation.journal if memory else None)
-        self.costs = costs or (Costs.from_release(memory.release) if memory else Costs())
+        self.costs = costs or (Costs.from_release(self.release) if self.release else Costs())
         self.memory = memory
         self.require_commit = require_commit or memory is not None
         self.selector = selector
@@ -49,6 +53,12 @@ class Driver:
         self.breaks = {}
         if memory:
             memory.conversation.restore_questions(self)
+
+    def new_prefix(self):
+        from .rule_frontier import RulePrefix
+        if self.release and self.release.manifest["schema_version"] == "v8" and self.release.entries("SyntaxRules"):
+            return RulePrefix(self.release)
+        return PrefixPairs()
 
     def settle_answer(self, decision, applied):
         original, _ = decision.answer
@@ -110,8 +120,7 @@ class Driver:
         restored = {
             tuple(f["source"]): f for row in checkpoints for f in row["fragments"]
         }
-        saved_ordinals = {tuple(f["source"]): row["ordinal"] for row in checkpoints
-                          if "ordinal" in row for f in row["fragments"]}
+        confirmed = {tuple(f["source"]): row for row in checkpoints for f in row["fragments"]}
         if restored:
             from .conversation import Playback
 
@@ -119,7 +128,7 @@ class Driver:
             self.memory.conversation.restore_outcomes(restored.values())
         steps = []
         questions = dict(self.questions)
-        prefix = PrefixPairs()
+        prefix = self.new_prefix()
         opened, closed = IncrementalSolver(), IncrementalSolver()
 
         forest = None
@@ -134,6 +143,12 @@ class Driver:
             size = len(steps)
             try:
                 with self.costs.window((turn.source, turn.source_revision, source[1])):
+                    if boundary:
+                        saved = getattr(playback if source in restored else self.selector, "stops", {})
+                        if isinstance(saved, dict) and source in saved:
+                            from .costs import Charge
+                            data = saved[source]
+                            raise Exhausted(Charge(**{**data, "source": tuple(data["source"])}))
                     if source[1] in paused:
                         raise Exhausted(paused[source[1]])
                     advance_checked(boundary, end)
@@ -146,7 +161,18 @@ class Driver:
                 if boundary:
                     forest = None
                     if self.memory:
+                        self.memory.current = None
                         self.memory.outcomes.setdefault(source, Outcome()).error = str(exc)
+                        if not final and source not in restored:
+                            self.memory.conversation.save(turn, text, steps[-1:], breaks, probes, partial=True)
+            finally:
+                if boundary and source in confirmed:
+                    from .execution import active_run
+                    row = confirmed[source]
+                    self.costs.restore(row.get("costs", {}))
+                    run = active_run.get()
+                    if run:
+                        run.ordinal = row.get("ordinal", run.ordinal)
 
         def advance_checked(boundary, end=None):
             nonlocal forest
@@ -215,7 +241,7 @@ class Driver:
                     for s in group
                     if s.boundary
                 ]
-                if self.memory:
+                if self.memory and not replayed:
                     previous = self.memory.antecedents(self, turn, previous)
                 decision = recover(
                     prefix,
@@ -232,6 +258,15 @@ class Driver:
                 decision, forest = short_projection(
                     forest, decision, text, playback if replayed else self.selector
                 )
+            rules = getattr(prefix, "rules", None)
+            if rules and decision.reading and len(decision.reading.morphology) == len(prefix.tokens):
+                rules = prefix.selected_rules(decision.reading.morphology)
+            if rules and rules.pending:
+                decision = replace(decision, expectations=(*decision.expectations, *rules.pending))
+                if any(e.blocks_frontier for e in rules.pending):
+                    from .diagnostics import issue
+                    decision = replace(decision, complete=False, reading=None,
+                        issues=(*decision.issues, issue("COMPUTATION_LIMIT", address, "SyntaxRules", terminal=bool(boundary), defer=True)))
             steps.append(
                 Step(
                     prefix.tokens,
@@ -249,6 +284,7 @@ class Driver:
                     turn.time_anchor,
                     view,
                     forest,
+                    rules.matches if rules else (),
                 )
             )
             if boundary:
@@ -267,11 +303,6 @@ class Driver:
                             self.history[turn.source] = prior
                         else:
                             del self.history[turn.source]
-            if replayed:
-                from .execution import active_run
-                run = active_run.get()
-                if run:
-                    run.ordinal = saved_ordinals.get(address, run.ordinal)
             if decision.query and (
                 not self.memory
                 or self.memory.outcomes[decision.source].act["function"] == "QUESTION"
@@ -363,7 +394,7 @@ class Driver:
             for index, token in enumerate(tokens[:count]):
                 if base + index in split and prefix.tokens:
                     advance("UTTERANCE")
-                    prefix = PrefixPairs()
+                    prefix = self.new_prefix()
                     opened, closed = IncrementalSolver(), IncrementalSolver()
                     if split[base + index] > base + index:
                         continue
@@ -373,7 +404,7 @@ class Driver:
                     and re.search(r"\n\s*\n", text[previous_end : token.start])
                 ):
                     advance("PARAGRAPH")
-                    prefix = PrefixPairs()
+                    prefix = self.new_prefix()
                     opened, closed = IncrementalSolver(), IncrementalSolver()
                 previous_end = token.end
                 delimit(stack, token.surface)
@@ -388,7 +419,7 @@ class Driver:
                             "?" if "?" in marks else token.surface,
                             token.start + len(marks),
                         )
-                        prefix = PrefixPairs()
+                        prefix = self.new_prefix()
                         opened, closed = IncrementalSolver(), IncrementalSolver()
                     continue
                 anchor = prefix.tokens[0].start if prefix.tokens else token.start

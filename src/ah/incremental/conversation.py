@@ -16,6 +16,8 @@ class Playback:
     managed_exchange = True
     def __init__(self, fragments):
         self.by_site = {}
+        self.stops = {tuple(f["source"]): i["grounds"][0] for f in fragments
+                      for i in f.get("parse_issues", ()) if i["code"] == "COMPUTATION_LIMIT"}
         for f in fragments:
             for p in f["probes"]:
                 self.by_site.setdefault(self.key(p), []).extend(p["responses"])
@@ -115,6 +117,7 @@ class Conversation:
         run = active_run.get()
         entry = dict(
             ordinal=run.ordinal if run else 0,
+            costs=run.driver.costs.checkpoint(turn, fragments[0]["source"][1] if partial and fragments else None) if run else {},
             kind="INPUT_FRONTIER" if partial else KIND,
             turn=asdict(turn),
             text=None if partial else text,
@@ -142,11 +145,12 @@ class Conversation:
         costs = Costs(driver.costs.limits, driver.costs.max_prompt_chars)
         costs.window_tokens = driver.costs.window_tokens
         costs.policy = driver.costs.policy
-        replay = Driver(Playback(row["fragments"]), require_commit=True, costs=costs)
+        replay = Driver(Playback(row["fragments"]), require_commit=True, costs=costs, release=driver.release)
         replay.breaks[source] = (row.get("breaks", ()), ())
         replay.questions = dict(driver.questions)
         replay.history = dict(driver.history)
         steps = replay.process(row["text"], turn)
+        driver.costs.restore(row.get("costs", {}))
         driver.history[source] = turn, row["text"], steps
         self.restore_outcomes(row["fragments"])
         for step in steps:

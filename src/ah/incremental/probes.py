@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Contrast
 from dataclasses import dataclass, replace
 
 from .compiler import Anchor, Attachment
@@ -17,13 +17,14 @@ class Probe:
     grounds: tuple[str, ...]
     version: int = 1
     effect: str = ""
+    reduction: tuple[int, int] | None = None
 
     @property
     def protocol_error(self):
         return self.effect == "invalid"
 
 
-def ask(selector, source, span, text, question, options, *, slot, grounds, offset=0):
+def ask(selector, source, span, text, question, options, *, slot, grounds, offset=0, candidate_ids=()):
     context = (offset, offset + len(text))
     if not (offset <= span[0] < span[1] <= context[1]) or not options or not grounds:
         raise ValueError("INVALID_PROBE_SITE")
@@ -32,8 +33,16 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
     from .probe_templates import Templates
     run = active_run.get()
     templates = run.templates if run else Templates()
-    if isinstance(options[0], dict):
-        question, options = templates.contrast(slot, options)
+    target = text[span[0]-offset:span[1]-offset]
+    if isinstance(question, Contrast):
+        if question.rows:
+            question, options = templates.contrast(slot, question.rows, target=question.target, compact=True)
+        else:
+            question = templates.render(slot, "", question.fields, target=question.target)
+    elif isinstance(options[0], dict):
+        question, options = templates.contrast(slot, options, target=target)
+    elif not question:
+        question = templates.render(slot, "", (slot,), target=target)
     else:
         question = templates.render(slot, question)
     probe = Probe(source, span, question, tuple(options), (), slot, context, tuple(grounds))
@@ -48,7 +57,7 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
         "Reply with one option number or ?.",
     ]
     responses = []
-    exchange = Exchange(probe)
+    exchange = Exchange(probe, candidate_ids)
     choose = getattr(type(selector), "select_options", None)
     send = getattr(type(selector), "select_probe", None)
 
@@ -101,13 +110,22 @@ def sites(tokens, supports):
                     category = f"{form.correction} → {category}"
                 grouped.setdefault(category, []).append(form)
             if len(grouped) > 1:
-                kind = "lemma" if lemma else "grammatical form"
+                spelling = any(v.correction for v in forms)
+                rows = []
+                if not spelling:
+                    representatives = [grouped[key][0] for key in sorted(grouped)]
+                    common = frozenset.intersection(*(v.grammemes for v in representatives))
+                    for v in representatives:
+                        row = {"lemma": v.lemma, "part_of_speech": v.pos or "unknown"}
+                        if not lemma:
+                            row["grammatical_form"] = "unknown inflection" if v.open_nominal else (", ".join(sorted(v.grammemes - common)) or "unmarked")
+                        rows.append(row)
                 yield (
                     (0 if lemma else 3),
                     key,
                     token,
                     "spelling" if any(v.correction for v in forms) else "morphology",
-                    Question('Which {} fits «{}» [{},{})?', (kind, token.surface, token.start, token.end,)),
+                    Contrast(("spelling",), address, tuple(rows)),
                     dict(sorted(grouped.items())),
                 )
                 break
@@ -123,7 +141,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "group" if any(v.arc.label in {"flat","amod"} for v in values) else "attachment",
-                    Question('Which word governs {}?', (address,)),
+                    Contrast(("governing_word",), address),
                     {describe(tokens, h): [v for v in values if v.arc.head == h] for h in heads},
                 )
                 continue
@@ -134,7 +152,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "relation",
-                    Question('Which dependency links {} to {}?', (address, describe(tokens, heads[0]),)),
+                    Contrast(("dependency",), address + " → " + describe(tokens, heads[0])),
                     {label: [v for v in values if v.arc.label == label] for label in labels},
                 )
                 continue
@@ -156,7 +174,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "structure",
-                    Question('Which structure includes {}?', (address,)),
+                    Contrast(("structure",), address),
                     dict(sorted(groups.items())),
                 )
 

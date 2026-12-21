@@ -38,8 +38,9 @@ def probe_record(tag, probe):
         values.append(dict(candidate_id=key, label=option))
     ref = decision_id(tag, site, [v["candidate_id"] for v in values])
     selected = []
-    if item["effect"].startswith("selected="):
-        choice = int(item["effect"].split("=")[1])
+    answer = item["responses"][-1] if item.get("responses") else None
+    if item["effect"].startswith("selected=") or " → " in item["effect"]:
+        choice = int(item["effect"].split("=")[1]) if item["effect"].startswith("selected=") else int(answer)
         if not 1 <= choice <= len(values):
             raise ValueError("INVALID_PROBE_CHOICE")
         selected.append(values[choice - 1]["candidate_id"])
@@ -47,6 +48,7 @@ def probe_record(tag, probe):
         decision_id=ref,
         candidates=values,
         selected_ids=selected,
+        rejected_ids=[v["candidate_id"] for v in values] if item["effect"] == "rejected" else [],
         receipt=item,
         receipt_ref="probe:" + digest([tag, item]),
         source_tag=list(tag),

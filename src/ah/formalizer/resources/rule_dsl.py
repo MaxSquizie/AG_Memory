@@ -26,6 +26,7 @@ class Parser:
             raise RuleDslError('DSL_SOURCE_LIMIT')
         self.text, self.pos = text, 0
         self.decoder = json.JSONDecoder()
+        self.lookup_reads = set()
 
     def ws(self):
         while self.pos < len(self.text):
@@ -97,6 +98,7 @@ class Parser:
                 source = self.ident(); self.take(','); expr = self.expr(depth); self.take(')')
                 return {'op': 'window_has', 'source': source, 'expr': expr}
             resource = self.ident(); self.take(','); key = self.value(); self.take(')')
+            self.lookup_reads.add(resource)
             return {'op': 'schema_lookup', 'resource': resource, 'key': key}
         if self.take('=', True):
             return {'op': 'feature_eq', 'field': name, 'value': self.value()}
@@ -122,6 +124,7 @@ class Parser:
             if not m: raise RuleDslError('rule version required')
             version = m[0]; self.pos += len(version); self.take('{')
             fields = {}
+            self.lookup_reads.clear()
             while True:
                 key = self.ident()
                 if key in fields: raise RuleDslError('duplicate rule field: ' + key)
@@ -152,6 +155,8 @@ class Parser:
                 self.take(',')
             required = {'stage', 'reads', 'captures', 'when', 'emit', 'priority', 'min_evidence', 'coverage_tag'}
             if not required <= set(fields): raise RuleDslError('incomplete rule fields')
+            if not self.lookup_reads <= fields["reads"].keys():
+                raise RuleDslError("undeclared rule resource read")
             if fields.get('cost', 'BOUNDED_JOIN') not in {'CONSTANT', 'LINEAR', 'BOUNDED_JOIN'}:
                 raise RuleDslError('unknown bounded cost class')
             for resource, v in fields['reads'].items():
@@ -174,7 +179,7 @@ def compile_rules(text, roles, dependency_versions):
     result = Parser(text).rules()
     if any(str(dependency_versions.get(k)) != v for k, v in result.dependency_versions.items()):
         raise RuleDslError('undeclared/mismatched resource read')
-    validate_rules(result.rules, roles, dependency_versions)
+    validate_rules(result.rules, roles, result.dependency_versions)
     from ..syntax_rules import grammar_only
     for rule in result.rules:
         grammar_only(rule["input_feature_pattern"])

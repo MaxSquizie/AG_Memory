@@ -80,3 +80,11 @@ def construction_coverage(classes, cases, evaluate):
                 errors.append(label + ":LOST_READING")
         report[kind] = tuple(errors)
     return report
+
+
+def release_coverage(release, cases, evaluate, *, grammar_classes=()):
+    release.assert_integrity()
+    classes = set(grammar_classes)
+    classes.update(rule["rule_id"] for rule in release.entries("SyntaxRules"))
+    classes.update(row["construction_id"] for row in release.entries("R-V") if row.get("construction_id"))
+    return construction_coverage(classes, cases, evaluate)

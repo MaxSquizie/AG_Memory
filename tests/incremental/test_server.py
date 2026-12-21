@@ -107,8 +107,8 @@ def test_morphology_narrows_the_graph_before_role_selection_and_never_uses_legac
     pending = Driver(session).process(text, Turn("start"))[-1].decision
     assert not pending.admissible and len(pending.probes) == 1
     options = pending.probes[0].options
-    assert len({o.split(" (")[0] for o in options}) > 1
-    choice = next(str(i) for i, o in enumerate(options, 1) if o.startswith("стоять ("))
+    assert set(options) == {"стоить", "стоять"}
+    choice = str(options.index("стоять") + 1)
     server.replies = iter([choice, "?"])
     narrowed = Driver(session).process(text, Turn("wait"))[-1].decision
     assert not narrowed.admissible and len(narrowed.probes) == 2
@@ -137,7 +137,7 @@ def test_scoped_probes_keep_absolute_offsets_and_local_context(local_server, mid
     assert payload["text"] == fragment and payload["site"]["slot"] == "morphology"
     assert payload["site"]["context_span"] == [len(prefix), len(text) - 1]
     assert text[slice(*payload["site"]["target_span"])] == text[slice(*probe.span)] == "стоит"
-    local_server.replies = iter([str(probe.options.index("стоять (VERB)") + 1), "0"])
+    local_server.replies = iter([str(probe.options.index("стоять") + 1), "0"])
     rejected = Driver(session).process(text, Turn("reject"))[-1].decision
     assert not rejected.admissible and rejected.issues[0].subcode == "NO_ALTERNATIVE"
     assert [p.slot for p in rejected.probes] == ["morphology", "role"]

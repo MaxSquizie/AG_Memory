@@ -53,15 +53,23 @@ def check_bundle(release):
                 raise ResourceMissing(
                     "RESOURCE_MISSING: incompatible argument type " + name
                 )
-        frames[frame["sense_id"]].append(roles)
+        required = {
+            r["role_id"]
+            for r in frame["roles"]
+            if not r.get("optionality") and r.get("cardinality", {}).get("min", 1)
+        }
+        frames[frame["sense_id"]].append((required, roles))
     for mapping in release.entries("TemplateMap"):
         roles = mapping["roles"]
         if len(set(roles)) != len(roles):
             raise ResourceMissing("RESOURCE_MISSING: repeated template role")
         allowed = frames[mapping["sense_id"]]
-        if allowed and not any(set(roles) <= frame for frame in allowed):
+        if (allowed or release.manifest["schema_version"] == "v8") and not any(
+            required <= set(roles) <= possible for required, possible in allowed
+        ):
             raise ResourceMissing("RESOURCE_MISSING: unmapped valency")
     expansions = set()
+    additions = defaultdict(set)
     for schema in release.entries("PredicateSchema"):
         for rule in schema.get("value_expansions", ()):
             key = schema["lemma"], rule["rule_id"]
@@ -72,6 +80,10 @@ def check_bundle(release):
                 or set(values).intersection(schema["value_ids"])
             ):
                 raise ResourceMissing("RESOURCE_MISSING: repeated value expansion")
+            target = schema.get("predicate_id") or (schema["lemma"], schema.get("POS"))
+            if additions[target].intersection(values):
+                raise ResourceMissing("RESOURCE_MISSING: repeated value expansion")
+            additions[target].update(values)
             expansions.add(key)
     senses = {s["sense_id"] for s in release.entries("R-S")}
     for kind in ("EventIdentityRule", "StateTransitionRule", "ReportBridgingRule"):
@@ -87,4 +99,48 @@ def check_bundle(release):
                 or not set(row.get("roles", ())) <= kinds.keys()
             ):
                 raise ResourceMissing("RESOURCE_MISSING: invalid " + kind)
+            criteria = row.get("identity_conditions", row.get("conditions"))
+            allowed = {
+                "EventIdentityRule": {
+                    "same_source",
+                    "same_participants",
+                    "same_time",
+                    "same_place",
+                    "same_predicate",
+                },
+                "StateTransitionRule": {
+                    "same_source",
+                    "same_subject",
+                    "prior_state",
+                    "later_time",
+                    "same_interval",
+                },
+                "ReportBridgingRule": {
+                    "same_source",
+                    "trusted_source",
+                    "verified_source",
+                    "explicit_endorsement",
+                },
+            }[kind]
+            if not set(criteria) <= allowed or len(set(criteria)) != len(criteria):
+                raise ResourceMissing(
+                    "RESOURCE_MISSING: invalid conditions for " + kind
+                )
+            if (
+                kind == "ReportBridgingRule"
+                and release.manifest["schema_version"] == "v8"
+                and not set(criteria)
+                & {"trusted_source", "verified_source", "explicit_endorsement"}
+            ):
+                raise ResourceMissing(
+                    "RESOURCE_MISSING: missing source trust condition"
+                )
+            licensed = set(row.get("roles", ()))
+            for sid in row[field]:
+                if licensed and not any(
+                    licensed <= possible for _, possible in frames[sid]
+                ):
+                    raise ResourceMissing(
+                        "RESOURCE_MISSING: inapplicable roles for " + kind
+                    )
             seen.add(row["rule_id"])

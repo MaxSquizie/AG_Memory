@@ -35,7 +35,7 @@ class InputRun:
             self.templates = Templates(self.journal)
         path = self.journal.path
         self.lock = JournalChannel(path.with_name(path.name + ".execution"))
-        release = driver.memory.release if driver.memory else None
+        release = driver.release
         if release:
             release.assert_integrity()
         record = dict(

@@ -116,7 +116,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             if not 0 < reduced.count < result.count:
                 report("NO_ALTERNATIVE", probe)
                 break
-            probes[-1] = replace(probe, effect=f"{result.count} → {reduced.count}")
+            probes[-1] = replace(probe, reduction=(result.count, reduced.count))
             compiled, result = candidate, reduced
         exclusions.extend(excluded(compiled, before, result.supports(), indices))
         return result

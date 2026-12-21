@@ -338,6 +338,8 @@ def compile_links(tokens, previous=None):
         for dependent, (d, b) in enumerate(forms):
             if h == d or max(h, d) < reuse:
                 continue
+            from .costs import charge
+            charge("features")
             checks += 1
             for label, rule, requires in local(tokens, h, d, a, b):
                 links.add(Link(head, dependent, label, rule, requires))

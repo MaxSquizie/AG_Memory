@@ -140,7 +140,11 @@ def resolve(
     forced=False,
     site=None,
 ):
-    spec = CONTRACTS[family]
+    spec = CONTRACTS.get(family)
+    if spec is None:
+        if not isinstance(family, str) or not family.isascii() or not family.isidentifier() or site not in (None, family):
+            raise ValueError("INVALID_SEMANTIC_SITE")
+        spec = Contract("", (family,), "CANDIDATE")
     slot = site or spec.sites[0]
     if (
         slot not in spec.sites
@@ -169,6 +173,7 @@ def resolve(
         labels,
         slot=slot,
         grounds=(family, *grounds),
+        candidate_ids=ids,
         offset=offset,
     )
     if value is None:
