@@ -273,7 +273,6 @@ def execute(store,req,interleave=None):
                 else:
                     old_parent=p['parent_ref']; old_position=p['position']
                     p['node_ref']=ref(p['node_ref']); p['parent_ref']=ref(p['parent_ref'])
-                    parent=next((o.payload for o in rewritten if o.op_type=='ENSURE_FUNCTION' and o.payload['uid']==p['parent_ref']),ledger.data['nodes'].get(p['parent_ref'],{}))
                     p['position']=positions.get(old_parent,{}).get(old_position,old_position)
                     p['link_id']='usage:'+digest([p['node_ref'],p['parent_ref'],p['position'],'OPERATOR'])
                     if p['link_id'] in ledger.data['usage_links']: continue
@@ -338,9 +337,9 @@ def finish(store,decision):
         store._journal.append('goal',{'kind':'GOAL_TERMINAL',**decision},run_id=rid)
 
 
-def recover(store):
+def recover(store, rows=None):
     from .goal_executor import GoalRequest
-    for r in store._journal.scan_unprocessed(0):
+    for r in rows if rows is not None else store._journal.scan_unprocessed(0):
         p=r['payload']
         if p.get('kind')!='GOAL_PENDING': continue
         request=dict(p['request'])

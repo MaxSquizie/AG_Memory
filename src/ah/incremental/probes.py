@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import dataclass, replace
 
 from .compiler import Anchor, Attachment
@@ -17,11 +18,24 @@ class Probe:
     version: int = 1
     effect: str = ""
 
+    @property
+    def protocol_error(self):
+        return self.effect == "invalid"
+
 
 def ask(selector, source, span, text, question, options, *, slot, grounds, offset=0):
     context = (offset, offset + len(text))
     if not (offset <= span[0] < span[1] <= context[1]) or not options or not grounds:
         raise ValueError("INVALID_PROBE_SITE")
+    from .exchange import Exchange, position
+    from .execution import active_run
+    from .probe_templates import Templates
+    run = active_run.get()
+    templates = run.templates if run else Templates()
+    if isinstance(options[0], dict):
+        question, options = templates.contrast(slot, options)
+    else:
+        question = templates.render(slot, question)
     probe = Probe(source, span, question, tuple(options), (), slot, context, tuple(grounds))
     if len(set(options)) != len(options):
         return replace(probe,responses=("?",),effect="uncertain"), "?"
@@ -34,13 +48,24 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
         "Reply with one option number or ?.",
     ]
     responses = []
-    for _ in range(2):
-        choose = getattr(type(selector), "select_options", None)
-        send = getattr(type(selector), "select_probe", None)
+    exchange = Exchange(probe)
+    choose = getattr(type(selector), "select_options", None)
+    send = getattr(type(selector), "select_probe", None)
+
+    def invoke():
         if send:
-            response = send(selector, text, probe)
-        else:
-            response = choose(selector, text, question, options) if choose else selector.select("\n".join(lines))
+            return send(selector, text, probe)
+        return choose(selector, text, question, options) if choose else selector.select("\n".join(lines))
+
+    for _ in range(2):
+        token = position.set(exchange)
+        try:
+            if getattr(type(selector), "managed_exchange", False):
+                response = invoke()
+            else:
+                response = exchange.send("\n".join(lines), type(selector).__qualname__, {}, invoke)
+        finally:
+            position.reset(token)
         answer = response.strip() if isinstance(response, str) else ""
         responses.append(answer)
         if answer in {"?", "0", *map(str, range(1, len(options) + 1))}:
@@ -82,7 +107,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "spelling" if any(v.correction for v in forms) else "morphology",
-                    f"Which {kind} fits «{token.surface}» [{token.start},{token.end})?",
+                    Question('Which {} fits «{}» [{},{})?', (kind, token.surface, token.start, token.end,)),
                     dict(sorted(grouped.items())),
                 )
                 break
@@ -98,7 +123,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "group" if any(v.arc.label in {"flat","amod"} for v in values) else "attachment",
-                    f"Which word governs {address}?",
+                    Question('Which word governs {}?', (address,)),
                     {describe(tokens, h): [v for v in values if v.arc.head == h] for h in heads},
                 )
                 continue
@@ -109,7 +134,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "relation",
-                    f"Which dependency links {address} to {describe(tokens, heads[0])}?",
+                    Question('Which dependency links {} to {}?', (address, describe(tokens, heads[0]),)),
                     {label: [v for v in values if v.arc.label == label] for label in labels},
                 )
                 continue
@@ -131,7 +156,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "structure",
-                    f"Which structure includes {address}?",
+                    Question('Which structure includes {}?', (address,)),
                     dict(sorted(groups.items())),
                 )
 

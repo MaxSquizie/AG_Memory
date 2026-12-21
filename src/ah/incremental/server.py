@@ -1,5 +1,5 @@
 import json
-import re
+from .exchange import position, SchemaRejected
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -64,6 +64,7 @@ class Endpoint:
 
 
 class ModelSession:
+    managed_exchange = True
     def __init__(self, endpoint):
         self.endpoint = endpoint
         self.model = None
@@ -83,12 +84,20 @@ class ModelSession:
                 "candidate_families": families,
                 "context_span": probe.context,
                 "target_span": probe.span,
-                "grounds": probe.grounds,
             },
         )
 
     def select_options(self, text, question, options, *, site=None):
-        if not self.model:
+        exchange = position.get()
+        if exchange and exchange.index < len(exchange.records):
+            saved = exchange.records[exchange.index]
+            if self.endpoint.model and self.endpoint.model.lower() != "auto" and saved["model_key"] != self.endpoint.model:
+                raise ValueError("REPLAY_MISMATCH: model")
+            self.model = saved["model_key"]
+            self.structured = "response_format" in json.loads(saved["prompt"])
+        elif exchange and exchange.run and exchange.run.driver.replay_only:
+            raise ValueError("REPLAY_MISMATCH: missing response")
+        elif not self.model:
             self.model = self.endpoint.resolve()
         client = self.endpoint.client()
         payload = json.dumps(
@@ -133,7 +142,12 @@ class ModelSession:
         else:
             body["messages"][0]["content"] += " Return only the option number or ?."
         try:
-            response = client._request("POST", "/v1/chat/completions", body)
+            def request():
+                return client._request("POST", "/v1/chat/completions", body)
+            response = exchange.send(body, self.model, {"url": self.endpoint.url, "timeout": self.endpoint.timeout}, request) if exchange else request()
+        except SchemaRejected:
+            self.structured = False
+            return self.select_options(text, question, options, site=site)
         except LMStudioClientError as exc:
             if not self.structured or getattr(exc.__cause__, "code", None) not in (400, 422):
                 raise
@@ -148,12 +162,7 @@ class ModelSession:
             if isinstance(message, dict) and not message.get("content"):
                 return "Нет итогового ответа модели"
         answer = client.chat_text(response)
-        raw = re.sub(r"^\s*<think>.*?</think>\s*", "", answer, flags=re.DOTALL).strip()
-        if "<think>" in raw or "</think>" in raw or not raw:
-            return "Нет итогового ответа модели"
-        match = re.fullmatch(r"`{3}(?:json)?\s*(.*?)\s*`{3}", raw, flags=re.DOTALL)
-        if match:
-            raw = match[1]
+        raw = answer.strip()
         if raw in valid:
             return raw
         try:
@@ -162,6 +171,6 @@ class ModelSession:
             return raw
         if isinstance(value, list) and len(value) == 1 and isinstance(value[0], tuple) and value[0][0] == "choice":
             value = value[0][1]
-        if type(value) in (str, int) and str(value) in valid:
-            return str(value)
+            if self.structured and type(value) is str and value in valid:
+                return value
         return raw

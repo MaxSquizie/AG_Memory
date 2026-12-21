@@ -42,6 +42,16 @@ READ = obj(('read_id', 'lemma', 'snapshot_version'), {'read_id': S, 'lemma': S, 
     'sense_id': S, 'value_id': S, 'fact_ref': S, 'ground_type': enum('C', 'W'), 'provenance': O,
     'premise_support_refs': array(), 'binding_refs': array()})
 RESOURCE_SCHEMAS = {
+    "EventIdentityRule": obj(("rule_id", "predicate_patterns", "identity_conditions", "merge_policy"), {
+        "rule_id": S, "predicate_patterns": array(S, minimum=1), "identity_conditions": array(S, minimum=1),
+        "merge_policy": enum("SAME_EVENT", "DISTINCT_EVENTS"), "roles": array(S), "evidence_rule_id": S}),
+    "StateTransitionRule": obj(("rule_id", "sense_ids", "transition", "conditions", "evidence_rule_id"), {
+        "rule_id": S, "sense_ids": array(S, minimum=1), "roles": array(S), "transition": enum("START", "END", "CHANGE"),
+        "conditions": array(S, minimum=1), "evidence_rule_id": S}),
+    "ReportBridgingRule": obj(("rule_id", "attitude_triggers", "bridged_attitudes", "conditions", "evidence_rule_id"), {
+        "rule_id": S, "attitude_triggers": array(S, minimum=1), "roles": array(S),
+        "conditions": array(S, minimum=1), "evidence_rule_id": S,
+        "bridged_attitudes": array(enum("EMBEDDED", "QUOTED"), minimum=1)}),
     'R1': obj(('surface','lemma','POS','case','gender','number','person','tense','animacy','score','source_tag'), {
         'surface':S,'lemma':{'type':['string','null']},'POS':{'type':['string','null']},
         **{k:{'type':['string','null']} for k in ('case','gender','number','person','tense','animacy')},

@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import replace
 
 from .compiler import Reading
@@ -30,7 +31,7 @@ def choose_dependencies(forest, source, text, selector):
             uid,
             (token.start, token.end),
             text[start:end],
-            f"Which structure includes {describe(forest.tokens, i)}?",
+            Question('Which structure includes {}?', (describe(forest.tokens, i),)),
             options,
             slot="structure",
             offset=start,

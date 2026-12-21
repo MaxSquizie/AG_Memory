@@ -122,6 +122,7 @@ def feedback(log, address, speaker, confirm):
 
 
 class Assisted:
+    managed_exchange = True
     def __init__(self, base, session, turn, outcome):
         self.base = base
         self.turn = turn
@@ -143,6 +144,16 @@ class Assisted:
         if len(values) == 1 and (value := values.pop()) in probe.options:
             self.outcome.dependencies.update(sid for event in applicable for sid in event["supports"])
             return str(probe.options.index(value) + 1)
+        if not getattr(type(self.base), "managed_exchange", False):
+            from .exchange import position
+            def invoke():
+                if hasattr(type(self.base), "select_probe"):
+                    return self.base.select_probe(text, probe)
+                return self.base.select_options(text, probe.question, probe.options)
+            exchange = position.get()
+            if exchange:
+                return exchange.send([text, probe.question, probe.options], type(self.base).__qualname__, {}, invoke)
+            return invoke()
         if hasattr(type(self.base), "select_probe"):
             return self.base.select_probe(text, probe)
         return type(self.base).select_options(

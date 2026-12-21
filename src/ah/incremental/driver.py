@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 
 from ah.russian_grammar.parser import Occurrence
 from .segmentation import internal_period, source_tokens, syntax_tokens
@@ -12,6 +12,7 @@ from .incremental_solver import IncrementalSolver
 from .prefix_pairs import PrefixPairs
 from .separators import SolverMetrics
 from .syntax import Forest
+from .costs import Costs, Exhausted
 from .syntax_selection import short_projection
 
 
@@ -35,7 +36,11 @@ class Step:
 
 
 class Driver:
-    def __init__(self, selector=None, *, require_commit=False, memory=None):
+    def __init__(self, selector=None, *, require_commit=False, memory=None, costs=None, replay_only=False):
+        self.replay_only = replay_only
+        from .probe_templates import Templates
+        self.templates = Templates(memory.conversation.journal if memory else None)
+        self.costs = costs or (Costs.from_release(memory.release) if memory else Costs())
         self.memory = memory
         self.require_commit = require_commit or memory is not None
         self.selector = selector
@@ -64,7 +69,8 @@ class Driver:
             for ordinal, content in text:
                 stream.feed(ordinal, content)
             return stream.finish()
-        reader = self._reader(turn)
+        from .execution import InputRun
+        reader = InputRun(self, turn, text).wrap(self._reader(turn))
         next(reader)
         try:
             reader.send((text, True))
@@ -104,6 +110,8 @@ class Driver:
         restored = {
             tuple(f["source"]): f for row in checkpoints for f in row["fragments"]
         }
+        saved_ordinals = {tuple(f["source"]): row["ordinal"] for row in checkpoints
+                          if "ordinal" in row for f in row["fragments"]}
         if restored:
             from .conversation import Playback
 
@@ -116,7 +124,31 @@ class Driver:
 
         forest = None
 
+        paused = {}
+
         def advance(boundary, end=None):
+            nonlocal forest
+            from .diagnostics import issue
+            from .runtime import Outcome
+            source = (turn.source, prefix.tokens[0].start, prefix.tokens[-1].end)
+            size = len(steps)
+            try:
+                with self.costs.window((turn.source, turn.source_revision, source[1])):
+                    if source[1] in paused:
+                        raise Exhausted(paused[source[1]])
+                    advance_checked(boundary, end)
+            except Exhausted as exc:
+                paused[source[1]] = exc.receipt
+                problem = issue("COMPUTATION_LIMIT", source, asdict(exc.receipt), terminal=bool(boundary), defer=True)
+                decision = Decision(source, True, False, 0, (), (problem,))
+                del steps[size:]
+                steps.append(Step(prefix.tokens, boundary, decision, domains=prefix.domains, arcs=prefix.arcs))
+                if boundary:
+                    forest = None
+                    if self.memory:
+                        self.memory.outcomes.setdefault(source, Outcome()).error = str(exc)
+
+        def advance_checked(boundary, end=None):
             nonlocal forest
             address = (turn.source, prefix.tokens[0].start, prefix.tokens[-1].end)
             replayed = boundary and address in restored
@@ -235,6 +267,11 @@ class Driver:
                             self.history[turn.source] = prior
                         else:
                             del self.history[turn.source]
+            if replayed:
+                from .execution import active_run
+                run = active_run.get()
+                if run:
+                    run.ordinal = saved_ordinals.get(address, run.ordinal)
             if decision.query and (
                 not self.memory
                 or self.memory.outcomes[decision.source].act["function"] == "QUESTION"
@@ -291,15 +328,24 @@ class Driver:
                 ]:
                     raise ValueError("Нет исходного утверждения")
             tokens, count = stable_tokens(text, cursor, final)
+            if self.costs.window_tokens:
+                from .execution import active_run
+                run = active_run.get()
+                if run:
+                    run.record_tokens(tokens[:count], base)
             if speech_pending:
                 from .prefix_pairs import finite
                 from .morphology import lexical_readings
 
                 ready = tokens[:count]
                 if final or any(t.surface in {".", "?", "!", ":", ";"} for t in ready):
-                    breaks, probes = separate(
-                        (*prefix.tokens, *ready), text, turn, self.selector
-                    )
+                    anchor = (prefix.tokens or ready)[0].start if prefix.tokens or ready else 0
+                    with self.costs.window((turn.source, turn.source_revision, anchor)):
+                        try:
+                            breaks, probes = separate((*prefix.tokens, *ready), text, turn, self.selector)
+                        except Exhausted as exc:
+                            paused[anchor] = exc.receipt
+                            breaks, probes = (), ()
                     self.breaks[turn.source] = (breaks, probes)
                     speech_pending = False
                 elif not any(finite(f) for domain in prefix.domains for f in domain):
@@ -345,7 +391,13 @@ class Driver:
                         prefix = PrefixPairs()
                         opened, closed = IncrementalSolver(), IncrementalSolver()
                     continue
-                prefix.append(token)
+                anchor = prefix.tokens[0].start if prefix.tokens else token.start
+                with self.costs.window((turn.source, turn.source_revision, anchor)):
+                    try:
+                        prefix.append(token, evaluate=anchor not in paused)
+                    except Exhausted as exc:
+                        paused[anchor] = exc.receipt
+                        prefix.append(token, evaluate=False)
                 advance(None)
             base += count
             if count:

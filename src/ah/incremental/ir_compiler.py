@@ -14,6 +14,7 @@ from ah.formalizer.tp_proposer import (
     validate_structure_reply,
 )
 from ah.formalizer.v7_pipeline import interpret_full
+from .execution import active_run
 
 from .driver import Step
 from .groups import unit_members
@@ -510,6 +511,7 @@ def commit_frontier(
         morph=morph,
         version=version,
         grammar=grammar,
+        run_id=active_run.get().run_id if active_run.get() else None,
         raw_input={
             "source_id": source,
             "range": [start, end],
@@ -624,6 +626,7 @@ def commit_answer(driver, step, store, binding, release, selector):
         binding,
         release=release,
         grammar=grammar,
+        run_id=active_run.get().run_id if active_run.get() else None,
         raw_input={
             "source_id": turn.source,
             "source_revision": turn.source_revision,
@@ -688,6 +691,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
         binding,
         release=release,
         grammar=FrontierGrammar(composite),
+        run_id=active_run.get().run_id if active_run.get() else None,
         raw_input={
             "source_id": source,
             "range": [start, end],

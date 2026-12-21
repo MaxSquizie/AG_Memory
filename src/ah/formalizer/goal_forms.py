@@ -14,6 +14,8 @@ BINDERS = {'FORALL', 'EXISTS', 'AT_LEAST_N', 'EXACTLY_N', 'AT_MOST_N'}
 
 
 def spend(budget):
+    from ah.incremental.costs import charge
+    charge("proof")
     budget[0] -= 1
     if budget[0] < 0:
         raise ValueError('COMPUTATION_LIMIT')

@@ -25,7 +25,15 @@ class GrammarChart:
         return self.terminals[key][0]
 
     def close(self,state,release,rule,options,window,spend):
-        from .syntax_rules import _plain_variant, _constraint, _possible_ast, evaluate_ast
+        from .syntax_rules import _plain_variant, _constraint, _possible_ast, evaluate_ast, defer_rule
+        pending_guards = set()
+        def guard_holds(c, binding):
+            truth = _constraint(c, binding)
+            if truth is None:
+                pending_guards.add(digest(c))
+                defer_rule(state, rule, window, "AGREEMENT_CHANGED", constraint=c,
+                           tokens=[state.evidence[i].token_id for i, _ in binding.values()])
+            return truth is True
         values={name:{digest([state.evidence[i].token_id,_plain_variant(v)]):(i,v)
                       for i,v in choices} for name,choices in options.items()}
         key='grammar-domain:'+digest([release.sha256 if release else None,rule,
@@ -35,13 +43,13 @@ class GrammarChart:
         for name in names:
             guards=[c for c in rule['constraints'] if c['left']==c['right']==name]
             if guards:graph.restrict(name,[cid for cid,value in values[name].items()
-                if all(_constraint(c,{name:value}) is True for c in guards)],'GRAMMAR_SELF_CONSTRAINT')
+                if all(guard_holds(c,{name:value}) for c in guards)],'GRAMMAR_SELF_CONSTRAINT')
         for index,left in enumerate(names):
             for right in names[index+1:]:
                 constraints=[c for c in rule['constraints'] if {c['left'],c['right']}<={left,right}]
                 def compatible(a,b,left=left,right=right,constraints=constraints):
                     if a[0]==b[0] and (rule['input_feature_pattern'].get('distinct',True) or a[1]!=b[1]):return False
-                    return all(_constraint(c,{left:a,right:b}) is True for c in constraints)
+                    return all(guard_holds(c,{left:a,right:b}) for c in constraints)
                 graph.connect(left,right,compatible,'GRAMMAR_CAPTURE_COHERENCE')
         row={'kind':'GRAMMAR_DOMAIN','event':'DOMAIN','stage':'T2','domain_ref':key,'rule_id':rule['rule_id'],
              'owned_token_refs':[t.token_id for t in state.evidence[slice(*window)]],
@@ -60,14 +68,22 @@ class GrammarChart:
             record={'constraint_state':network.snapshot(),'status':'PARTIAL'}
             row['states'][sid]=record
             domains={n:list(v.values()) for n,v in network.domains.items()}
-            if not consistent or where and True not in _possible_ast(where,domains,state,release,window,spend):
-                record['status']='REJECTED';return
+            possible = _possible_ast(where, domains, state, release, window, spend) if where and consistent else {True}
+            if True not in possible and None in possible:
+                record["status"]="PENDING"
+                defer_rule(state, rule, window, "PREDICATE_INPUT_CHANGED", predicate=where)
+                return
+            if not consistent or True not in possible:
+                record['status']='PENDING' if not consistent and pending_guards else 'REJECTED';return
             open_slots=[n for n,v in network.domains.items() if len(v)>1]
             if not open_slots:
                 assignment={n:next(iter(v.values())) for n,v in network.domains.items()}
                 truth=evaluate_ast(where,assignment,state,release,window,spend) if where else True
                 if truth is True and len({i for i,v in assignment.values()})>=rule['min_evidence']:
                     record['status']='COMPLETE';yield assignment
+                elif truth is None:
+                    record["status"]="PENDING"
+                    defer_rule(state, rule, window, "PREDICATE_INPUT_CHANGED", predicate=where)
                 else:record['status']='REJECTED'
                 return
             name=min(open_slots,key=lambda n:(len(network.domains[n]),n))

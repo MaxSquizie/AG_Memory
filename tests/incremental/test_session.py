@@ -470,3 +470,32 @@ def test_durable_slot_index_keeps_source_and_frame(session):
     assert frame["pattern_ids"] and frame["resource_versions"]
     assert record["context_receipts"]
     assert not other.selector.calls
+
+
+def test_input_run_owns_multiple_observations_and_reopen(session):
+    reopen, actors = session
+    driver = reopen()
+    turn = Turn("owner", *actors)
+    text = "Иван спит. Мария работает."
+    steps = driver.process(text, turn)
+    journal = driver.memory.conversation.journal
+    marker, = journal.scan_unprocessed(payload_kinds={"INPUT_RUN"})
+    owners = [r["payload"]["owner"] for r in journal.scan_unprocessed(payload_kinds={"run_bind"})]
+    assert owners == [marker["run_id"]] * 2
+    assert all(driver.memory.outcomes[s.decision.source].report.applied for s in steps if s.boundary)
+    tick = driver.memory.ignition.tick_index
+    replay = reopen()
+    replay.process(text, turn)
+    assert replay.memory.ignition.tick_index == tick
+    assert len(journal.scan_unprocessed(payload_kinds={"run_bind"})) == 2
+
+
+def test_stopped_fragment_cannot_write_or_stop_next_fragment(session):
+    from ah.incremental.costs import Costs
+    reopen, actors = session
+    driver = reopen()
+    driver.costs = Costs({"structure": 1})
+    steps = driver.process("Иван читает книгу. Мария работает.", Turn("paused", *actors))
+    first, second = [s for s in steps if s.boundary]
+    assert not driver.memory.outcomes[first.decision.source].report
+    assert driver.memory.outcomes[second.decision.source].report.applied

@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import asdict
 
 from .probes import ask
@@ -63,7 +64,16 @@ def interpret(turn, step, text, selector, conversation):
         raise ValueError("Неизвестный тип реплики")
     probes = []
     if kind == "INFER":
-        context = ("Prior utterance: " + previous["text"] + "\n") if previous else ""
+        context = ""
+        if previous:
+            for fragment in reversed(previous["fragments"]):
+                address = tuple(fragment["source"])
+                if address in conversation.withdrawn or turn.previous_span and address[1:] != turn.previous_span:
+                    continue
+                if fragment.get("tag") and not conversation.live(fragment):
+                    continue
+                context = "Prior utterance: " + previous["text"][address[1]:address[2]] + "\n"
+                break
         options = tuple(k for k in FUNCTIONS if k not in {"AUTO", "INFER", "UNDECIDED"})
         kind = "UNDECIDED"
         if selector:
@@ -72,8 +82,7 @@ def interpret(turn, step, text, selector, conversation):
                 source,
                 (start, end),
                 text[start:end],
-                context
-                + "Which communicative function is supported by this utterance? Use ? if cues are insufficient. Do not infer tone from silence.",
+                Question("{}Which communicative function is supported by this utterance? Use ? if cues are insufficient. Do not infer tone from silence.", (context,)),
                 options,
                 slot="speech_act",
                 grounds=("speaker", "scope", "turn"),

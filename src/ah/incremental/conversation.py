@@ -13,6 +13,7 @@ KIND = "INCREMENTAL_TURN_V1"
 
 
 class Playback:
+    managed_exchange = True
     def __init__(self, fragments):
         self.by_site = {}
         for f in fragments:
@@ -110,7 +111,10 @@ class Conversation:
                     error=outcome.error,
                 )
             )
+        from .execution import active_run
+        run = active_run.get()
         entry = dict(
+            ordinal=run.ordinal if run else 0,
             kind="INPUT_FRONTIER" if partial else KIND,
             turn=asdict(turn),
             text=None if partial else text,
@@ -134,7 +138,11 @@ class Conversation:
         if data.get("previous_span"):
             data["previous_span"] = tuple(data["previous_span"])
         turn = Turn(**data)
-        replay = Driver(Playback(row["fragments"]), require_commit=True)
+        from .costs import Costs
+        costs = Costs(driver.costs.limits, driver.costs.max_prompt_chars)
+        costs.window_tokens = driver.costs.window_tokens
+        costs.policy = driver.costs.policy
+        replay = Driver(Playback(row["fragments"]), require_commit=True, costs=costs)
         replay.breaks[source] = (row.get("breaks", ()), ())
         replay.questions = dict(driver.questions)
         replay.history = dict(driver.history)

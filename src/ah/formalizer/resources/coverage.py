@@ -56,3 +56,27 @@ def summarize_outcomes(outcomes, *, surface_only=0):
     return {'outcomes':dict(outcomes),'input_count':sum(outcomes.values()),
             'surface_only_count':surface_only,
             'semantic_success_count':max(0,candidates-surface_only)}
+
+
+def construction_coverage(classes, cases, evaluate):
+    report = {}
+    for kind in sorted(set(classes)):
+        sample = cases.get(kind)
+        if not sample:
+            report[kind] = ("MISSING_SAMPLE",)
+            continue
+        positive, negative, transfer = sample
+        errors = []
+        if positive == transfer:
+            errors.append("NO_SUBSTITUTION")
+        for label, text, expected in (("positive", positive, True), ("negative", negative, False),
+                                      ("transfer", transfer, True)):
+            grammar = set(evaluate(kind, text, "grammar"))
+            full = set(evaluate(kind, text, "full"))
+            reduced = set(evaluate(kind, text, "without_entry"))
+            if bool(full) != expected:
+                errors.append(label)
+            if not grammar <= reduced:
+                errors.append(label + ":LOST_READING")
+        report[kind] = tuple(errors)
+    return report

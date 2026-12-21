@@ -1,6 +1,7 @@
 from collections import defaultdict, deque
 from collections.abc import Iterable
 
+from .costs import charge
 from .constraints import Factor, Value, Variable
 
 
@@ -22,6 +23,7 @@ def propagate(
         queued.remove(index)
         factor = factors[index]
         local = {variable: domains[variable] for variable in factor.scope}
+        charge("solver")
         checks += 1
         if not factor.supports(local):
             return False, checks
@@ -33,6 +35,7 @@ def propagate(
             kept = []
             for value in values:
                 local[variable] = (value,)
+                charge("solver")
                 checks += 1
                 if factor.supports(local):
                     kept.append(value)

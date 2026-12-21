@@ -134,14 +134,15 @@ class PrefixPairs:
     def arcs(self) -> tuple[Arc, ...]:
         return tuple(arc for pair in self._pairs.values() for arc in pair)
 
-    def append(self, token: Occurrence, readings: Iterable[Morph] | None = None) -> int:
+    def append(self, token: Occurrence, readings: Iterable[Morph] | None = None, *, evaluate=True) -> int:
         if token.start < 0 or not token.surface or token.end - token.start != len(token.surface):
             raise ValueError("Invalid source occurrence")
         if self._tokens and token.start < self._tokens[-1].end:
             raise ValueError("Source occurrences must arrive in increasing order")
         domain = lexical_readings(token) if readings is None else tuple(dict.fromkeys(readings))
         index = len(self._tokens)
-        self._update(index, domain)
+        if evaluate:
+            self._update(index, domain)
         self._tokens.append(token)
         self._domains.append(domain)
         self._versions.append(0)
@@ -166,6 +167,9 @@ class PrefixPairs:
             left, right, first, second = (
                 (other, index, existing, domain) if other < index else (index, other, domain, existing)
             )
+            from .costs import charge
+            charge("structure")
+            charge("features", 2 * len(first) * len(second))
             updated[left, right] = evaluate_pair(left, right, first, second)
             checks += 2 * len(first) * len(second)
         self._pairs.update(updated)

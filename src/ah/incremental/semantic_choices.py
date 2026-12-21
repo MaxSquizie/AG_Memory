@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from .probes import ask
+from ah.formalizer.canonical_ledger import digest
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,7 @@ def resolve(
     labels = tuple(v for _, v in items)
     if len(set(ids)) != len(ids) or any(not v for v in ids + labels):
         raise ValueError("INVALID_SEMANTIC_ALTERNATIVES")
-    if not ids or len(set(labels)) != len(labels):
+    if not ids or len({digest(v) for v in labels}) != len(labels):
         return Selection(None, "UNRESOLVED")
     if forced and len(ids) == 1 and family in {"attachment", "implicit", "scope"}:
         return Selection(ids[0], "STRUCTURAL")
@@ -170,6 +171,8 @@ def resolve(
         grounds=(family, *grounds),
         offset=offset,
     )
-    if value in {None, "0", "?"}:
+    if value is None:
+        return Selection(None, "PROTOCOL_ERROR", probe)
+    if value in {"0", "?"}:
         return Selection(None, "REJECTED" if value == "0" else "UNRESOLVED", probe)
     return Selection(ids[int(value) - 1], spec.status, probe)

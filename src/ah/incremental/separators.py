@@ -1,3 +1,4 @@
+from .costs import charge
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -143,6 +144,7 @@ def _build_bucket(
         accepted = []
         count = 0
         for value in domains[variable]:
+            charge("solver")
             metrics.table_rows_examined += 1
             env[variable] = value
             for factor in factors:

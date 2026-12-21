@@ -175,4 +175,7 @@ def compile_rules(text, roles, dependency_versions):
     if any(str(dependency_versions.get(k)) != v for k, v in result.dependency_versions.items()):
         raise RuleDslError('undeclared/mismatched resource read')
     validate_rules(result.rules, roles, dependency_versions)
+    from ..syntax_rules import grammar_only
+    for rule in result.rules:
+        grammar_only(rule["input_feature_pattern"])
     return result

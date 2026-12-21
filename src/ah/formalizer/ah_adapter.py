@@ -121,9 +121,20 @@ class AHStoreAdapter(Store):
                 continue
             if digest(p['snapshot']) != p['snapshot_hash']:
                 raise JournalIntegrityError('INTEGRITY_ERROR: canonical unit checksum mismatch')
+            if p.get("previous_seq", current) != current:
+                raise JournalIntegrityError("INTEGRITY_ERROR: discontinuous canonical history")
+            if "unit_hash" in p and digest({k:v for k,v in p.items() if k != "unit_hash"}) != p["unit_hash"]:
+                raise JournalIntegrityError("INTEGRITY_ERROR: changed transaction")
             restored = self._codec.import_payload(p['snapshot'], uid_generator=self._core.uid).core
             CanonicalLedger(restored.store._state.formalizer_state).validate_audit()
-            restored.store._state.formalizer_state['wal_seq']=r['seq']
+            data = restored.store._state.formalizer_state
+            if p.get("decision") is not None:
+                saved = data.get("decisions", {}).get(p["tx_ref"])
+                if digest(saved) != digest(p["decision"]):
+                    raise JournalIntegrityError("INTEGRITY_ERROR: decision differs from committed transaction")
+                verify_batch(self._journal, p["decision"], r["seq"])
+            current = r["seq"]
+            restored.store._state.formalizer_state['wal_seq']=current
             self._store.replace_from(restored.store)
             self._core.supports.replace_from(restored.supports)
         self.ledger.validate_audit()
@@ -154,7 +165,14 @@ class AHStoreAdapter(Store):
         # The live graph is untouched until this single durable unit exists.
         CanonicalLedger(draft.store._state.formalizer_state).validate_audit()
         payload=self._codec.export(draft)
-        seq=self._journal.append('canonical',{'kind':'canonical_unit','tx_ref':tx_ref,'snapshot':payload,'snapshot_hash':digest(payload),'decision':decision,'terminal':terminal,'extra':extra})
+        expected = draft.store._state.formalizer_state.get("wal_seq", 0)
+        if expected != self._store._state.formalizer_state.get("wal_seq", 0) or self._journal.scan_unprocessed(expected, payload_kinds={"canonical_unit"}):
+            self._refresh()
+            raise JournalIntegrityError("STALE_PLAN: canonical state advanced")
+        unit = dict(kind="canonical_unit", tx_ref=tx_ref, snapshot=payload, snapshot_hash=digest(payload),
+                    decision=decision, terminal=terminal, extra=extra, previous_seq=expected)
+        unit["unit_hash"] = digest(unit)
+        seq=self._journal.append("canonical", unit)
         draft.store._state.formalizer_state['wal_seq']=seq
         self._store.replace_from(draft.store)
         self._core.supports.replace_from(draft.supports)
@@ -394,6 +412,8 @@ class AHStoreAdapter(Store):
             self._refresh()
             terminals=self._terminal_records(); aid='batch:'+decision.batch_hash
             if digest([asdict(o) for o in plan_ops])!=decision.ops_digest: raise JournalIntegrityError('INTEGRITY_ERROR: plan digest mismatch')
+            if decision.marker != marker:
+                raise JournalIntegrityError("INTEGRITY_ERROR: foreign marker")
             if aid in terminals:
                 return CommitResult(self.read_global_head(),(),TerminalOutcome(terminals[aid]['outcome']),True)
             marker_key=digest(asdict(marker))
@@ -429,6 +449,8 @@ class AHStoreAdapter(Store):
                 return CommitResult(self.read_global_head(),(),TerminalOutcome.REJECTED_COMMIT_ELIGIBILITY)
             if digest([asdict(o) for o in plan_ops])!=decision.ops_digest or digest(match['payload']['ops'])!=digest([asdict(o) for o in plan_ops]):
                 raise JournalIntegrityError('INTEGRITY_ERROR: journaled plan changed')
+            if digest(match["payload"]["decision"]) != digest(asdict(decision)):
+                raise JournalIntegrityError("INTEGRITY_ERROR: decision differs from plan")
             if pending[0]['seq']!=match['seq']:
                 return CommitResult(match['seq'],(),TerminalOutcome.PENDING_ADMISSION_ORDER)
             source = [marker.observation_id, marker.interpretation_version]
@@ -661,11 +683,32 @@ class AHStoreAdapter(Store):
                     self._finish_batch(D); recovered.append(('batch:'+D['batch_hash'],TerminalOutcome(D['outcome'])))
             if drain_pending:
                 from .goal_channel import recover as recover_goals
-                recover_goals(self)
-                for r in self.pending_batches():
-                    p=r['payload']; raw=p['decision']; raw['marker']=MaterializationMarker(**raw['marker']); raw['outcome']=TerminalOutcome(raw['outcome'])
-                    self.commit_transaction([StoreOp(**o) for o in p['ops']],raw['marker'],CommitDecision(**raw),writer=_FORMALIZATION)
+                queue = list(self.pending_batches())
+                queue.extend(self._journal.scan_unprocessed(0, payload_kinds={"GOAL_PENDING"}))
+                for row in sorted(queue, key=lambda x:x["seq"]):
+                    p = row["payload"]
+                    if p["kind"] == "GOAL_PENDING":
+                        recover_goals(self, (row,))
+                        continue
+                    raw = dict(p["decision"])
+                    raw["marker"] = MaterializationMarker(**raw["marker"])
+                    raw["outcome"] = TerminalOutcome(raw["outcome"])
+                    self.commit_transaction([StoreOp(**o) for o in p["ops"]],raw["marker"],CommitDecision(**raw),writer=_FORMALIZATION)
         return RecoveryReport(tuple(recovered),self.read_global_head(),False)
 
     def has_uid(self, uid): return self._store.has_uid(uid)
     def get_element_any_domain(self, uid): return self._store.get_element_any_domain(uid)
+
+def verify_batch(journal, decision, seq):
+    key = decision["batch_hash"]
+    entries = [r["payload"] for r in journal.scan_unprocessed(0, payload_kinds={"BATCH"})
+               if r["seq"] < seq and r["payload"].get("batch_hash") == key]
+    if not entries:
+        raise JournalIntegrityError("INTEGRITY_ERROR: missing batch")
+    batch = entries[0]
+    plan = batch["decision"]
+    if (digest(batch["ops"]) != decision["ops_digest"]
+            or any(plan.get(k) != decision.get(k) for k in ("batch_hash", "ops_digest", "run_id", "marker"))
+            or set(plan["committed"]) != set(decision["committed"]) | set(decision["excluded"])
+            or set(decision["committed"]).intersection(decision["excluded"])):
+        raise JournalIntegrityError("INTEGRITY_ERROR: inconsistent applied batch")

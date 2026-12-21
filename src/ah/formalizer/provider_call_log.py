@@ -72,3 +72,10 @@ class ProviderCallLog:
     def state(self,call_id):
         self._reload(); r=self._calls.get(call_id)
         return r['state'] if r else None
+
+    def attempts(self, run_id, ordinal):
+        with self._lock:
+            self._reload()
+            return sorted((dict(row) for row in self._calls.values()
+                           if row['run_id'] == run_id and row['ordinal'] == ordinal),
+                          key=lambda row: row['attempt'])

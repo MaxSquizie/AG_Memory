@@ -186,3 +186,28 @@ def test_agent_and_parser_use_separate_credentials_and_protocols(local_server):
     for _, body, _ in calls[::2]:
         assert "response_format" in body
         assert "история" not in str(body) and answer not in str(body)
+
+
+def test_schema_retry_and_strict_offline_replay(local_server, tmp_path):
+    from ah.core.journal import JournalChannel
+    from ah.incremental.execution import InputRun
+    from ah.incremental.probes import ask
+
+    log = JournalChannel(tmp_path / "input")
+    local_server.replies = iter([422, "1"])
+    calls = []
+    for replay in (False, True):
+        run = InputRun(Driver(replay_only=replay), Turn("s"), "дождь", log)
+        session = ModelSession(local_server.endpoint)
+        with run.executing(), run.driver.costs.window(("s",)):
+            _, answer = ask(session, "s", (0, 5), "дождь", "Which reading fits?", ("A", "B"),
+                            slot="sense", grounds=("local",))
+            assert answer == "1"
+            assert run.driver.costs.used[("s",), "calls"] == 2
+        records = run.calls.attempts(run.run_id, 1)
+        assert [r["state"] for r in records] == ["FAILED", "RECEIVED"]
+        assert [r["attempt"] for r in records] == [1, 2]
+        if replay:
+            assert local_server.calls == calls
+        else:
+            calls = list(local_server.calls)

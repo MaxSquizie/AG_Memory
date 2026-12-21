@@ -21,14 +21,16 @@ def snapshot(store, release, evidence):
 
 
 def candidates(release, mappings, lemma, pos, roles):
-    senses = {s["sense_id"]: s for s in release.entries("R-S") if s["lemma"] == lemma and s["POS"] == pos}
+    from ah.formalizer.resources.bundle import lexical_entry
+    entry = lexical_entry(release, lemma, lemma, pos)
+    senses = {s["sense_id"]: s for s in release.entries("R-S") if s["sense_id"] in entry.senses}
     actual = set(roles)
     for mapping in mappings.get(lemma, ()):
         sid = mapping["sense_id"]
         if sid not in senses or sorted(mapping["roles"]) != sorted(roles):
             continue
         modes = set()
-        for v in release.entries("R-V"):
+        for v in entry.frames:
             if v["sense_id"] != sid:
                 continue
             available = {r["role_id"] for r in v["roles"]}
@@ -67,6 +69,8 @@ def resolve_senses(step, text, store, release, selector):
             options += ("Literal composition without a registered phrase",)
         if not selector or len(set(options)) != len(options):
             raise ValueError("AMBIGUOUS")
+        if not phrase and all(meaning for _, _, meaning in choices):
+            options = tuple({"meaning": meaning, "mode": mode} for _, mode, meaning in choices)
         token = step.tokens[root]
         source, start, end = d.source
         probe, answer = ask(

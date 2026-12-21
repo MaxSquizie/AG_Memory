@@ -49,7 +49,7 @@ def test_no_guess_and_rejection(family):
             return self.answer
 
     s = Select()
-    for answer, status in [("0", "REJECTED"), ("?", "UNRESOLVED"), ("3", "UNRESOLVED")]:
+    for answer, status in [("0", "REJECTED"), ("?", "UNRESOLVED"), ("3", "PROTOCOL_ERROR"), ("1 extra", "PROTOCOL_ERROR")]:
         s.answer = answer
         choice = resolve(
             family, s, "s", (2, 4), "тест", (("x", "A"), ("y", "B")), ("frame",)

@@ -55,6 +55,9 @@ def _ast_schema(expr, captures, reads, depth=0):
         values = [expr[key]] if op == 'feature_eq' else expr[key]
         if not isinstance(values, list) or not values or any(type(v) not in {str, bool, int, float} for v in values):
             raise SyntaxRuleError('invalid feature-check values')
+        feature = expr['field'].split('.')[1]
+        if any(type(v) is not (bool if feature == 'oov' else str) for v in values):
+            raise SyntaxRuleError("feature type mismatch")
     elif op == 'span_relation':
         if set(expr) != {'op', 'left', 'right', 'relation'} or expr['left'] not in captures or expr['right'] not in captures or expr['relation'] not in RELATIONS - {'AGREES'}:
             raise SyntaxRuleError('invalid span relation')
@@ -220,6 +223,31 @@ def _possible_ast(expr, domains, state, release, window, spend):
     return {True, False, None}
 
 
+def grammar_only(pattern):
+    if isinstance(pattern, list):
+        for value in pattern:
+            grammar_only(value)
+    elif isinstance(pattern, dict):
+        if {"surface", "lemma"} & pattern.keys() or (
+            pattern.get("op") in ("feature_eq", "feature_in")
+            and pattern["field"].split(".")[-1] in ("lemma", "surface")
+        ):
+            raise SyntaxRuleError("Direct lexical tests belong in declared resources")
+        if pattern.get("op") == "schema_lookup":
+            if any(not isinstance(value, dict) for name, value in pattern["key"].items()
+                   if name.split(".")[-1] in ("lemma", "surface")):
+                raise SyntaxRuleError("Literal lexical lookup")
+            return
+        for value in pattern.values():
+            grammar_only(value)
+
+
+def defer_rule(state, rule, window, change, **fields):
+    state.syntax_trace.append(dict(event="RULE_PENDING", rule_id=rule["rule_id"],
+        stage=rule.get("stage", "T2" if rule["output_kind"] == "CANDIDATE_GRAPH" else "SRL"),
+        window=list(window), retry_on=change, **fields))
+
+
 def validate_rules(rules, roles, declared_reads=()):
     seen = set()
     for rule in rules:
@@ -269,6 +297,15 @@ def validate_rules(rules, roles, declared_reads=()):
             for edge in output['edges']:
                 if not {'kind', 'from', 'to'} <= set(edge) or not set(edge) <= {'kind', 'from', 'to', 'role_id', 'scope'} or edge['from'] not in names or edge['to'] not in names or edge['kind'] not in {'ARGUMENT', 'ATTITUDE', 'OPERAND', 'BIND', 'TIME_SCOPE', 'QUERY_SLOT'} or edge.get('role_id') is not None and edge['role_id'] not in roles or type(edge.get('scope', False)) is not bool:
                     raise SyntaxRuleError('invalid output edge')
+            from graphlib import TopologicalSorter, CycleError
+            dependencies = TopologicalSorter()
+            for edge in output["edges"]:
+                if edge["kind"] in {"OPERAND", "ARGUMENT"}:
+                    dependencies.add(edge["from"], edge["to"])
+            try:
+                dependencies.prepare()
+            except CycleError as exc:
+                raise SyntaxRuleError("cyclic graph output") from exc
             indices = {n['id']: i for i, n in enumerate(output['nodes'])}
             graph = Hypothesis(rid, tuple(TNode(n['kind'], tuple(n['anchors']),head_anchor=n.get('head')) for n in output['nodes']),
                                tuple(TEdge(e['kind'], indices[e['from']], indices[e['to']], e.get('role_id'), e.get('scope', False)) for e in output['edges']),
@@ -341,13 +378,16 @@ def _constraint(c, assignment):
     if kind == 'AFTER': return i > j
     if kind == 'ADJACENT': return j == i + 1
     if kind in {'OVERLAPS', 'CONTAINS'}: return i == j
+    unknown = False
     for feature in c['features']:
         x, y = getattr(a, feature, None), getattr(b, feature, None)
-        if x is None or y is None or x == frozenset() or y == frozenset(): return None
+        if x is None or y is None or x == frozenset() or y == frozenset():
+            unknown = True
+            continue
         if isinstance(x, frozenset):
             if not (x & y): return False
         elif x != y: return False
-    return True
+    return None if unknown else True
 
 
 @dataclass(frozen=True)
@@ -460,6 +500,10 @@ def enumerate_matches(state, rules, stage, policy, release):
                         else:truth = matches(pattern['captures'][capture], token, variant, spend)
                         if regional: checks.append([steps,token.token_id,variant_index,truth])
                         else: trace(rule,'FEATURE_CHECK',truth,capture=capture,token_ref=token.token_id,variant_index=variant_index)
+                        if truth is None:
+                            defer_rule(state, rule, (lo, hi), "FEATURE_CHANGED", capture=capture,
+                                       token_ref=token.token_id, variant_index=variant_index,
+                                       pattern=pattern["captures"][capture])
                         if truth is True:
                             options[capture].append((i, variant))
                 # A required capture with no match makes every join impossible.
@@ -475,13 +519,19 @@ def enumerate_matches(state, rules, stage, policy, release):
                         trace(rule,'LIMIT','COMPUTATION_LIMIT',assignment)
                         raise SearchLimit('COMPUTATION_LIMIT: SyntaxRules matches')
                 continue
-            if 'where' in pattern and True not in _possible_ast(pattern['where'], options, state, release, (lo,hi), spend):
+            possible = _possible_ast(pattern['where'], options, state, release, (lo,hi), spend) if 'where' in pattern else {True}
+            if True not in possible and None in possible:
+                defer_rule(state, rule, (lo, hi), "PREDICATE_INPUT_CHANGED", predicate=pattern["where"])
+                continue
+            if True not in possible:
                 trace(rule, 'DOMAIN_PRUNE', False, window=[lo,hi],
                       reason='declared predicate cannot be True over capture domains')
                 continue
             def walk(k, assignment):
                 if k == len(captures):
                     truth = evaluate_ast(pattern['where'], assignment, state, release, (lo,hi), spend) if 'where' in pattern else True
+                    if truth is None:
+                        defer_rule(state, rule, (lo, hi), "PREDICATE_INPUT_CHANGED", predicate=pattern["where"])
                     trace(rule,'PREDICATE_CHECK',truth,assignment)
                     if truth is True and len({i for i, v in assignment.values()}) >= rule['min_evidence']:
                         out.append(RuleMatch(rule, dict(assignment), (lo, hi)))
@@ -504,6 +554,8 @@ def enumerate_matches(state, rules, stage, policy, release):
                         guards.append(_constraint(c, assignment))
                     compatible = _junction(guards, 'AND') if guards else True
                     trace(rule,'CONSTRAINT_CHECK',compatible,assignment)
+                    if compatible is None:
+                        defer_rule(state, rule, (lo, hi), "AGREEMENT_CHANGED", constraints=rule["constraints"])
                     if compatible is True: walk(k + 1, assignment)
                     del assignment[name]
             walk(0, {})

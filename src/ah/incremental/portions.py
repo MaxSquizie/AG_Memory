@@ -16,6 +16,8 @@ class PortionStream:
             if journal is not None
             else (driver.memory.conversation.journal if driver.memory else None)
         )
+        from .execution import InputRun
+        self.run = InputRun(driver, self.turn, journal=self.journal)
         self.last_packet = 0
         self.expected = 0
         self.pending = {}
@@ -34,7 +36,7 @@ class PortionStream:
                 )
                 if digest(r["payload"]["turn"]) == self.turn_key
             ]
-        self.reader = driver._reader(self.turn, checkpoints)
+        self.reader = self.run.wrap(driver._reader(self.turn, checkpoints))
         next(self.reader)
         if self.journal is not None:
             rows = self.journal.scan_unprocessed(
@@ -51,8 +53,12 @@ class PortionStream:
                 if packet["turn_key"] != self.turn_key:
                     raise ValueError("Source revision conflict")
                 if packet["kind"] == "INPUT_END":
+                    if packet.get("text_hash", self.run.hash.hexdigest()) != self.run.hash.hexdigest():
+                        raise ValueError("Source revision conflict")
                     self._finish(packet["count"])
                 else:
+                    if packet.get("content_hash", sha256(packet["content"].encode()).hexdigest()) != sha256(packet["content"].encode()).hexdigest():
+                        raise ValueError("Portion content mismatch")
                     self._accept(packet["ordinal"], packet["content"], persist=False)
 
     def _record(self, kind, **fields):
@@ -103,7 +109,7 @@ class PortionStream:
         if self.closed:
             raise ValueError("Input closed")
         if persist:
-            self._record("INPUT_PORTION", ordinal=ordinal, content=content)
+            self._record("INPUT_PORTION", ordinal=ordinal, content=content, content_hash=fingerprint.hex())
         self.received[ordinal] = fingerprint
         self.pending[ordinal] = content
         steps = []
@@ -135,8 +141,7 @@ class PortionStream:
 
     def finish(self, count=None):
         with self.lock:
-            closed = self.closed
-            result = self._finish(self.expected if count is None else count)
-            if not closed:
-                self._record("INPUT_END", count=self.expected)
-            return result
+            count = self.expected if count is None else count
+            if not self.closed and not self.failed and not self.pending and type(count) is int and count == self.expected:
+                self._record("INPUT_END", count=count, text_hash=self.run.hash.hexdigest())
+            return self._finish(count)

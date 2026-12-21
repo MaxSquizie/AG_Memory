@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 
 CODES = {
+    "COMPUTATION_LIMIT": set(),
     "NO_FRAME": {"FRAME_MISSING", "SLOT_UNDECIDED"},
     "NO_GLOBAL_PARSE": {"NO_PARSE_VERIFIED", "RULE_GAP", "PENDING_CONTROL"},
     "UNRESOLVED": {"NO_DATA", "NO_ALTERNATIVE", "PROBE_NO_ANSWER", "END_OF_TEXT"},

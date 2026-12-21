@@ -53,6 +53,7 @@ class Request(QThread):
 
 
 class OnlineSelector:
+    managed_exchange = True
     automatic = True
 
     def __init__(self, endpoint, status):
@@ -66,7 +67,9 @@ class OnlineSelector:
         question, _ = localize(probe.question, probe.options)
         self.calls += 1
         self.status.setText(f"Проба {self.calls} · {question}")
-        return Request(lambda: self.session.select_probe(text, probe)).execute()
+        from contextvars import copy_context
+        context = copy_context()
+        return Request(lambda: context.run(self.session.select_probe, text, probe)).execute()
 
 
 class Connection(QDialog):

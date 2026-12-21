@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from .grammar import LOGICAL, JOINT, CONTRAST, ALTERNATIVE
 from .grammar import governors
 from .grammar import universal
@@ -300,7 +301,7 @@ def nested(prefix, parse, choose, regions):
                 return
             def quote(indices):
                 return " ".join(tokens[j].surface for j in sorted(indices))
-            question = f"How is A related to B? A = {quote(first)}. B = {quote(second)}."
+            question = Question('How is A related to B? A = {}. B = {}.', (quote(first), quote(second),))
             answer = choose(i, i, slot, question, options)
             if answer is None:
                 return

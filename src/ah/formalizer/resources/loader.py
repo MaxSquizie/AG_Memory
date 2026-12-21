@@ -13,6 +13,8 @@ class ResourceRelease:
         # dictionaries cannot mutate the loaded snapshot after construction.
         try: manifest=json.loads(json.dumps(manifest,ensure_ascii=False,sort_keys=True,allow_nan=False))
         except (ValueError,TypeError) as exc: raise ResourceMissing('RESOURCE_MISSING: invalid JSON values') from exc
+        if not isinstance(manifest,dict):
+            raise ResourceMissing("RESOURCE_MISSING: invalid release")
         self.manifest=manifest
         signed={k:manifest[k] for k in ('kind','version','schema_version','entries','dependency_versions') if k in manifest}
         if set(signed)!={'kind','version','schema_version','entries','dependency_versions'}:
@@ -27,7 +29,7 @@ class ResourceRelease:
         review=manifest.get('signed_review_id') or {}
         if require_review and (review.get('reviewed_sha256')!=self.sha256 or not all(review.get(k) for k in ('reviewer','signature','timestamp')) or not manifest.get('coverage_report')):
             raise ResourceMissing('RESOURCE_MISSING: release has no matching review/coverage')
-        if manifest['schema_version']!='v7' or manifest['kind']!='FORMALIZER_RESOURCE_RELEASE':
+        if manifest['schema_version'] not in {'v7','v8'} or manifest['kind']!='FORMALIZER_RESOURCE_RELEASE':
             raise ResourceMissing('RESOURCE_MISSING: unsupported release schema/kind')
         coverage=manifest.get('coverage_report',{})
         if require_review and (not {'corpus_id','corpus_sha256','units_by_kind','categories'}<=set(coverage) or len(str(coverage.get('corpus_sha256','')))!=64):
@@ -46,7 +48,7 @@ class ResourceRelease:
                     or any(not isinstance(k,str) or not k or not isinstance(v,str) or not v for k,v in entry['dependency_versions'].items())):
                 raise ResourceMissing('RESOURCE_MISSING: incomplete resource')
             if not isinstance(entry['entries'],list) or not isinstance(entry['dependency_versions'],dict): raise ResourceMissing('invalid resource container')
-            if entry['schema_version']!='v7': raise ResourceMissing('unsupported resource schema')
+            if entry['schema_version'] not in {'v7',manifest['schema_version']}: raise ResourceMissing('unsupported resource schema')
             kind=entry['kind']
             if kind in self.resources: raise ResourceMissing('duplicate resource kind:'+kind)
             self.resources[kind]=entry
@@ -183,6 +185,9 @@ class ResourceRelease:
                 self.syntax_rules.extend(compile_rules(rule['dsl'],roles,self.resources['SyntaxRules']['dependency_versions']).rules if 'dsl' in rule else [rule])
             validate_rules(self.syntax_rules, roles, self.resources['SyntaxRules']['dependency_versions'])
             for rule in self.syntax_rules:
+                if manifest['schema_version'] == 'v8':
+                    from ..syntax_rules import grammar_only
+                    grammar_only(rule['input_feature_pattern'])
                 self.candidate_validators[rule['output_kind']].validate(rule['output'])
         except Exception as exc: raise ResourceMissing('RESOURCE_MISSING: invalid SyntaxRules: '+str(exc)) from exc
         self.syntax_sha256 = digest(self.syntax_rules)
@@ -292,6 +297,17 @@ class ResourceRelease:
                 except ValueError as exc: raise ResourceMissing('invalid formula domain window') from exc
             seen_domains.add(c['domain_id'])
 
+        from .bundle import check_bundle
+        check_bundle(self)
+        self._verified_hash = digest(self.manifest)
+
+    def pin(self):
+        from copy import deepcopy
+        self.assert_integrity()
+        snapshot = deepcopy(self)
+        snapshot.assert_integrity()
+        return snapshot
+
     def entries(self,kind):
         return self.syntax_rules if kind == 'SyntaxRules' and hasattr(self, 'syntax_rules') else self.resources[kind]['entries']
     def version(self,kind): return str(self.resources[kind]['version'])
@@ -334,12 +350,13 @@ class ResourceRelease:
     def assert_integrity(self):
         signed={k:self.manifest[k] for k in ('kind','version','schema_version','entries','dependency_versions')}
         if 'coverage_report' in self.manifest: signed['coverage_report']=self.manifest['coverage_report']
-        if digest(signed)!=self.sha256 or self.resources!={r['kind']:r for r in self.manifest['entries']} or digest(self.syntax_rules)!=self.syntax_sha256:
+        if digest(self.manifest)!=self._verified_hash or digest(signed)!=self.sha256 or self.resources!={r['kind']:r for r in self.manifest['entries']} or digest(self.syntax_rules)!=self.syntax_sha256:
             raise ResourceMissing('INTEGRITY_ERROR: loaded resource snapshot changed')
 
     @classmethod
     def load(cls,path,**kwargs):
-        try: raw=json.loads(Path(path).read_text(encoding='utf-8'))
+        from .bundle import unique_object
+        try: raw=json.loads(Path(path).read_text(encoding='utf-8'),object_pairs_hook=unique_object)
         except (OSError,ValueError) as exc: raise ResourceMissing('RESOURCE_MISSING: '+str(path)) from exc
         try: return cls(raw,**kwargs)
         except (KeyError,TypeError,AttributeError) as exc: raise ResourceMissing('RESOURCE_MISSING: malformed release entry') from exc

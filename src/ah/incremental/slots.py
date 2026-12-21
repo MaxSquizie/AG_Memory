@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from ah.russian_grammar.predication import INSTRUMENTAL_COPULAS
 from ah.russian_grammar.short_participles import _predicative_instrumentals
 from .grammar import adjunct_role, required_object
@@ -54,7 +55,7 @@ def validate_slots(decision, tokens, text, selector):
             continue
         choose(
             i,
-            f"Which spelling fits «{token.surface}» [{token.start},{token.end})?",
+            Question('Which spelling fits «{}» [{},{})?', (token.surface, token.start, token.end,)),
             (form.correction,),
             slot="spelling",
             grounds=("pymorphy", "closed_csp"),
@@ -149,8 +150,7 @@ def validate_slots(decision, tokens, text, selector):
             continue
         role = choose(
             arc.dependent,
-            f"Which role does «{phrase}» play for «{tokens[arc.head].surface}» "
-            f"({arc.head_reading.lemma}) [{tokens[arc.head].start},{tokens[arc.head].end})? Reject invalid government or incompatible case with 0.",
+            Question('Which role does «{}» play for «{}» ({}) [{},{})? Reject invalid government or incompatible case with 0.', (phrase, tokens[arc.head].surface, arc.head_reading.lemma, tokens[arc.head].start, tokens[arc.head].end,)),
             options,
             left=left,right=tokens[max(indices)].end,
             slot="role",

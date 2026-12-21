@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import dataclass
 
 from ah.formalizer.attention_context import (
@@ -90,7 +91,7 @@ def nominal_match(store, row, name, form, evidence):
 
 
 class WorkingSet:
-    def __init__(self, store, release, ignition, run_id, sources, *, snapshots=None):
+    def __init__(self, store, release, ignition, run_id, sources, *, snapshots=None, base=None):
         self.cache = {}
         self.snapshots = snapshots
         self.sources = tuple(dict.fromkeys(tuple(tag) for tag in sources))
@@ -103,7 +104,7 @@ class WorkingSet:
             for tag in self.sources
         ):
             raise ValueError("COREF_SOURCE_INVALID")
-        self.base = freeze_attention_base(store, ignition)
+        self.base = base if base is not None else freeze_attention_base(store, ignition)
         self.reader = AttentionContextReader(
             store, release, ignition, run_id, self.base
         )
@@ -237,7 +238,7 @@ class WorkingSet:
             step.decision.source[0],
             (token.start, token.end),
             text[step.decision.source[1] : step.decision.source[2]],
-            f"Which mention is explicitly identified by {token.surface} at {token.start}?",
+            Question('Which mention is explicitly identified by {} at {}?', (token.surface, token.start,)),
             labels,
             slot="reference",
             offset=step.decision.source[1],

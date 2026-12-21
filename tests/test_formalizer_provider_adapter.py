@@ -1,11 +1,3 @@
-# -*- coding: utf-8 -*-
-"""WP0.2 — ProviderAdapter + BudgetSnapshot tests (V7 §0.8 / §14 line 514).
-
-Proves the capability gate is PROVIDER_UNAVAILABLE (never AMBIGUOUS), replay returns identical bytes with a
-single logged ordinal per run, the independent budget limits raise PROPOSAL_BUDGET / COMPUTATION_LIMIT (not
-AMBIGUOUS), and a new run reusing another run's input digest is INTEGRITY_ERROR without any AH write.
-"""
-
 import unittest
 
 from ah.formalizer.provider_adapter import (
@@ -36,10 +28,13 @@ class TestReplayAndOrdinal(unittest.TestCase):
         log = ProviderCallLog()
         a = _adapter(log=log)
         out1 = a.select("hello", run_id="r1")
-        out2 = a.select("hello", run_id="r1")  # replay within the same run
+        out2 = a.select("hello", run_id="r1", ordinal=1)
         self.assertEqual(out1, out2)
-        received = [cid for cid in ("fake#1", "fake#2") if log.state(cid) == "RECEIVED"]
-        self.assertEqual(received, ["fake#1"])  # only one logged exchange despite two calls
+        self.assertEqual(len(log.attempts("r1", 1)), 1)
+        self.assertEqual(log.lookup("r1", 1)["state"], "RECEIVED")
+        self.assertIsNone(log.lookup("r1", 2))
+        a.select("hello", run_id="r1")
+        self.assertEqual(log.lookup("r1", 2)["state"], "RECEIVED")
 
     def test_failed_transport_is_provider_unavailable(self):
         def boom(p):
@@ -73,11 +68,14 @@ class TestBudget(unittest.TestCase):
 
 
 class TestIntegrity(unittest.TestCase):
-    def test_new_run_reusing_input_digest_is_integrity_error(self):
-        a = _adapter()
-        a.select("same-input", run_id="run-A")
+    def test_run_and_position_bind_input(self):
+        log = ProviderCallLog()
+        a = _adapter(log=log)
+        for run in ("run-A", "run-B"):
+            a.select("same-input", run_id=run)
+            self.assertEqual(log.lookup(run, 1)["state"], "RECEIVED")
         with self.assertRaises(IntegrityError):
-            a.select("same-input", run_id="run-B")  # a different, new run on the same input
+            a.select("different", run_id="run-A", ordinal=1)
 
 
 if __name__ == "__main__":

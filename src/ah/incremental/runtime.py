@@ -1,5 +1,7 @@
 from dataclasses import asdict, dataclass, field
 from uuid import uuid4
+from .execution import active_run
+from .costs import Exhausted
 
 from ah.formalizer.canonical_ledger import digest
 from ah.formalizer.pipeline import t0, t1
@@ -37,7 +39,7 @@ class MemorySession:
         self.store, self.binding, self.release, self.ignition = (
             store,
             binding,
-            release,
+            release.pin(),
             ignition,
         )
         store._journal.reuse_verified_prefix = True
@@ -56,9 +58,10 @@ class MemorySession:
             self.store,
             self.release,
             self.ignition,
-            uuid4().hex,
+            digest([active_run.get().run_id, source]) if active_run.get() else uuid4().hex,
             (),
             snapshots=self.binding,
+            base=active_run.get().fragment_context(source) if active_run.get() else None,
         )
         self.current = ws
         state = t0(text[start:end])
@@ -291,5 +294,7 @@ class MemorySession:
                 if requests:
                     self.ignition.apply_seed_requests(requests)
                     self.ignition.tick(include_pacemaker=False)
+        except Exhausted:
+            raise
         except (ValueError, RuntimeError, OSError, LookupError, TypeError) as exc:
             result.error = str(exc) or type(exc).__name__

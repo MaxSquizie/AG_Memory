@@ -7,6 +7,8 @@ def recall_links(reader, request):
     visited = set()
     frontier = active
     for level in range(3):
+        from .costs import charge
+        charge("proof")
         targets = set()
         for uid in frontier:
             targets.update(
@@ -87,6 +89,8 @@ def derive(session, turn, step, outcome):
     active = set(outcome.active)
     facts, rules = {}, {}
     for sid in sorted(ledger.paths()):
+        from .costs import charge
+        charge("proof")
         support = ledger.data["supports"][sid]
         uid = support["conclusion_ref"]
         if uid not in active or support.get("discourse_scope", "default") != turn.scope:

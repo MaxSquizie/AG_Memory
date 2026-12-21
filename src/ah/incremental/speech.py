@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import dataclass
 
 from .morphology import analyzer, lexical_readings
@@ -165,7 +166,7 @@ def separate(tokens, text, turn, selector):
             turn.source,
             (tokens[j - 1].start, tokens[i].end),
             text,
-            f"Do two independent utterances meet before «{tokens[i].surface}» at {tokens[i].start}? Keep shared scope and coordinated clauses together.",
+            Question('Do two independent utterances meet before «{}» at {}? Keep shared scope and coordinated clauses together.', (tokens[i].surface, tokens[i].start,)),
             ("Two independent utterances", "One construction"),
             slot="boundary",
             grounds=("finite_predicates", "nominative"),

@@ -1,3 +1,4 @@
+from .probe_templates import Question
 from dataclasses import asdict
 
 from .pragmatics import FUNCTIONS, RELATIONS
@@ -119,9 +120,7 @@ def decide(selector, step, text, outcome):
         previous = outcome.previous
         relation = select(
             "discourse",
-            "Previous utterance (data): "
-            + previous["text"]
-            + "\nHow is the current clause linked to the previous utterance? Choose 0 for no explicit link or an independent time modifier. CONDITIONAL_RESULT means the current clause is contingent on the prior event.",
+            Question("Previous utterance (data): {}\nHow is the current clause linked to the previous utterance? Choose 0 for no explicit link or an independent time modifier. CONDITIONAL_RESULT means the current clause is contingent on the prior event.", (previous["text"],)),
             (
                 "CONDITIONAL_RESULT",
                 "RESULT",
