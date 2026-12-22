@@ -234,17 +234,61 @@ def test_missing_frame_does_not_close_the_search():
     assert {"LOCATION", "TOOL"} <= set(selector.calls[-1].options)
 
 
-def test_no_admissible_role_never_creates_an_answer():
-    selector = Answers("1")
+def test_impossible_verbal_attachment_leaves_nominal_without_probe():
+    selector = Answers()
     release = framed(("LOCATION", "в", "abl"), ("TIME", "с", "dat"))
     d = (
         Driver(selector, release=release)
         .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
         .decision
     )
-    assert not d.admissible and not d.roles and len(selector.calls) == 1
-    assert any(issue.subcode == "NO_ALTERNATIVE" for issue in d.issues)
+    assert d.admissible and not d.roles and not selector.calls
     assert any(
-        kind == "role" and index == 4 and name == "LOCATION"
-        for (kind, index), name, _ in d.exclusions
+        a.head == 2 and a.dependent == 4 and a.label == "nmod" for a in d.reading.arcs
     )
+    assert any(
+        kind == "head" and index == 4 and choice.arc.head == 1 and reason == "VALENCY"
+        for (kind, index), choice, reason in d.exclusions
+    )
+
+
+def test_no_admissible_role_or_other_host_blocks_without_call():
+    selector = Answers()
+    release = framed(("LOCATION", "в", "abl"), ("TIME", "с", "dat"))
+    d = (
+        Driver(selector, release=release)
+        .process("Я увидел с биноклем туриста.", Turn("s"))[-1]
+        .decision
+    )
+    assert not selector.calls and not d.admissible and not d.roles
+    assert any(issue.subcode == "NO_ALTERNATIVE" for issue in d.issues)
+
+
+def test_valency_factors_are_reversible_and_do_not_multiply_structural_choices():
+    from ah.incremental.compiler import compile_prefix
+    from ah.incremental.morphology import occurrences
+    from ah.incremental.incremental_solver import IncrementalSolver
+    from ah.incremental.valency import with_valency
+    from ah.incremental.probes import restrict
+
+    prefix = Driver(
+        release=framed(("LOCATION", "с", "abl"), ("TOOL", "с", "abl"))
+    ).new_prefix()
+    for token in occurrences("Я увидел туриста с биноклем"):
+        prefix.append(token)
+    compiled = compile_prefix(prefix, closed=True)
+    engine = IncrementalSolver()
+    initial = compiled.solve(engine)
+    joint = with_valency(compiled, prefix, initial.supports())
+    assert initial.count == 2 and joint.solve(engine).count == 3
+    for role in ("LOCATION", "TOOL"):
+        selected = restrict(
+            joint,
+            ("role", 4),
+            [b for b in joint.domains["role", 4] if b and b.name == role],
+        )
+        result = selected.solve(engine)
+        assert result.count == 1
+        assert next(iter(result.supports()["head", 4])).arc.head == 1
+        assert result.supports() == selected.solve().supports()
+    assert compiled.solve(engine).supports() == initial.supports()

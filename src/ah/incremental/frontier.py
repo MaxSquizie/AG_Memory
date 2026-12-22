@@ -19,6 +19,7 @@ from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
 from .groups import Region, detached, project, insertion, abbreviation
 from .slots import validate_slots
+from .valency import with_valency
 from .nesting import nested
 from .coordination import series, shared_objects
 from .dependent import infinitive, dependent_regions
@@ -55,7 +56,7 @@ class Decision:
         )
 
 
-def excluded(compiled, before, supported, indices):
+def excluded(compiled, before, supported, indices, valency=()):
     def remap(arc):
         return replace(arc, head=indices[arc.head], dependent=indices[arc.dependent])
 
@@ -66,6 +67,8 @@ def excluded(compiled, before, supported, indices):
         for value in domain:
             if value not in supported.get(key, ()):
                 reason = "PROBE" if value in before.get(key, ()) else "NO_CLOSED_EXTENSION"
+                if (key, value) in valency:
+                    reason = "VALENCY"
                 if indices is not None and isinstance(value, Attachment):
                     value = Attachment(remap(value.arc), remap(value.marker) if value.marker else None)
                 yield ((kind, indices[i] if indices is not None else i), value, reason)
@@ -80,15 +83,43 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     terminal = boundary is not None
 
     def report(reason, *grounds, index=None, defer=False):
-        span = source if index is None else (turn.source, tokens[index].start, tokens[index].end)
+        span = (
+            source
+            if index is None
+            else (turn.source, tokens[index].start, tokens[index].end)
+        )
         issues.append(issue(reason, span, *grounds, terminal=terminal, defer=defer))
 
     exclusions = []
 
-    def narrow(tokens, compiled, result, closed_engine=None, indices=None):
+    joint = None
+
+    def narrow(
+        tokens, compiled, result, closed_engine=None, indices=None, *, bind_roles=False
+    ):
+        nonlocal joint
         before = result.supports()
-        while selector and result.count > 1 and not issues:
+        valency = set()
+        while result.exists and not issues:
             supports = result.supports()
+            if bind_roles:
+                extended = with_valency(compiled, prefix, supports)
+                if extended is not compiled:
+                    compiled = extended
+                    result = compiled.solve(closed_engine)
+                    valid = result.supports()
+                    for key, values in supports.items():
+                        valency.update(
+                            (key, item)
+                            for item in values
+                            if item not in valid.get(key, ())
+                        )
+                    if not result.exists:
+                        report("NO_ALTERNATIVE", "valency")
+                        break
+                    supports = valid
+            if not selector or result.count == 1:
+                break
             site = best_site(tokens, compiled, supports)
             if not site:
                 break
@@ -108,7 +139,9 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             probes.append(probe)
             if answer in (None, "0", "?"):
                 report(
-                    {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer],
+                    {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[
+                        answer
+                    ],
                     probe,
                 )
                 break
@@ -119,7 +152,9 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 break
             probes[-1] = replace(probe, reduction=(result.count, reduced.count))
             compiled, result = candidate, reduced
-        exclusions.extend(excluded(compiled, before, result.supports(), indices))
+        if bind_roles and any(kind=="role" for kind,_ in compiled.domains):
+            joint = compiled
+        exclusions.extend(excluded(compiled, before, result.supports(), indices, valency))
         return result
 
     def choose(left, right, slot, question, options):
@@ -313,12 +348,34 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         if not issues:
             report("NO_PARSE_VERIFIED" if terminal else "PENDING_CONTROL", "closed")
     if terminal:
-        result = narrow(tokens, compiled, result, closed_engine)
+        result = narrow(
+            tokens,
+            compiled,
+            result,
+            closed_engine,
+            bind_roles=hasattr(prefix, "selected_rules"),
+        )
     reading = query = None
-    if terminal and result.count > 1 and not issues:
-        report("AMBIGUOUS", result.count)
-    if terminal and result.count == 1 and not issues:
-        reading = compiled.reading({key: next(iter(values)) for key, values in result.supports().items()})
+    structural_count = result.count
+    if terminal and result.exists and not issues:
+        supported = result.supports()
+        if joint and all(
+            len(v) == 1
+            for (kind, _), v in supported.items()
+            if kind in {"morph", "head"}
+        ):
+            structural_count = 1
+
+        if structural_count > 1:
+            report("AMBIGUOUS", structural_count)
+    if terminal and structural_count == 1 and not issues:
+        reading = compiled.reading(
+            {
+                key: next(iter(values))
+                for key, values in supported.items()
+                if key[0] in {"morph", "head"}
+            }
+        )
         if boundary == "?":
             query = question(turn, tokens, reading, text)
             if query is None:
@@ -330,7 +387,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         source,
         continuable,
         result.exists,
-        result.count,
+        structural_count,
         waits,
         tuple(issues),
         tuple(probes),
@@ -340,4 +397,16 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     )
     if terminal and not decision.admissible:
         decision = replace(decision, regions=tuple(modal_regions(prefix)))
-    return validate_slots(decision, tokens, text, selector, prefix=prefix) if decision.admissible else decision
+    return (
+        validate_slots(
+            decision,
+            tokens,
+            text,
+            selector,
+            prefix=prefix,
+            joint=joint,
+            engine=closed_engine,
+        )
+        if decision.admissible
+        else decision
+    )
