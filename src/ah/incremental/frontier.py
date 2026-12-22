@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from .grammar import universal
 from dataclasses import dataclass, replace
 
@@ -122,7 +123,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         return result
 
     def choose(left, right, slot, question, options):
-        if not selector or issues or len(set(options)) != len(options):
+        if not selector or issues:
             report("AMBIGUOUS", slot, index=left)
             return
         probe, answer = ask(
@@ -253,6 +254,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             tokens,
             text,
             selector,
+            prefix=prefix,
         )
     exclusions.clear()
     if terminal and any(universal(v) for domain in prefix.domains for v in domain):
@@ -265,7 +267,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 return d
             forms, arcs, root = relative_answer(prefix)
             local = Reading(forms, arcs, (root,), ())
-            return validate_slots(replace(d, reading=local), tokens, text, selector)
+            return validate_slots(replace(d, reading=local), tokens, text, selector, prefix=prefix)
 
         candidates = match_answer(turn, prefix, questions)
         if len(candidates) == 1 and turn.reply_to and not issues:
@@ -282,7 +284,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                     turn.source,
                     source[1:],
                     text[source[1] : source[2]],
-                    "Which question does this reply answer?",
+                    Axis.DIALOGUE,
                     options,
                     slot="dialogue",
                     offset=source[1],
@@ -338,4 +340,4 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     )
     if terminal and not decision.admissible:
         decision = replace(decision, regions=tuple(modal_regions(prefix)))
-    return validate_slots(decision, tokens, text, selector) if decision.admissible else decision
+    return validate_slots(decision, tokens, text, selector, prefix=prefix) if decision.admissible else decision

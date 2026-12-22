@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Axis, Focus
 from dataclasses import asdict
 
 from .probes import ask
@@ -72,7 +72,7 @@ def interpret(turn, step, text, selector, conversation):
                     continue
                 if fragment.get("tag") and not conversation.live(fragment):
                     continue
-                context = "Prior utterance: " + previous["text"][address[1]:address[2]] + "\n"
+                context = previous["text"][address[1]:address[2]]
                 break
         options = tuple(k for k in FUNCTIONS if k not in {"AUTO", "INFER", "UNDECIDED"})
         kind = "UNDECIDED"
@@ -82,7 +82,7 @@ def interpret(turn, step, text, selector, conversation):
                 source,
                 (start, end),
                 text[start:end],
-                Question("{}Which communicative function is supported by this utterance? Use ? if cues are insufficient. Do not infer tone from silence.", (context,)),
+                Focus(Axis.SPEECH_ACT,previous=context),
                 options,
                 slot="speech_act",
                 grounds=("speaker", "scope", "turn"),

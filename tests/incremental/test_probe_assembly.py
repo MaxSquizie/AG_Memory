@@ -1,0 +1,250 @@
+from copy import deepcopy
+import pytest
+from ah.core import AHCore
+from ah.core.journal import JournalChannel
+from ah.formalizer.resources.loader import ResourceRelease
+from ah.incremental.driver import Driver, Turn
+from ah.incremental.probe_support import Evidence, Verdict, reduce_domain
+from ah.incremental.probe_templates import Axis, Focus, Templates, UnsupportedContrast
+from ah.incremental.semantic_choices import resolve, CONTRACTS
+from tools.formalizer_v7_test_support import binary_rule, role, test_release
+
+
+class Answers:
+    def __init__(self, *answers):
+        self.calls = []
+        self.answers = iter(answers)
+
+    def select_probe(self, text, probe):
+        self.calls.append(probe)
+        return next(self.answers)
+
+
+def test_axis_reuse_is_bound_to_meaning(tmp_path):
+    log = JournalChannel(tmp_path / "probes")
+    for i, (axis, word) in enumerate(
+        [(Axis.REFERENCE, "они"), (Axis.REFERENCE, "она"), (Axis.SCOPE, "только")]
+    ):
+        templates = Templates(log)
+        question, labels = templates.build(
+            axis, word, ({"span": "a", "number": 1}, {"span": "b", "number": 1})
+        )
+        assert word in question and labels == ("span=a", "span=b")
+        assert templates.reused == int(i == 1)
+    assert len(templates.patterns) == 2
+    assert not any(x in str(log.scan_unprocessed()) for x in ("они", "она", "только"))
+
+
+def test_full_support():
+    yes = Evidence("one", Verdict.SUPPORTED, "case")
+    no = Evidence("two", Verdict.CONTRADICTION, "agreement")
+    wait = Evidence("three", Verdict.UNKNOWN, "case")
+    for proof in ((no, yes), (yes, no), (no, wait), ()):
+        assert reduce_domain(
+            ("a", "b"), {"a": (yes,), "b": proof}, complete=True
+        ).candidates == ("a", "b")
+    for complete in (False, True):
+        selected = resolve(
+            "attachment",
+            Answers(),
+            "s",
+            (0, 2),
+            "он",
+            (("a", "A"),),
+            ("test",),
+            forced=True,
+            evidence={"a": (yes,)},
+            complete=complete,
+        )
+        assert selected.candidate == ("a" if complete else None)
+    assert not reduce_domain(("a",), {"a": (wait,)}, complete=True).proven
+    assert not reduce_domain(("a",), {"a": (no,)}, complete=True).candidates
+
+
+@pytest.mark.parametrize("family", tuple(CONTRACTS))
+def test_answers_are_subsets(family):
+    rows = (("a", "A"), ("b", "B"), ("c", "C"))
+    yes = Evidence("1", Verdict.SUPPORTED, "compatible")
+    no = Evidence("2", Verdict.CONTRADICTION, "case")
+    for raw, expected in (
+        ("1", "a"),
+        ("2", "c"),
+        ("0", None),
+        ("?", None),
+        ("3", None),
+    ):
+        selector = Answers(raw, raw)
+        result = resolve(
+            family,
+            selector,
+            "s",
+            (0, 2),
+            "он",
+            rows,
+            ("test",),
+            complete=True,
+            evidence={"a": (yes,), "b": (no, no), "c": (no, yes)},
+        )
+        assert result.candidate == expected
+        assert selector.calls[0].options == ("A", "C")
+
+
+def test_missing_primitive_or_indistinguishable_no_call():
+    for family, options in (
+        ("unknown_kind", ("A", "B")),
+        ("role", ({"role": "x"}, {"other": "y"})),
+        ("role", ("A", "A")),
+    ):
+        result = resolve(
+            family, Answers(), "s", (0, 2), "он", tuple(zip("ab", options)), ("g",)
+        )
+        assert result.status == "UNRESOLVED"
+    with pytest.raises(UnsupportedContrast):
+        Templates().build(Focus(Axis.ROLE, rows=({"role": "x"},)), "он", ("a", "b"))
+
+
+def framed(*frames):
+    senses = []
+    rules = []
+    for n, (name, prep, case) in enumerate(frames):
+        sid = "frame" + str(n)
+        argument = role(name, (case,))
+        argument["allowed_preps"] = [prep]
+        senses.append((sid, "увидеть", "VERB", [role("SUBJECT"), argument]))
+        rule = binary_rule("r" + str(n), "", second="abl")
+        del rule["input_feature_pattern"]["captures"]["p"]["lemma"]
+        rule["output"]["edges"][1]["role_id"] = name
+        rules.append(rule)
+    release = test_release(AHCore(), senses, rules)
+    manifest = deepcopy(release.manifest)
+    del manifest["signed_review_id"], manifest["coverage_report"]
+    manifest["schema_version"] = "v8"
+    for n, frame in enumerate(
+        next(r for r in manifest["entries"] if r["kind"] == "R-V")["entries"]
+    ):
+        frame["construction_id"] = rules[n]["rule_id"]
+    return ResourceRelease(manifest, require_review=False)
+
+
+def test_attachment_does_not_assign_role():
+    text = "Я увидел туриста с биноклем."
+    for reply, name in (("1", "LOCATION"), ("2", "TOOL"), ("?", None), ("0", None)):
+        selector = Answers("1", reply)
+        release = framed(
+            ("TOOL", "с", "abl"),
+            ("LOCATION", "с", "abl"),
+            ("TIME", "в", "abl"),
+            ("CAUSE", "с", "dat"),
+        )
+        d = Driver(selector, release=release).process(text, Turn("s"))[-1].decision
+        assert [p.slot for p in selector.calls] == ["attachment", "role"]
+        assert set(selector.calls[1].options) == {"TOOL", "LOCATION"}
+        assert dict(d.roles).get(4) == name
+        assert d.admissible == bool(name)
+    selector = Answers("2")
+    d = Driver(selector).process(text, Turn("n"))[-1].decision
+    assert d.admissible and not d.roles and len(selector.calls) == 1
+
+
+def test_only_supported_role_bypasses_model():
+    selector = Answers("1")
+    d = (
+        Driver(selector, release=framed(("TOOL", "с", "abl"), ("TIME", "в", "abl")))
+        .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
+        .decision
+    )
+    assert d.admissible and d.roles == ((4, "TOOL"),)
+    assert [p.slot for p in selector.calls] == ["attachment"]
+
+
+def test_equivalent_results_after_elimination():
+    no = Evidence("read", Verdict.CONTRADICTION, "case")
+    result = resolve(
+        "scope",
+        Answers(),
+        "s",
+        (0, 2),
+        "он",
+        (("a", "A"), ("b", "B"), ("c", "C")),
+        ("g",),
+        evidence={"c": (no,)},
+        complete=True,
+        outcomes={"a": ["x"], "b": ["x"], "c": ["y"]},
+    )
+    assert result.status == "IRRELEVANT" and not result.candidate
+
+
+def test_missing_dictionary_does_not_invent_role():
+    selector = Answers("1", "?")
+    d = Driver(selector).process("Я увидел туриста с биноклем.", Turn("s"))[-1].decision
+    assert not d.roles and not d.admissible
+    assert [p.slot for p in selector.calls] == ["attachment", "role"]
+    assert "TOOL" in selector.calls[-1].options
+
+
+def test_transfer_without_lexical_rules(tmp_path):
+    journal = JournalChannel(tmp_path / "transfer")
+    for n, (text, role) in enumerate(
+        (
+            ("Турист рассматривал горы в бинокль.", "TOOL"),
+            ("Фотограф заметил птицу в полдень.", "TIME"),
+        )
+    ):
+        selector = Answers("1", "?")
+        driver = Driver(selector)
+        driver.templates = Templates(journal)
+        driver.process(text, Turn(str(n)))
+        assert [p.slot for p in selector.calls] == ["attachment", "role"]
+        assert role in selector.calls[1].options
+        assert driver.templates.generated_reused == 2 * n
+        assert text.split()[-1].rstrip(".") in selector.calls[1].question
+        if n:
+            assert "бинокль" not in selector.calls[1].question
+
+
+def test_inventory_covers_all_calls():
+    from tools.v8_probe_inventory import REPORT, report, inventory
+
+    assert REPORT.read_text().partition("\n## Измерения без модели\n")[0] == report()
+    assert len(CONTRACTS) == 22
+    covered = {
+        axis
+        for _, _, _, tags, focus, _ in inventory()
+        if focus != "передача исходной схемы"
+        for axis in tags.split(", ")
+    }
+    assert covered | {c.axis.name for c in CONTRACTS.values()} | {
+        "REFERENT_CLASS"
+    } == set(Axis.__members__)
+
+
+def test_missing_frame_does_not_close_the_search():
+    base = framed(("LOCATION", "с", "abl"), ("TOOL", "с", "abl"))
+    manifest = deepcopy(base.manifest)
+    frames = next(r["entries"] for r in manifest["entries"] if r["kind"] == "R-V")
+    del frames[-1]["construction_id"]
+    release = ResourceRelease(manifest, require_review=False)
+    selector = Answers("1", "?")
+    d = (
+        Driver(selector, release=release)
+        .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
+        .decision
+    )
+    assert not d.roles and not d.admissible
+    assert {"LOCATION", "TOOL"} <= set(selector.calls[-1].options)
+
+
+def test_no_admissible_role_never_creates_an_answer():
+    selector = Answers("1")
+    release = framed(("LOCATION", "в", "abl"), ("TIME", "с", "dat"))
+    d = (
+        Driver(selector, release=release)
+        .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
+        .decision
+    )
+    assert not d.admissible and not d.roles and len(selector.calls) == 1
+    assert any(issue.subcode == "NO_ALTERNATIVE" for issue in d.issues)
+    assert any(
+        kind == "role" and index == 4 and name == "LOCATION"
+        for (kind, index), name, _ in d.exclusions
+    )

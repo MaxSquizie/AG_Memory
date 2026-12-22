@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Axis, Focus
 from ah.russian_grammar.predication import INSTRUMENTAL_COPULAS
 from ah.russian_grammar.short_participles import _predicative_instrumentals
 from .grammar import adjunct_role, required_object
@@ -8,10 +8,12 @@ from ah.model import ActantRole
 
 from .diagnostics import issue
 from .probes import ask
+from .probe_support import role_domain
 from .groups import ranges,unit_members,Region
 
 
-def validate_slots(decision, tokens, text, selector):
+def validate_slots(decision, tokens, text, selector, *, prefix=None):
+    exclusions = list(decision.exclusions)
     reading = decision.reading
     source, start, end = decision.source
     probes = list(decision.probes)
@@ -48,14 +50,14 @@ def validate_slots(decision, tokens, text, selector):
         token = tokens[i]
         if any(
             p.span == (token.start, token.end)
-            and p.responses[-1].isdigit()
+            and p.responses and p.responses[-1].isdigit() and int(p.responses[-1])>0
             and p.options[int(p.responses[-1]) - 1].startswith(form.correction + " → ")
             for p in probes
         ):
             continue
         choose(
             i,
-            Question('Which spelling fits «{}» [{},{})?', (token.surface, token.start, token.end,)),
+            Axis.SPELLING,
             (form.correction,),
             slot="spelling",
             grounds=("pymorphy", "closed_csp"),
@@ -78,7 +80,7 @@ def validate_slots(decision, tokens, text, selector):
             if form.number=="sing" and (form.gender=="neut" or form.person=="3per"):
                 options.append("Impersonal predication")
             if len(options)>1:
-                kind=choose(root,"What licenses the absent subject?",tuple(options),slot="subject",grounds=("agreement","no_subject"))
+                kind=choose(root,Axis.SUBJECT,tuple(options),slot="subject",grounds=("agreement","no_subject"))
                 if kind:
                     regions.append(Region("implicit_subject",(root,),root,evidence=(kind,)))
                 if kind and kind!="Impersonal predication":
@@ -99,7 +101,6 @@ def validate_slots(decision, tokens, text, selector):
         ]
         indices.extend(unit_members(reading,arc.dependent))
         left = tokens[min(indices)].start
-        phrase = text[left : tokens[max(indices)].end]
         used = {r for dep, r in roles if any(a.head == arc.head and a.dependent == dep for a in reading.arcs)}
         allowed = (
             {
@@ -139,6 +140,16 @@ def validate_slots(decision, tokens, text, selector):
                           and (r!="SUBJECT" or arc.rule!="passive_oblique"))
         elif arc.head_reading.lemma in (_predicative_instrumentals() | INSTRUMENTAL_COPULAS) and arc.dependent_reading.case=="ablt" and not any(a.head==arc.dependent and a.label=="case" for a in reading.arcs):
             options=("STATE",*tuple(r for r in options if r!="STATE"))
+        domain = role_domain(prefix if decision.complete and decision.readings == 1 else None, reading, arc, options)
+        options = domain.candidates
+        for name, reasons in domain.rejected:
+            exclusions.append((("role",arc.dependent), name, tuple((r.reading,r.rule) for r in reasons)))
+        if domain.proven:
+            roles.append((arc.dependent,domain.answer))
+            continue
+        if len(options)==1:
+            issues.append(issue("SLOT_UNDECIDED",(source,left,tokens[arc.dependent].end),"incomplete_support",terminal=True,defer=True))
+            break
         if not options:
             issues.append(
                 issue("NO_ALTERNATIVE", (source, left, tokens[arc.dependent].end), arc.label, terminal=True)
@@ -150,7 +161,7 @@ def validate_slots(decision, tokens, text, selector):
             continue
         role = choose(
             arc.dependent,
-            Question('Which role does «{}» play for «{}» ({}) [{},{})? Reject invalid government or incompatible case with 0.', (phrase, tokens[arc.head].surface, arc.head_reading.lemma, tokens[arc.head].start, tokens[arc.head].end,)),
+            Focus(Axis.ROLE,governor=f"{tokens[arc.head].surface} [{tokens[arc.head].start},{tokens[arc.head].end})"),
             options,
             left=left,right=tokens[max(indices)].end,
             slot="role",
@@ -183,4 +194,4 @@ def validate_slots(decision, tokens, text, selector):
             for a in reading.arcs
         ):
             issues.append(issue("SLOT_UNDECIDED", decision.source, "required_object", root, terminal=True, defer=True))
-    return replace(decision, probes=tuple(probes), issues=tuple(issues), roles=tuple(roles),regions=(*decision.regions,*regions))
+    return replace(decision, exclusions=tuple(exclusions), probes=tuple(probes), issues=tuple(issues), roles=tuple(roles),regions=(*decision.regions,*regions))

@@ -640,11 +640,11 @@ class IncrementalWindow(QMainWindow):
             excluded.setData(0, Qt.UserRole, address)
         for (kind, index), value, reason in d.exclusions:
             token = step.tokens[index]
-            cause = "Ответ на пробу" if reason == "PROBE" else "Нет полного разбора"
+            cause = str(reason) if kind=="role" else "Ответ на пробу" if reason == "PROBE" else "Нет полного разбора"
             child = QTreeWidgetItem(
                 excluded,
                 [
-                    "Форма" if kind == "morph" else "Связь",
+                    "Роль" if kind=="role" else "Форма" if kind == "morph" else "Связь",
                     token.surface,
                     cause + " · " + str(value),
                 ],

@@ -1,3 +1,4 @@
+from ah.incremental.probe_templates import Axis
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -200,7 +201,7 @@ def test_schema_retry_and_strict_offline_replay(local_server, tmp_path):
         run = InputRun(Driver(replay_only=replay), Turn("s"), "дождь", log)
         session = ModelSession(local_server.endpoint)
         with run.executing(), run.driver.costs.window(("s",)):
-            _, answer = ask(session, "s", (0, 5), "дождь", "Which reading fits?", ("A", "B"),
+            _, answer = ask(session, "s", (0, 5), "дождь", Axis.SENSE, ("A", "B"),
                             slot="sense", grounds=("local",))
             assert answer == "1"
             assert run.driver.costs.used[("s",), "calls"] == 2

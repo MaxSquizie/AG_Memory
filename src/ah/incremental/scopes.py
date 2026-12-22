@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from .grammar import LOGICAL, JOINT
 from .grammar import ALTERNATIVE
 from .grammar import universal
@@ -90,7 +91,7 @@ def nominal_clause(prefix, narrow, choose=None):
         )
     if not all(chosen.values()):
         return None
-    if implicit and choose(0, root, "predication", "Does the second noun phrase predicate a class or identity of the first, with a zero copula?", ("Nominal assertion", "Single noun phrase or fragment")) != 0:
+    if implicit and choose(0, root, "predication", Axis.PREDICATION, ("Nominal assertion", "Single noun phrase or fragment")) != 0:
         return
     compiled = Compiled(chosen, tuple(factors), prefix.versions, ())
     solved = compiled.solve()

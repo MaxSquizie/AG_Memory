@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from .grammar import ADDITIVE, ALTERNATIVE, CONTRAST
 from itertools import product
 
@@ -55,8 +56,8 @@ def compare(prefix, choose, regions):
                 i,
                 i,
                 "morphology",
-                "Which form fits the comparison?",
-                tuple(f"{k[0]} ({k[1]}, {k[2]})" for k in groups),
+                Axis.MORPHOLOGY,
+                tuple(dict(lemma=k[0], part_of_speech=k[1], case=k[2]) for k in groups),
             )
             if ans is None:
                 return
@@ -70,7 +71,7 @@ def compare(prefix, choose, regions):
     if any(f.pos == "PREP" and not f.correction for f in domains[i]):
         options += ("Prepositional reading",)
     ans = 2 if len(options) == 3 else choose(
-        i, i + 1, "comparison", "Which comparison is supported by the text?", options
+        i, i + 1, "comparison", Axis.SCALE, options
     )
     if ans is None or ans == 3:
         return

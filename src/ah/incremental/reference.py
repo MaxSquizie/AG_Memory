@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Axis, Focus
 from dataclasses import dataclass
 
 from ah.formalizer.attention_context import (
@@ -238,7 +238,7 @@ class WorkingSet:
             step.decision.source[0],
             (token.start, token.end),
             text[step.decision.source[1] : step.decision.source[2]],
-            Question('Which mention is explicitly identified by {} at {}?', (token.surface, token.start,)),
+            Focus(Axis.REFERENCE,target=f"{token.surface} [{token.start},{token.end})"),
             labels,
             slot="reference",
             offset=step.decision.source[1],

@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from functools import cache
 from importlib.resources import files
 from ah.model import ActantRole
@@ -97,7 +98,7 @@ def modality(forms, head, verb, choose, embedded=False):
         min(head, verb),
         max(head, verb),
         "modality",
-        "What does the finite verb express about the infinitive?",
+        Axis.MODALITY,
         options,
     )
     return options[choice] if choice is not None else None

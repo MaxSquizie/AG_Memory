@@ -1,3 +1,4 @@
+from ah.incremental.probe_templates import Axis
 from hashlib import sha256
 import pytest
 
@@ -27,7 +28,7 @@ def probe(selector, word="слово", options=("one", "two")):
         "s",
         (0, len(word)),
         word,
-        "Which reading fits?",
+        Axis.SENSE,
         options,
         slot="sense",
         grounds=("current",),
@@ -229,8 +230,8 @@ def test_template_growth_across_48_sentences():
             driver.process(line, Turn(name + str(k)))
         growth.append(driver.templates.created)
         generated.append(driver.templates.generated)
-    assert generated == [1,2,2,2,3,3,3,3]
-    assert driver.templates.generated_reused == 9
+    assert generated == [2,3,3,3,4,4,4,4]
+    assert driver.templates.generated_reused == 16
     assert growth == [2, 3, 3, 3, 4, 4, 4, 4]
     assert driver.templates.reused == 16
 
@@ -247,7 +248,7 @@ def test_expanded_context_reuses_the_original_token_window():
             "s",
             (34, 35),
             "а",
-            "Which reading?",
+            Axis.SENSE,
             ("A", "B"),
             slot="sense",
             grounds=("current",),
@@ -259,7 +260,7 @@ def test_expanded_context_reuses_the_original_token_window():
                 "s",
                 (34, 35),
                 "а " * 22,
-                "Which reading?",
+                Axis.SENSE,
                 ("A", "B"),
                 slot="sense",
                 grounds=("current",),

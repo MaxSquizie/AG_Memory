@@ -1,3 +1,4 @@
+from .probe_templates import Axis, form_rows
 from .grammar import CONTRAST, modality, controllers_for
 from dataclasses import replace
 from itertools import product
@@ -160,8 +161,8 @@ def controlled(prefix, ids, choose, regions):
                 i,
                 i,
                 "morphology",
-                "Which grammatical form fits this construction?",
-                tuple(f"{f.lemma} ({', '.join(sorted(f.grammemes))})" for f in options),
+                Axis.MORPHOLOGY,
+                form_rows(options),
             )
             if answer is None:
                 return
@@ -188,7 +189,7 @@ def controlled(prefix, ids, choose, regions):
             verb,
             verb,
             "control",
-            "Who performs the infinitive action?",
+            Axis.CONTROL,
             tuple(describe(tokens, i) for i in controllers),
         )
         if ans is None:
@@ -225,7 +226,7 @@ def controlled(prefix, ids, choose, regions):
                 i,
                 i,
                 "attachment",
-                "Which action does this modifier qualify?",
+                Axis.ATTACHMENT,
                 (describe(tokens, head), describe(tokens, verb)),
             )
             if answer is None or modal and answer == 0:
@@ -343,7 +344,7 @@ def composition(prefix, narrow, choose, regions):
                         root,
                         root,
                         "shared",
-                        "Does the same subject govern both clauses?",
+                        Axis.SHARED_SUBJECT,
                         ("Shared subject", "Different or unknown subject"),
                     )
                     if same is None:

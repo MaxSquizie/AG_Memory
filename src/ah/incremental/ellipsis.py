@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from .grammar import CONTRAST
 from dataclasses import dataclass, replace
 
@@ -104,7 +105,7 @@ def recover(prefix, decision, turn, text, history, selector):
                 turn.source,
                 decision.source[1:],
                 text[decision.source[1] : decision.source[2]],
-                "Which predicate supplies the missing head?",
+                Axis.ELLIPSIS,
                 options,
                 slot="ellipsis",
                 offset=decision.source[1],

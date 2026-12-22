@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Axis, Focus
 from dataclasses import dataclass
 
 from .morphology import analyzer, lexical_readings
@@ -166,7 +166,7 @@ def separate(tokens, text, turn, selector):
             turn.source,
             (tokens[j - 1].start, tokens[i].end),
             text[tokens[0].start:tokens[-1].end],
-            Question('Do two independent utterances meet before «{}» at {}? Keep shared scope and coordinated clauses together.', (tokens[i].surface, tokens[i].start,)),
+            Focus(Axis.BOUNDARY,target=f"{tokens[i].surface} [{tokens[i].start},{tokens[i].end})"),
             ("Two independent utterances", "One construction"),
             slot="boundary",
             offset=tokens[0].start,

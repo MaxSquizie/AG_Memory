@@ -1,3 +1,4 @@
+from .probe_templates import Axis, form_rows
 from dataclasses import replace
 from ah.russian_grammar.rules import subject_agrees, attribute_agrees
 from .compiler import Reading
@@ -29,7 +30,7 @@ def shared_objects(reading, scope, choose, regions):
             obj.dependent,
             obj.dependent,
             "shared",
-            "Does the same object also belong to the other predicate?",
+            Axis.SHARED_OBJECT,
             ("Shared object", "Local object only"),
         )
         if selected is None:
@@ -120,8 +121,8 @@ def series(prefix, choose, regions):
                 i,
                 i,
                 "morphology",
-                "Which form fits the coordinated group?",
-                tuple(f"{f.lemma} ({', '.join(sorted(f.grammemes))})" for f in variants),
+                Axis.MORPHOLOGY,
+                form_rows(variants),
             )
             if ans is None:
                 return
@@ -136,8 +137,8 @@ def series(prefix, choose, regions):
         if not candidates:
             return
         selected = 0 if len(candidates) == 1 else choose(
-            j, j, "morphology", "Which form fits the coordinated group?",
-            tuple(f"{v.lemma} ({', '.join(sorted(v.grammemes))})" for v in candidates))
+            j, j, "morphology", Axis.MORPHOLOGY,
+            form_rows(candidates))
         if selected is None:
             return
         extra[j] = candidates[selected]
@@ -146,7 +147,7 @@ def series(prefix, choose, regions):
             left,
             right,
             "group",
-            "How does this group participate?",
+            Axis.COLLECTIVE,
             ("One group in one event", "Separate assertions"),
         )
         if answer != 0:

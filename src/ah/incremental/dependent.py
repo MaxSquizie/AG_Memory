@@ -1,3 +1,4 @@
+from .probe_templates import Axis, form_rows
 from .grammar import modality, controllers_for
 from itertools import product
 from ah.russian_grammar.rules import subject_agrees, attribute_agrees
@@ -55,8 +56,8 @@ def infinitive(prefix, choose, regions):
                 i,
                 i,
                 "morphology",
-                "Which form fits this construction?",
-                tuple(f"{f.lemma} ({', '.join(sorted(f.grammemes))})" for f in viable),
+                Axis.MORPHOLOGY,
+                form_rows(viable),
             )
             if selected is None:
                 return
@@ -79,7 +80,7 @@ def infinitive(prefix, choose, regions):
             root,
             root,
             "control",
-            "Who performs the infinitive action?",
+            Axis.CONTROL,
             tuple(describe(tokens, i) for i in controllers),
         )
         if selection is None:
@@ -119,7 +120,7 @@ def dependent_regions(prefix, choose):
                         i,
                         i,
                         "control",
-                        "Which subject controls the converb?",
+                        Axis.CONTROL,
                         tuple(describe(tokens, c) for c in controllers),
                     )
                     if answer is not None:

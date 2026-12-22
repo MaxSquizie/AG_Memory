@@ -1,3 +1,4 @@
+from .probe_templates import Axis, form_rows
 from dataclasses import dataclass
 
 from .prefix_pairs import PrefixPairs, Arc
@@ -117,7 +118,7 @@ def detached(prefix, parse, choose):
             0,
             split,
             "detached",
-            "How does the detached opening relate to the clause?",
+            Axis.DETACHED,
             ("Independent address or interjection", "Argument or separate assertion"),
         )
         == 0
@@ -127,8 +128,8 @@ def detached(prefix, parse, choose):
     for i in range(split + 1):
         role, variants = removed.get(i, ("punct", prefix.domains[i]))
         if len(variants) > 1:
-            labels = tuple(f"{v.lemma} ({', '.join(sorted(v.grammemes))})" for v in variants)
-            index = choose(i, i, "morphology", "Which form fits the detached constituent?", labels)
+            labels = form_rows(variants)
+            index = choose(i, i, "morphology", Axis.MORPHOLOGY, labels)
             if index is None:
                 return
             forms[i] = variants[index]
@@ -176,7 +177,7 @@ def insert_span(prefix, forms, arcs, root, left, right, choose):
         left + 1,
         right - 1,
         "group",
-        "How does the enclosed group relate to the main clause?",
+        Axis.GROUP,
         tuple(options),
     )
     if selected != 0:
@@ -192,8 +193,8 @@ def insert_span(prefix, forms, arcs, root, left, right, choose):
                 i,
                 i,
                 "morphology",
-                "Which form fits the parenthetical?",
-                tuple(f"{v.lemma} ({', '.join(sorted(v.grammemes))})" for v in choices),
+                Axis.MORPHOLOGY,
+                form_rows(choices),
             )
         )
         if index is None:
@@ -241,7 +242,7 @@ def abbreviation(prefix, parse, choose, regions):
         if name.casefold() != initials.casefold() and (len(name) == len(initials) or not name.isupper()):
             return
         if choose(members[0], i+2, "designation",
-                  "Does the parenthesized abbreviation identify the preceding group?",
+                  Axis.EQUIVALENCE,
                   ("Explicit short name", "Different meaning")) != 0:
             return
         regions.append(Region("abbreviation", (*members, i+1), host, evidence=(name,)))

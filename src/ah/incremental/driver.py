@@ -256,7 +256,7 @@ class Driver:
                 forest = Forest(view, forest)
             if boundary and boundary != "?" and view == prefix.tokens:
                 decision, forest = short_projection(
-                    forest, decision, text, playback if replayed else self.selector
+                    forest, decision, text, playback if replayed else self.selector, prefix=prefix
                 )
             rules = getattr(prefix, "rules", None)
             if rules and decision.reading and len(decision.reading.morphology) == len(prefix.tokens):

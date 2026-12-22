@@ -33,6 +33,7 @@ class RulePrefix(PrefixPairs):
         super().__init__()
         self.release = release
         self._checked = None
+        self._selected_key = None
         self._rules = RuleResult()
         self.state = FormalizationState.new("")
         self.state.observation["syntax_budget_scope"] = "SOURCE_WINDOW_V1"
@@ -52,7 +53,11 @@ class RulePrefix(PrefixPairs):
             form in domain for form, domain in zip(selected, self.domains, strict=True)
         ):
             return self.rules
-        return self.evaluate(tuple((form,) for form in selected))
+        key = (self.versions, tuple(selected))
+        if self._selected_key != key:
+            self._selected_result = self.evaluate(tuple((form,) for form in selected))
+            self._selected_key = key
+        return self._selected_result
 
     def evaluate(self, domains):
         state = self.state

@@ -1,4 +1,4 @@
-from .probe_templates import Contrast
+from .probe_templates import Axis, Focus, UnsupportedContrast
 from dataclasses import dataclass, replace
 
 from .compiler import Anchor, Attachment
@@ -34,20 +34,11 @@ def ask(selector, source, span, text, question, options, *, slot, grounds, offse
     run = active_run.get()
     templates = run.templates if run else Templates()
     target = text[span[0]-offset:span[1]-offset]
-    if isinstance(question, Contrast):
-        if question.rows:
-            question, options = templates.contrast(slot, question.rows, target=question.target, compact=True)
-        else:
-            question = templates.render(slot, "", question.fields, target=question.target)
-    elif isinstance(options[0], dict):
-        question, options = templates.contrast(slot, options, target=target)
-    elif not question:
-        question = templates.render(slot, "", (slot,), target=target)
-    else:
-        question = templates.render(slot, question)
+    try:
+        question, options = templates.build(question, target, options)
+    except UnsupportedContrast:
+        return Probe(source, span, "", (), (), slot, context, (*grounds, "UNSUPPORTED_CONTRAST"), effect="uncertain"), "?"
     probe = Probe(source, span, question, tuple(options), (), slot, context, tuple(grounds))
-    if len(set(options)) != len(options):
-        return replace(probe,responses=("?",),effect="uncertain"), "?"
     lines = [
         text,
         question,
@@ -125,7 +116,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "spelling" if any(v.correction for v in forms) else "morphology",
-                    Contrast(("spelling",), address, tuple(rows)),
+                    Focus(Axis.MORPHOLOGY if rows else Axis.SPELLING, address, rows=tuple(rows)),
                     dict(sorted(grouped.items())),
                 )
                 break
@@ -141,7 +132,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "group" if any(v.arc.label in {"flat","amod"} for v in values) else "attachment",
-                    Contrast(("governing_word",), address),
+                    Focus(Axis.ATTACHMENT, address),
                     {describe(tokens, h): [v for v in values if v.arc.head == h] for h in heads},
                 )
                 continue
@@ -152,7 +143,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "relation",
-                    Contrast(("dependency",), address + " → " + describe(tokens, heads[0])),
+                    Focus(Axis.RELATION, address, governor=describe(tokens, heads[0])),
                     {label: [v for v in values if v.arc.label == label] for label in labels},
                 )
                 continue
@@ -174,7 +165,7 @@ def sites(tokens, supports):
                     key,
                     token,
                     "structure",
-                    Contrast(("structure",), address),
+                    Focus(Axis.STRUCTURE, address),
                     dict(sorted(groups.items())),
                 )
 

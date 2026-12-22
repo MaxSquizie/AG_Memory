@@ -1,3 +1,4 @@
+from .probe_templates import Axis
 from collections import defaultdict
 
 from ah.formalizer.canonical_ledger import digest
@@ -78,7 +79,7 @@ def resolve_senses(step, text, store, release, selector):
             source,
             (step.tokens[members[0]].start, step.tokens[members[-1]].end),
             text[start:end],
-            "Which reading fits this whole phrase?" if phrase else "Which registered meaning fits this predicate?",
+            Axis.PHRASE if phrase else Axis.SENSE,
             options,
             slot="phrase" if phrase else "sense",
             grounds=("memory_templates", release.sha256),

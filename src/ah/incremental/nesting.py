@@ -1,4 +1,4 @@
-from .probe_templates import Question
+from .probe_templates import Axis, Focus
 from .grammar import LOGICAL, JOINT, CONTRAST, ALTERNATIVE
 from .grammar import governors
 from .grammar import universal
@@ -301,7 +301,7 @@ def nested(prefix, parse, choose, regions):
                 return
             def quote(indices):
                 return " ".join(tokens[j].surface for j in sorted(indices))
-            question = Question('How is A related to B? A = {}. B = {}.', (quote(first), quote(second),))
+            question = Focus({"LINK":Axis.CLAUSE,"TEMPORAL":Axis.TEMPORAL,"MIXED":Axis.SCOPE}[op],pair=(quote(first),quote(second)))
             answer = choose(i, i, slot, question, options)
             if answer is None:
                 return
@@ -339,9 +339,7 @@ def nested(prefix, parse, choose, regions):
                     i,
                     i,
                     "source",
-                    "Is this an assertion reporting the quoted content?"
-                    if op == "QUOTE"
-                    else "Does the second clause give the content attributed to the first predicate?",
+                    Axis.SOURCE,
                     ("Attributed content", "Other relation"),
                 )
                 != 0

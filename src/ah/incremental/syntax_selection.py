@@ -1,4 +1,4 @@
-from .probe_templates import Contrast
+from .probe_templates import Axis, Focus
 from dataclasses import replace
 
 from .compiler import Reading
@@ -31,9 +31,9 @@ def choose_dependencies(forest, source, text, selector):
             uid,
             (token.start, token.end),
             text[start:end],
-            Contrast(("structure",), describe(forest.tokens, i),
+            Focus(Axis.STRUCTURE, describe(forest.tokens, i), rows=
                      tuple({"dependency": rel, "governing_word": describe(forest.tokens, h-1) if h else "root"}
-                           for h, rel in edges) if len({h for h, _ in edges}) == 1 or len({rel for _,rel in edges}) == 1 else ()),
+                           for h, rel in edges)),
             options,
             slot="structure",
             offset=start,
@@ -82,7 +82,7 @@ def unique_reading(forest):
     )
 
 
-def short_projection(forest, decision, text, selector):
+def short_projection(forest, decision, text, selector, *, prefix=None):
     if not forest.count or decision.complete or decision.probes or decision.regions or decision.recovery:
         return decision, forest
     if not all(forest.forms[key[2]][1].pos in {"ADJS", "PRTS", "VERB"}
@@ -126,4 +126,4 @@ def short_projection(forest, decision, text, selector):
         issues=(),
         exclusions=(),
     )
-    return validate_slots(candidate, forest.tokens, text, selector), forest
+    return validate_slots(candidate, forest.tokens, text, selector, prefix=prefix), forest
