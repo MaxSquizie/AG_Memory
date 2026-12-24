@@ -640,7 +640,15 @@ class IncrementalWindow(QMainWindow):
             excluded.setData(0, Qt.UserRole, address)
         for (kind, index), value, reason in d.exclusions:
             token = step.tokens[index]
-            cause = {"VALENCY": "Несовместимо с рамкой или занятой позицией", "PROBE": "Ответ на пробу"}.get(reason, "Нет полного разбора")
+            cause = {
+                "VALENCY": "Несовместимо с рамкой",
+                "ROLE_CONFLICT": "Нет совместного назначения ролей",
+                "PROBE": "Ответ на пробу",
+            }.get(reason, "Нет полного разбора")
+            if reason.startswith("OCCUPIED:"):
+                _, relation, head, owner = reason.split(":")
+                parent, holder = step.tokens[int(head)], step.tokens[int(owner)]
+                cause = f"У «{parent.surface}» место занято · {relation} · «{holder.surface}» [{holder.start},{holder.end})"
             child = QTreeWidgetItem(
                 excluded,
                 [

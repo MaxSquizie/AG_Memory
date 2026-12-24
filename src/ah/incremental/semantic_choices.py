@@ -123,6 +123,7 @@ class Selection:
     candidate: str | None
     status: str
     probe: object = None
+    rejected: tuple = ()
 
 
 def resolve(
@@ -168,18 +169,24 @@ def resolve(
     if len(set(ids)) != len(ids) or any(not v for v in ids + labels):
         raise ValueError("INVALID_SEMANTIC_ALTERNATIVES")
     domain = reduce_domain(ids, evidence or {}, complete=complete)
+
+    def result(candidate, status, probe=None):
+        return Selection(candidate, status, probe, domain.rejected)
+
+    if not domain.candidates and domain.rejected:
+        return result(None, "NO_ALTERNATIVE")
     if domain.proven and spec.status == "CANDIDATE":
-        return Selection(domain.answer, "STRUCTURAL")
+        return result(domain.answer, "STRUCTURAL")
     ids = domain.candidates
     if outcomes is not None and len(ids) > 1 and all(key in outcomes for key in ids):
         if len({digest(outcomes[key]) for key in ids}) == 1:
-            return Selection(None, "IRRELEVANT")
+            return result(None, "IRRELEVANT")
     values = dict(items)
     labels = tuple(values[k] for k in ids)
     if len(ids) < 2 or len({digest(v) for v in labels}) != len(labels):
-        return Selection(None, "UNRESOLVED")
+        return result(None, "UNRESOLVED")
     if selector is None:
-        return Selection(None, "UNRESOLVED")
+        return result(None, "UNRESOLVED")
     probe, value = ask(
         selector,
         source,
@@ -193,7 +200,7 @@ def resolve(
         offset=offset,
     )
     if value is None:
-        return Selection(None, "PROTOCOL_ERROR", probe)
+        return result(None, "PROTOCOL_ERROR", probe)
     if value in {"0", "?"}:
-        return Selection(None, "REJECTED" if value == "0" else "UNRESOLVED", probe)
-    return Selection(ids[int(value) - 1], spec.status, probe)
+        return result(None, "REJECTED" if value == "0" else "UNRESOLVED", probe)
+    return result(ids[int(value) - 1], spec.status, probe)

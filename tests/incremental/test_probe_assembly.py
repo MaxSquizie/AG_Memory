@@ -292,3 +292,158 @@ def test_valency_factors_are_reversible_and_do_not_multiply_structural_choices()
         assert next(iter(result.supports()["head", 4])).arc.head == 1
         assert result.supports() == selected.solve().supports()
     assert compiled.solve(engine).supports() == initial.supports()
+
+
+def test_every_site_recipe_builds_and_transfers_without_model(tmp_path):
+    from ah.incremental.probe_templates import Assembly, BindingKind
+    from tools.v8_probe_inventory import recipes
+
+    sites = list(recipes())
+    assert sites
+    for i, site in enumerate(sites):
+        journal = JournalChannel(tmp_path / str(i))
+        for index, word in enumerate(("лес", "переход")):
+            templates = Templates(journal)
+            params = {}
+            if BindingKind.PAIR in site.bindings:
+                params["pair"] = (word, "B")
+            if BindingKind.GOVERNOR in site.bindings:
+                params["governor"] = "видит"
+            if BindingKind.PREVIOUS in site.bindings:
+                params["previous"] = "context"
+            labels = ("first", "second")
+            options = labels
+            if site.fields:
+                rows = tuple(
+                    {f: value if f == site.fields[0] else "shared" for f in site.fields}
+                    for value in labels
+                )
+                if site.compact:
+                    params["rows"] = rows
+                else:
+                    options = rows
+            focus = Focus(site.axis, **params)
+            built = Assembly.compose(focus, word, options)
+            assert tuple(b.kind for b in built.bindings) == site.bindings, site
+            question, shown = templates.build(focus, word, options)
+            assert word in question and "shared" not in repr(shown), site
+            assert len(shown) == len(labels) and all(
+                v in z for v, z in zip(labels, shown)
+            ), site
+            assert templates.reused == index, site
+            assert all(
+                value in question for b in built.bindings for value in b.values
+            ), site
+
+
+def test_unrenderable_binding_and_indistinguishable_values_do_not_reach_model():
+    from ah.incremental.probes import ask
+
+    for focus, labels in (
+        (Focus(Axis.CLAUSE, pair="ab"), ("a", "b")),
+        (Focus(Axis.SCOPE, pair=("a", "b"), governor="x"), ("a", "b")),
+        (Axis.ROLE, ("too close", "too  close")),
+        (Axis.REFERENCE, ({"id": 1}, {"id": "1"})),
+    ):
+        selector = Answers()
+        probe, answer = ask(
+            selector, "s", (0, 2), "он", focus, labels, slot="test", grounds=("test",)
+        )
+        assert (
+            not selector.calls
+            and answer == "?"
+            and "UNSUPPORTED_CONTRAST" in probe.grounds
+        )
+
+
+def test_contradictions_are_addressable_and_incomplete_search_is_not_a_proof():
+    rows = (("a", "one"), ("b", "two"))
+    no = Evidence("r1", Verdict.CONTRADICTION, "case")
+    evidence = {key: (no,) for key, _ in rows}
+    selector = Answers()
+    result = resolve(
+        "role",
+        selector,
+        "s",
+        (0, 2),
+        "он",
+        rows,
+        ("test",),
+        evidence=evidence,
+        complete=True,
+    )
+    assert result.status == "NO_ALTERNATIVE" and not selector.calls
+    assert dict(result.rejected) == evidence
+    result = resolve(
+        "role", None, "s", (0, 2), "он", rows, ("test",), evidence=evidence
+    )
+    assert result.status == "UNRESOLVED" and not result.rejected
+    assert not reduce_domain(
+        ("a",), {"a": (Evidence("r1", "unsupported", "case"),)}, complete=True
+    ).proven
+
+
+def test_occupied_direct_object_eliminates_verbal_attachment_before_question():
+    selector = Answers()
+    decision = (
+        Driver(selector, release=framed(("OBJECT", "с", "abl")))
+        .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
+        .decision
+    )
+    assert decision.admissible and not selector.calls
+    assert any(a.head == 2 and a.dependent == 4 for a in decision.reading.arcs)
+
+
+@pytest.mark.parametrize(
+    "text,dep",
+    [
+        ("Турист рассматривал горы биноклем.", 3),
+        ("Турист рассматривал горы в бинокль.", 4),
+        ("Фотограф заметил птицу в полдень.", 4),
+    ],
+)
+def test_unframed_retains_semantic_choice_and_explains_occupied_object(text, dep):
+    selector = Answers(*(["1", "?"] if dep == 4 else ["?"]))
+    d = Driver(selector).process(text, Turn("s"))[-1].decision
+    assert [p.slot for p in selector.calls] == (
+        ["attachment", "role"] if dep == 4 else ["role"]
+    )
+    options = selector.calls[-1].options
+    assert {"TOOL", "TIME", "MATERIAL"} <= set(options) and "OBJECT" not in options
+    assert (("role", dep), "OBJECT", "OCCUPIED:obj:1:2") in d.exclusions
+    assert not d.roles and not d.admissible
+
+
+def test_missing_required_object_does_not_promote_a_location():
+    selector = Answers()
+    d = Driver(selector).process("Иван положил на стол.", Turn("s"))[-1].decision
+    assert not selector.calls and not d.admissible and not d.roles
+    assert any(i.subcode == "SLOT_UNDECIDED" for i in d.issues)
+
+
+@pytest.mark.parametrize("maximum", [None, 2])
+def test_unproven_or_multiple_cardinality_preserves_the_attachment(maximum):
+    manifest = deepcopy(framed(("OBJECT", "с", "abl")).manifest)
+    frame = next(r for r in manifest["entries"] if r["kind"] == "R-V")["entries"][0]
+    bounds = frame["roles"][1]["cardinality"]
+    if maximum is None:
+        del bounds["max"]
+    else:
+        bounds["max"] = maximum
+    selector = Answers("?")
+    decision = (
+        Driver(selector, release=ResourceRelease(manifest, require_review=False))
+        .process("Я увидел туриста с биноклем.", Turn("s"))[-1]
+        .decision
+    )
+    assert not decision.admissible and not decision.roles
+    assert [p.slot for p in selector.calls] == ["attachment"]
+    assert len(selector.calls[0].options) == 2
+
+
+def test_two_open_roles_do_not_establish_a_uniqueness_constraint():
+    selector = Answers("1", "1", "1", "?")
+    Driver(selector).process("Иван писал карандашом на бумаге.", Turn("s"))
+    probes = [p for p in selector.calls if p.slot == "role"]
+    assert len(probes) == 2
+    assert probes[0].options[0] in probes[1].options

@@ -9,7 +9,7 @@ from ah.russian_grammar.short_participles import _predicative_instrumentals
 
 from .compiler import Attachment, Compiled
 from .constraints import TableFactor
-from .grammar import adjunct_role
+from .grammar import ROLES, adjunct_role
 from .rule_frontier import RulePrefix, variant
 
 
@@ -19,6 +19,7 @@ class Binding:
     sense: str
     construction: str
     name: str
+    maximum: int | None = None
 
 
 def _arguments(rules, release, supports):
@@ -57,6 +58,8 @@ def _arguments(rules, release, supports):
 
 def _bindings(choice, matches, release, supports):
     arc = choice.arc
+    if any(f.source == "predicted" for f in (arc.head_reading, arc.dependent_reading)):
+        return None
     gov, noun = variant(arc.head_reading), variant(arc.dependent_reading)
     if noun.pos not in {"NOUN", "NPRO"} or not noun.cases:
         return None
@@ -109,9 +112,12 @@ def _bindings(choice, matches, release, supports):
         roles = [r for r in frame["roles"] if r["role_id"] in names]
         if len(roles) != len(names) or any(not r.get("allowed_cases") for r in roles):
             return None
+        limits = {r["role_id"]: r.get("cardinality", {}).get("max") for r in roles}
         for name, _, _ in role_choices(token, roles, gov, "SUBJECT", group):
             if name is not None:
-                allowed.append(Binding(arc.head, frame["sense_id"], rid, name))
+                allowed.append(
+                    Binding(arc.head, frame["sense_id"], rid, name, limits[name])
+                )
     return tuple(allowed)
 
 
@@ -161,6 +167,31 @@ def with_valency(compiled, prefix, supports):
             factors.append(TableFactor((head_key, key), rows))
     if not keys:
         return compiled
+    for key in keys:
+        bound = domains[key]
+        targets = {(b.head, b.name) for b in bound if b and b.maximum == 1}
+        for variable, choices in supports.items():
+            if variable[0] != "head" or variable[1] == key[1]:
+                continue
+            owners = {
+                c: (c.arc.head, ROLES[c.arc.label])
+                for c in choices
+                if isinstance(c, Attachment) and c.arc.label in ROLES
+            }
+            if targets.intersection(owners.values()):
+                factors.append(
+                    TableFactor(
+                        (key, variable),
+                        (
+                            (b, c)
+                            for b in bound
+                            for c in choices
+                            if not b
+                            or b.maximum != 1
+                            or owners.get(c) != (b.head, b.name)
+                        ),
+                    )
+                )
     for a, b in combinations([k for k in domains if k[0] == "role"], 2):
         if a not in keys and b not in keys:
             continue
@@ -176,7 +207,10 @@ def with_valency(compiled, prefix, supports):
                     if not x
                     or not y
                     or x.head != y.head
-                    or (x.sense, x.construction) == (y.sense, y.construction)
+                    or (
+                        (x.sense, x.construction) == (y.sense, y.construction)
+                        and (x.name != y.name or x.maximum != 1 and y.maximum != 1)
+                    )
                 ),
             )
         )
@@ -201,7 +235,7 @@ def fixed_structure(prefix, reading):
     return joint if joint is not structure else None
 
 
-REPEATABLE = frozenset(
+ADVERB_ROLES = frozenset(
     {
         ActantRole.LOCATION,
         ActantRole.TIME,
@@ -219,7 +253,7 @@ def _options(reading, arc):
         return ("DEGREE" if arc.rule == "comparison_degree" else "COMPARISON",), True
     local = [a for a in reading.arcs if a.head == arc.head]
     if arc.label == "advmod":
-        options = tuple(r.value for r in ActantRole if r in REPEATABLE)
+        options = tuple(r.value for r in ActantRole if r in ADVERB_ROLES)
         if arc.head_reading.lemma == "быть" and not any(
             a.label == "nsubj" for a in local
         ):
@@ -238,8 +272,6 @@ def _options(reading, arc):
             if r != "SUBJECT" or arc.rule != "passive_oblique"
         ), False
     unavailable = {ActantRole.SUBJECT, ActantRole.SURFACE_ARG, ActantRole.AUXILLIARY}
-    if any(a.label == "obj" for a in local):
-        unavailable.add(ActantRole.OBJECT)
     options = tuple(r.value for r in ActantRole if r not in unavailable)
     if arc.rule == "measure":
         options = (*options, "FREQUENCY", "DEGREE")
@@ -252,17 +284,33 @@ def _options(reading, arc):
     return options, False
 
 
-def role_variables(prefix, reading, arguments, joint):
+def role_variables(prefix, reading, arguments, joint, content_heads=()):
     joint = joint or fixed_structure(prefix, reading) or Compiled({}, (), (), ())
     domains = dict(joint.domains)
     factors = list(joint.factors)
     closed = set()
+    occupied = {}
+    for a in reading.arcs:
+        if a.label in ROLES:
+            occupied[a.head, ROLES[a.label]] = (a.dependent, a.label)
+    for root in content_heads:
+        occupied[root, "OBJECT"] = (root, "content")
+    blocked = {}
     for arc in arguments:
         dep = arc.dependent
         key = ("slot", dep)
         options, known = _options(reading, arc)
         domains[key] = options
         role = ("role", dep)
+        for name in options:
+            if (arc.head, name) in occupied and not any(
+                b and b.name == name and b.maximum != 1 for b in domains.get(role, ())
+            ):
+                blocked[dep, name] = occupied[arc.head, name]
+        if any((dep, name) in blocked for name in options):
+            factors.append(
+                TableFactor((key,), ((r,) for r in options if (dep, r) not in blocked))
+            )
         if role in domains:
             bindings = domains[role]
             factors.append(
@@ -278,20 +326,4 @@ def role_variables(prefix, reading, arguments, joint):
             )
         if known:
             closed.add(dep)
-    for first, second in combinations(arguments, 2):
-        if first.head != second.head:
-            continue
-        a, b = ("slot", first.dependent), ("slot", second.dependent)
-        if set(domains[a]).intersection(domains[b]).difference(REPEATABLE):
-            factors.append(
-                TableFactor(
-                    (a, b),
-                    (
-                        (x, y)
-                        for x in domains[a]
-                        for y in domains[b]
-                        if x != y or x in REPEATABLE
-                    ),
-                )
-            )
-    return replace(joint, domains=domains, factors=tuple(factors)), closed
+    return replace(joint, domains=domains, factors=tuple(factors)), closed, blocked

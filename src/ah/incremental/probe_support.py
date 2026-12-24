@@ -45,11 +45,17 @@ def reduce_domain(candidates, evidence, *, complete=False):
     candidates = tuple(candidates)
     if not complete or not candidates:
         return Domain(candidates, (), False, False)
+    evidence = {k: tuple(evidence.get(k, ())) for k in candidates}
     rows = []
     for key in candidates:
         for item in evidence.get(key, ()) or (None,):
             status = (
-                item.verdict if item and item.reading and item.rule else Verdict.UNKNOWN
+                item.verdict
+                if isinstance(item, Evidence)
+                and item.reading
+                and item.rule
+                and isinstance(item.verdict, Verdict)
+                else Verdict.UNKNOWN
             )
             if status != Verdict.CONTRADICTION:
                 rows.append((key, status))

@@ -1,4 +1,4 @@
-from .grammar import QUESTIONS
+from .grammar import QUESTIONS, ROLES
 from dataclasses import asdict, dataclass
 
 from ah.formalizer.addressing import resolve_observation
@@ -18,14 +18,6 @@ from .execution import active_run
 
 from .driver import Step
 from .groups import unit_members
-
-
-ROLES = {
-    "nsubj:pass": "OBJECT",
-    "nsubj": "SUBJECT",
-    "obj": "OBJECT",
-    "iobj": "RECIPIENT",
-}
 
 
 def mention_ranges(step):

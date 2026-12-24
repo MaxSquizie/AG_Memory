@@ -13,6 +13,12 @@ CONTRAST = (ADDITIVE - {"и"}) | {"однако", "зато"}
 JOINT = ADDITIVE - CONTRAST
 LOGICAL = JOINT | ALTERNATIVE
 COORDINATORS = ADDITIVE | ALTERNATIVE | CONTRAST | {"да", "ни"}
+ROLES = {
+    "nsubj:pass": "OBJECT",
+    "nsubj": "SUBJECT",
+    "obj": "OBJECT",
+    "iobj": "RECIPIENT",
+}
 QUESTIONS = {
     "где": ActantRole.LOCATION,
     "когда": ActantRole.TIME,

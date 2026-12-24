@@ -1,9 +1,7 @@
 from dataclasses import replace
 
-from ah.model import ActantRole
-
 from .diagnostics import issue
-from .grammar import required_object
+from .grammar import ROLES, required_object
 from .groups import Region, ranges, unit_members
 from .probe_support import project
 from .probe_templates import Axis, Focus
@@ -162,15 +160,43 @@ def validate_slots(
         for a in reading.arcs
         if a.label in {"obl", "advmod"} and a.head in reading.roots
     ]
+    content_heads = {
+        z.evidence[0] for z in decision.regions if z.kind in {"CONTENT", "QUOTE"}
+    }
+    content_heads.update(z.head for z in decision.regions if z.kind == "attitude")
+    missing = {
+        root
+        for root in reading.roots
+        if root not in content_heads
+        and reading.morphology[root].pos in {"VERB", "INFN"}
+        and required_object(reading.morphology[root])
+        and not any(
+            a.head == root and ROLES.get(a.label) == "OBJECT" for a in reading.arcs
+        )
+    }
     if arguments and not issues:
-        joint, closed = role_variables(
+        joint, closed, blocked = role_variables(
             prefix if decision.complete and decision.readings == 1 else None,
             reading,
             arguments,
             joint,
+            content_heads,
         )
         supported = joint.solve(engine).supports()
         for arc in arguments:
+            if missing and any(
+                not any(
+                    other.head == root
+                    and "OBJECT" in supported.get(("slot", other.dependent), ())
+                    and (
+                        other.dependent in closed
+                        or None not in supported.get(("role", other.dependent), (None,))
+                    )
+                    for other in arguments
+                )
+                for root in missing
+            ):
+                break
             dep = arc.dependent
             key = "slot", dep
             domain = project(
@@ -181,9 +207,15 @@ def validate_slots(
                 or None not in supported.get(("role", dep), (None,)),
             )
             options = domain.candidates
-            exclusions.extend(
-                (("role", dep), name, "VALENCY") for name, _ in domain.rejected
-            )
+            for name, _ in domain.rejected:
+                if (dep, name) in blocked:
+                    owner, label = blocked[dep, name]
+                    reason = f"OCCUPIED:{label}:{arc.head}:{owner}"
+                else:
+                    reason = (
+                        "VALENCY" if ("role", dep) in joint.domains else "ROLE_CONFLICT"
+                    )
+                exclusions.append((("role", dep), name, reason))
             indices = [
                 dep,
                 *(
@@ -233,9 +265,23 @@ def validate_slots(
                 if not role:
                     break
                 joint = restrict(joint, key, (role,))
+            if role == "OBJECT":
+                missing.discard(arc.head)
             roles.append((dep, role))
             if len(roles) < len(arguments):
                 supported = joint.solve(engine).supports()
+    if not issues:
+        for root in sorted(missing):
+            issues.append(
+                issue(
+                    "SLOT_UNDECIDED",
+                    decision.source,
+                    "required_object",
+                    root,
+                    terminal=True,
+                    defer=True,
+                )
+            )
     for root in reading.roots:
         local = {a.dependent: a for a in reading.arcs if a.head == root}
         for dep, role in roles:
@@ -280,36 +326,6 @@ def validate_slots(
                         a.head_reading.lemma,
                         a.dependent_reading.lemma,
                     ),
-                )
-            )
-    content_heads = {
-        z.evidence[0] for z in decision.regions if z.kind in {"CONTENT", "QUOTE"}
-    }
-    content_heads.update(z.head for z in decision.regions if z.kind == "attitude")
-    for root in reading.roots:
-        form = reading.morphology[root]
-        if root in content_heads:
-            continue
-        if (
-            form.pos in {"VERB", "INFN"}
-            and required_object(form)
-            and not any(
-                a.head == root
-                and (
-                    a.label == "obj"
-                    or dict(roles).get(a.dependent) == ActantRole.OBJECT.value
-                )
-                for a in reading.arcs
-            )
-        ):
-            issues.append(
-                issue(
-                    "SLOT_UNDECIDED",
-                    decision.source,
-                    "required_object",
-                    root,
-                    terminal=True,
-                    defer=True,
                 )
             )
     return replace(

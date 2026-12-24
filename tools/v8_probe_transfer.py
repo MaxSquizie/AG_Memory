@@ -18,12 +18,14 @@ class Abstain:
         return "?"
 
 
-def measure(path):
+def measure(path, *, skip=0, count=100):
+    if skip < 0 or count < 1:
+        raise ValueError("Invalid sample range")
     texts = [
         line[9:]
         for line in path.read_text(encoding="utf8").splitlines()
         if line.startswith("# text = ") and 4 <= len(line[9:].split()) <= 10
-    ][:100]
+    ][skip : skip + count]
     with TemporaryDirectory() as directory:
         journal = JournalChannel(Path(directory) / "transfer")
         for start in range(0, len(texts), 20):
@@ -51,7 +53,7 @@ def measure(path):
                 else:
                     outcomes["unresolved"] += 1
             yield dict(
-                first=start + 1,
+                first=skip + start + 1,
                 new=templates.generated,
                 reused=templates.generated_reused,
                 calls=dict(selector.calls),
@@ -62,5 +64,8 @@ def measure(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("corpus", type=Path)
-    for result in measure(parser.parse_args().corpus):
+    parser.add_argument("--skip", type=int, default=0)
+    parser.add_argument("--count", type=int, default=100)
+    args = parser.parse_args()
+    for result in measure(args.corpus, skip=args.skip, count=args.count):
         print(result, flush=True)
