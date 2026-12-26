@@ -33,8 +33,8 @@
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:86` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:160` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:338` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
-| `grammar.py:103` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
+| `frontier.py:347` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `grammar.py:106` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
 | `groups.py:118` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
 | `groups.py:133` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
 | `groups.py:177` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
@@ -49,16 +49,17 @@
 | `probes.py:146` | `sites` | RELATION | TARGET ← address + GOVERNOR ← describe(tokens, heads[0]) | метки дуг из supports[head] |
 | `probes.py:168` | `sites` | STRUCTURE | TARGET ← address | связь и маркер из supports[head] |
 | `reference.py:272` | `resolve` | REFERENCE | TARGET ← f'{token.surface} [{token.start},{token.end})' | подписи ← живые референты после согласования |
-| `scopes.py:46` | `nominal_assertion` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
+| `scopes.py:54` | `nominal_assertion` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:54` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |
 | `slots.py:87` | `validate_slots` | SPELLING | TARGET ← i | предложенное исправление ← form.correction |
-| `slots.py:130` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
-| `slots.py:257` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{head.start},{head.end})' | роли ← Solution.supports()[slot] |
+| `slots.py:144` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
+| `slots.py:271` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{head.start},{head.end})' | роли ← Solution.supports()[slot] |
 | `speech.py:164` | `separate` | BOUNDARY | TARGET ← f'{tokens[i].surface} [{tokens[i].start},{tokens[i].end})' | фиксированные подписи (2) |
 | `syntax_selection.py:47` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
 | `syntax_selection.py:78` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |
 | `templates.py:77` | `resolve_senses` | PHRASE, SENSE | TARGET ← (step.tokens[members[0]].start, step.tokens[members[-1]].end) | поля meaning, mode либо подписи ← choices |
+| `voice.py:55` | `resolve_voice` | VOICE | TARGET ← min(subject, root), max(subject, root) | фиксированные подписи (2) |
 
 ## Семантические пробы
 
@@ -100,6 +101,8 @@
 Перечень строится командой `python -m tools.v8_probe_inventory` с `PYTHONPATH=src`. Проверки используют локальные ответы без модели.
 
 ## Измерения без модели
+
+В P30.1 добавлена ось VOICE. Для «Дом строится рабочими» сначала выбирается пассивное или непассивное чтение. В пассивном чтении «дом» уже занимает OBJECT. Роль «рабочими» уточняется отдельно. Выбор SUBJECT закрывает позицию исполнителя для второго независимого дополнения. Составное будущее P30.4 не требует новой оси. Замеры Russian-GSD ниже относятся к версии до этих изменений.
 
 Проверены 40 мест формирования и 6 мест передачи схемы. Для каждой из 22 семантических категорий проверены выбор обоих оставшихся вариантов, отказ, неопределённость и ответ вне набора. Проверка с подставными ответами устанавливает корректность привязки. Она не измеряет точность языковой модели.
 

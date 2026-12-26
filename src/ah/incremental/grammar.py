@@ -87,6 +87,9 @@ def controllers_for(forms, head, candidates, subjects):
 
 
 def modality(forms, head, verb, choose, embedded=False):
+    from .analytic import auxiliary
+    if auxiliary(forms[head]):
+        return None
     frame = FRAMES.get(forms[head].lemma)
     if frame and frame.scope == "phase":
         return "PHASE"

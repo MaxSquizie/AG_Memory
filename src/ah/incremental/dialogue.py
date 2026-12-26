@@ -78,10 +78,18 @@ def question(turn, tokens, reading, text):
     if len(reading.roots) != 1:
         return
     (root,) = reading.roots
-    roles = {"nsubj": ActantRole.SUBJECT, "obj": ActantRole.OBJECT}
+    roles = {"nsubj": ActantRole.SUBJECT, "obj": ActantRole.OBJECT, "nsubj:pass": ActantRole.OBJECT}
+    passive = any(a.head == root and a.label == "nsubj:pass" for a in reading.arcs)
     gaps = []
     filled = []
     for arc in reading.arcs:
+        if (passive and arc.head == root and arc.label == "obl"
+                and arc.dependent_reading.lemma == "кто" and arc.dependent_reading.case == "ablt"
+                and not any(a.head == arc.dependent and a.label == "case" for a in reading.arcs)):
+            gaps.append(ActantRole.SUBJECT)
+            continue
+        if arc.label == "aux" and arc.head == root:
+            continue
         if arc.label == "advmod" and arc.head == root:
             role = QUESTIONS.get(arc.dependent_reading.lemma)
             if role:

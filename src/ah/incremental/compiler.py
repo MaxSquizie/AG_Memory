@@ -93,6 +93,18 @@ class _Constraint:
         return any(self.allows(*row, *self.parameters) for row in product(*(domains[key] for key in self.scope)))
 
 
+def _requires_auxiliary(selected, choice, root, form):
+    return selected != form or (
+        isinstance(choice, Attachment) and choice.arc.label == "aux"
+        and choice.arc.head == root and choice.arc.head_reading == form
+    )
+
+
+def _auxiliary_leaf(choice, parent, head):
+    return (_head_index(choice) != head or not isinstance(parent, Attachment)
+            or parent.arc.label != "aux")
+
+
 def _head_index(value: Head) -> int | None:
     return value.arc.head if isinstance(value, Attachment) else None
 
@@ -102,7 +114,7 @@ def _slot(value: Head) -> tuple | None:
         return ("root",)
     if isinstance(value, Attachment):
         arc = value.arc
-        if arc.label in {"nsubj", "obj", "iobj", "case"}:
+        if arc.label in {"nsubj", "obj", "iobj", "case", "aux"}:
             return arc.head, arc.label
     return None
 
@@ -267,7 +279,9 @@ def _root_paths(morphology, incoming):
 
 
 def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
-    morphology = prefix.domains
+    from .analytic import analytic_domains
+    originals = prefix.domains
+    morphology, arcs = analytic_domains(prefix)
     count = len(morphology)
     domains = {}
     factors = []
@@ -275,11 +289,12 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
     if closed and not count:
         return Compiled({("source", 0): ()}, (), (), (Diagnostic("NO_DATA", None),))
 
-    incoming = _options(prefix.arcs, count)
+    incoming = _options(arcs, count)
     depths = _root_paths(morphology, incoming) if closed else tuple(
         tuple(range(limit + 1)) for limit in _depth_limits(incoming)
     )
     slots = defaultdict(set)
+    auxiliary_sites = {a.dependent for a in arcs if a.label == "aux"}
     for index, forms in enumerate(morphology):
         morph_key, head_key, depth_key = ("morph", index), ("head", index), ("depth", index)
         domains[morph_key] = forms
@@ -319,6 +334,10 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         factors.append(TableFactor((head_key, morph_key), rows))
         factors.append(_Constraint((head_key, depth_key), _has_depth))
         for head in sorted(heads):
+            if head in auxiliary_sites:
+                factors.append(_Constraint(
+                    (head_key, ("head", head)), _auxiliary_leaf, (head,),
+                ))
             factors.append(_Constraint(
                 (head_key, ("morph", head)),
                 _head_reading_agrees, (head,),
@@ -330,6 +349,11 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         factors.extend(_case_constraints(index, domain, closed=closed))
         factors.extend(_nominal_group_constraints(index, domain))
 
+    for root, forms in enumerate(morphology):
+        for form in forms[len(originals[root]):]:
+            factors.append(_Constraint(
+                (("morph", root), ("head", form.auxiliary)), _requires_auxiliary, (root, form),
+            ))
     if closed:
         forced_roots = [i for i in range(count) if domains["head", i] == (Anchor.ROOT,)]
         if len(forced_roots) > 1:

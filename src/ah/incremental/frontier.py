@@ -218,6 +218,15 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         alternative = alternative_question(turn, prefix, text)
         if alternative:
             return Decision(source, continuable, True, 1, (), (), query=alternative)
+        # Reuse the same agreement and patient constraints for a passive question.
+        if any(f.pos == "PRTS" for forms in prefix.domains for f in forms):
+            part = short_predicate(prefix, narrow)
+            if part:
+                reading, scope = part
+                query = question(turn, tokens, reading, text)
+                if query is not None:
+                    return Decision(source, continuable, True, 1, (), (), tuple(probes),
+                                    reading=reading, query=query, scope=scope)
     structured = None
     if terminal and boundary != "?" and not result.exists:
         from .degrees import coordinated
@@ -404,8 +413,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             }
         )
         if boundary == "?":
-            query = question(turn, tokens, reading, text)
-            if query is None:
+            from .voice import resolve_voice
+            reading = resolve_voice(reading, choose)
+            if reading is not None:
+                query = question(turn, tokens, reading, text)
+            if query is None and not issues:
                 report("SCOPE_NOT_COVERED", "query", defer=True)
     if not terminal:
         before = result.supports()

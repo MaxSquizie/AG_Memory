@@ -92,6 +92,20 @@ def validate_slots(
             grounds=("pymorphy", "closed_csp"),
         )
 
+    from .frontier import grammar_choice
+    from .voice import resolve_voice
+
+    if not issues:
+        resolved = resolve_voice(
+            reading, grammar_choice(selector, decision.source, tokens, text, probes, issues)
+        )
+        if resolved is None:
+            return replace(decision, probes=tuple(probes), issues=tuple(issues))
+        if resolved is not reading:
+            # Rebuild role constraints with the patient position occupied.
+            joint = None
+            reading = resolved
+            decision = replace(decision, reading=reading)
     regions = []
     for root in reading.roots:
         form = reading.morphology[root]
@@ -148,7 +162,7 @@ def validate_slots(
                             defer=True,
                         )
                     )
-        if form.pos == "PRTS":
+        if form.pos == "PRTS" or any(a.label == "nsubj:pass" for a in local):
             regions.append(
                 Region(
                     "passive",

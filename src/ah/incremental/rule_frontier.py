@@ -47,10 +47,15 @@ class RulePrefix(PrefixPairs):
         return self._rules
 
     def selected_rules(self, selected):
-        if all(len(domain) == 1 for domain in self.domains):
+        from .analytic import Future
+
+        if not any(isinstance(f, Future) for f in selected) and all(
+            len(domain) == 1 for domain in self.domains
+        ):
             return self.rules
         if not all(
-            form in domain for form, domain in zip(selected, self.domains, strict=True)
+            (form.infinitive if isinstance(form, Future) else form) in domain
+            for form, domain in zip(selected, self.domains, strict=True)
         ):
             return self.rules
         key = (self.versions, tuple(selected))

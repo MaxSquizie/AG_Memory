@@ -58,6 +58,18 @@ def open_expectations(prefix, engine):
             elif not left < i < right or arc.label != "nmod":
                 domains["head", i] = (Anchor.PENDING,)
         marker = candidate.marker or (arc if arc.label in {"case", "nummod"} else None)
+        from .analytic import Future
+
+        if isinstance(arc.head_reading, Future):
+            aux = arc.head_reading.auxiliary
+            matching = tuple(
+                c for c in compiled.domains["head", aux]
+                if isinstance(c, Attachment) and c.arc.label == "aux"
+                and c.arc.head == arc.head and c.arc.head_reading == arc.head_reading
+            )
+            if not matching:
+                return False
+            domains["head", aux] = matching
         if marker:
             domains["head", marker.dependent] = (Attachment(marker),)
             for i in range(marker.dependent + 1, marker.head):

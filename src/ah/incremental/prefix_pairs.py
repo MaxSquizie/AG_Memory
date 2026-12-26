@@ -115,6 +115,7 @@ class PrefixPairs:
         self._domains: list[tuple[Morph, ...]] = []
         self._versions: list[int] = []
         self._pairs: dict[tuple[int, int], tuple[Arc, ...]] = {}
+        self.analytic_pairs = {}
         self._trial = None
         self.witnesses = set()
         self.pair_checks = 0
@@ -198,6 +199,10 @@ class PrefixPairs:
         self._versions[index] += 1
         self._trial = None
         self.witnesses.clear()
+        self.analytic_pairs = {
+            k: v for k, v in self.analytic_pairs.items()
+            if index not in (k[0], k[1], k[2].auxiliary)
+        }
 
     @staticmethod
     def _check_pair(left, right, first, second):

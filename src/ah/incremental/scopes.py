@@ -38,8 +38,16 @@ def clause(prefix, indices, narrow=None, fixed=None):
     if solved.count != 1:
         return None
     reading = compiled.reading({k: next(iter(v)) for k, v in solved.supports().items()})
-    arcs = tuple(replace(a, head=indices[a.head], dependent=indices[a.dependent]) for a in reading.arcs)
-    return dict(zip(indices, reading.morphology, strict=True)), arcs, indices[reading.roots[0]]
+    from .analytic import Future
+
+    forms = tuple(
+        replace(f, auxiliary=indices[f.auxiliary]) if isinstance(f, Future) else f
+        for f in reading.morphology
+    )
+    arcs = tuple(replace(a, head=indices[a.head], dependent=indices[a.dependent],
+                         head_reading=forms[a.head], dependent_reading=forms[a.dependent])
+                 for a in reading.arcs)
+    return dict(zip(indices, forms, strict=True)), arcs, indices[reading.roots[0]]
 
 
 def nominal_assertion(choose, root):

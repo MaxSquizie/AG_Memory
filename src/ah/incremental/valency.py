@@ -127,8 +127,10 @@ def with_valency(compiled, prefix, supports):
     forms = [supports["morph", i] for i in range(len(prefix.tokens))]
     if all(len(domain) == 1 for domain in forms):
         selected = tuple(next(iter(domain)) for domain in forms)
+        from .analytic import Future
+
         if not all(
-            form in domain
+            (form.infinitive if isinstance(form, Future) else form) in domain
             for form, domain in zip(selected, prefix.domains, strict=True)
         ):
             return compiled
@@ -265,7 +267,11 @@ def _options(reading, arc):
             if known and known.value in options:
                 return (known.value,), True
         return (*options, "FREQUENCY", "DEGREE"), False
-    if arc.head_reading.pos == "PRTS" and arc.dependent_reading.case == "ablt":
+    passive = any(a.label == "nsubj:pass" for a in local)
+    bare_instrumental = arc.dependent_reading.case == "ablt" and not any(
+        a.head == arc.dependent and a.label == "case" for a in reading.arcs
+    )
+    if arc.head_reading.pos == "PRTS" and bare_instrumental:
         if arc.rule == "passive_agent":
             return ("SUBJECT",), True
         return tuple(
@@ -274,6 +280,8 @@ def _options(reading, arc):
             if r != "SUBJECT" or arc.rule != "passive_oblique"
         ), False
     unavailable = {ActantRole.SUBJECT, ActantRole.SURFACE_ARG, ActantRole.AUXILLIARY}
+    if passive and arc.head_reading.pos == "VERB" and bare_instrumental:
+        unavailable.remove(ActantRole.SUBJECT)
     options = tuple(r.value for r in ActantRole if r not in unavailable)
     if arc.rule == "measure":
         options = (*options, "FREQUENCY", "DEGREE")
@@ -328,4 +336,16 @@ def role_variables(prefix, reading, arguments, joint, content_heads=()):
             )
         if known:
             closed.add(dep)
+    # A coordinated agent is one group. Two distinct obliques cannot both
+    # occupy the single agent slot on the same predicate.
+    for a, b in combinations(arguments, 2):
+        if a.head != b.head:
+            continue
+        left, right = ("slot", a.dependent), ("slot", b.dependent)
+        if "SUBJECT" in domains[left] and "SUBJECT" in domains[right]:
+            factors.append(TableFactor(
+                (left, right),
+                ((x, y) for x in domains[left] for y in domains[right]
+                 if (x, y) != ("SUBJECT", "SUBJECT")),
+            ))
     return replace(joint, domains=domains, factors=tuple(factors)), closed, blocked

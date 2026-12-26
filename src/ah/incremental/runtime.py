@@ -205,7 +205,8 @@ class MemorySession:
                     )
                     if not d.query.alternatives:
                         result.matches = lookup(
-                            self, d.query, set(result.active), tense, references, result.candidates
+                            self, d.query, set(result.active), tense, references, result.candidates,
+                            reading=d.reading,
                         )
             if result.candidates and not result.matches and not result.proof:
                 from .event_links import propose

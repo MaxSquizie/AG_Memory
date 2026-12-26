@@ -72,8 +72,9 @@ def response_form(role, mention):
     )
 
 
-def lookup(session, question, active, tense=None, references=None, hypotheses=None):
+def lookup(session, question, active, tense=None, references=None, hypotheses=None, *, reading=None):
     query = question.query
+    passive = bool(reading and any(a.label == "nsubj:pass" for a in reading.arcs))
     ledger = session.store.ledger
     data = ledger.data
     causes = tuple(role.value for role in query.requested_roles) == ("CAUSE",)
@@ -111,6 +112,16 @@ def lookup(session, question, active, tense=None, references=None, hypotheses=No
             continue
         if tense and tense not in predicate[2]:
             continue
+        # A reflexive lemma can have both patient and non-patient readings.
+        if reading and predicate[1].endswith(("ся", "сь")):
+            offset = evidence["source"][1]
+            stored_passive = any(
+                label == "nsubj:pass"
+                and node["source_ref"] == f"tok:{evidence['tokens'][h][1]-offset}:{evidence['tokens'][h][2]-offset}"
+                for h, label, _, _ in evidence["arcs"]
+            )
+            if stored_passive != passive:
+                continue
         labels = {}
         for bid in support.get("binding_refs", ()):
             row = data["bindings"][bid]
@@ -155,7 +166,8 @@ def lookup(session, question, active, tense=None, references=None, hypotheses=No
         answer = tuple(
             (
                 role.value,
-                response_form(role.value, labels[args[role.value]]),
+                labels[args[role.value]][0] if passive and role.value == "SUBJECT"
+                else response_form(role.value, labels[args[role.value]]),
                 args[role.value],
             )
             for role in query.requested_roles

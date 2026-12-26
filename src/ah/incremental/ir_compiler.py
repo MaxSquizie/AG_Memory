@@ -65,6 +65,8 @@ class FrontierGrammar:
         def supported(a):
             if a.label in {"discourse", "vocative", "punct", "parataxis"}:
                 return a.rule == "detached" or (a.label == "punct" and a.rule == "series")
+            if a.label == "aux":
+                return a.rule == "analytic_future" and a.head in reading.roots
             if a.label in {"cop", "aux:pass"}:
                 return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
             if a.label == "case":
@@ -185,6 +187,17 @@ class FrontierGrammar:
             ):
                 raise ProtocolError("TOKEN_ALIGNMENT")
             variants = ev.variants
+            aux = next((a for a in reading.arcs if a.head == len(ids) and a.label == "aux"), None)
+            if aux:
+                from .analytic import Future, auxiliary, future_form
+                if not auxiliary(aux.dependent_reading):
+                    raise ProtocolError("INVALID_AUXILIARY")
+                if (not isinstance(form, Future) or form.infinitive not in self.step.domains[len(ids)]
+                    or form.infinitive.pos != "INFN" or form.infinitive.aspect != "impf"
+                    or reading.morphology[aux.dependent] != aux.dependent_reading
+                    or future_form(form.infinitive, aux.dependent_reading, aux.dependent) != form):
+                    raise ProtocolError("UNVERIFIED_MORPHOLOGY")
+                form = form.infinitive
             if form.source == "notation" and any(
                 z.kind == "abbreviation" and z.members[-1] == len(ids) and z.evidence == (token.surface,)
                 for z in self.step.decision.regions
@@ -262,6 +275,7 @@ class FrontierGrammar:
                     "amod",
                     "cop",
                     "aux:pass",
+                    "aux",
                     "discourse",
                     "vocative",
                     "punct",
