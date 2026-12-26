@@ -666,7 +666,8 @@ def _run_native(text,selector,release,observation,morph=None,context_reader=None
     from .telemetry import emit
     emit("stage", stage="T0_T1", source_chars=len(text))
     release.assert_integrity()
-    state=t0(text); state.source_uid=observation['observation_id']; state.interpretation_version=observation['interpretation_version']; state.observation=dict(observation)
+    state = t0(text, token_pattern=getattr(grammar, "token_pattern", None))
+    state.source_uid=observation['observation_id']; state.interpretation_version=observation['interpretation_version']; state.observation=dict(observation)
     state.resource_snapshot={'snapshot_id':release.sha256,'release_version':release.manifest['version']}
     state.context_facts=tuple(observation.get('context_facts',()))
     for diagnostic in observation.get('rx_diagnostics',()): state.diag(diagnostic,'bounded optional experience retrieval')

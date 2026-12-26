@@ -40,6 +40,7 @@ def connected_members(arcs, index):
             if a.head in members
             and (
                 a.label in {"amod", "nmod", "nummod", "flat", "compound", "conj", "cc"}
+                or a.rule == "attribute_degree"
                 or (a.label == "punct" and a.rule == "series")
                 or (a.label == "case" and a.head != index)
             )

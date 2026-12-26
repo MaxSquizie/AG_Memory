@@ -35,12 +35,12 @@
 | `frontier.py:160` | `narrow` | probes.sites | передача исходной схемы | без изменений |
 | `frontier.py:338` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
 | `grammar.py:103` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
-| `groups.py:117` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
-| `groups.py:132` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
-| `groups.py:176` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
-| `groups.py:223` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | tuple(options) |
-| `groups.py:239` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
-| `groups.py:291` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
+| `groups.py:118` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
+| `groups.py:133` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
+| `groups.py:177` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
+| `groups.py:224` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | tuple(options) |
+| `groups.py:240` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
+| `groups.py:292` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
 | `nesting.py:305` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
 | `nesting.py:338` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
 | `pragmatics.py:80` | `interpret` | SPEECH_ACT | TARGET ← (start, end) + PREVIOUS ← context | подписи ← FUNCTIONS |
@@ -49,15 +49,15 @@
 | `probes.py:146` | `sites` | RELATION | TARGET ← address + GOVERNOR ← describe(tokens, heads[0]) | метки дуг из supports[head] |
 | `probes.py:168` | `sites` | STRUCTURE | TARGET ← address | связь и маркер из supports[head] |
 | `reference.py:272` | `resolve` | REFERENCE | TARGET ← f'{token.surface} [{token.start},{token.end})' | подписи ← живые референты после согласования |
-| `scopes.py:94` | `nominal_clause` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
+| `scopes.py:46` | `nominal_assertion` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:54` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |
 | `slots.py:87` | `validate_slots` | SPELLING | TARGET ← i | предложенное исправление ← form.correction |
 | `slots.py:130` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
 | `slots.py:257` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{head.start},{head.end})' | роли ← Solution.supports()[slot] |
 | `speech.py:164` | `separate` | BOUNDARY | TARGET ← f'{tokens[i].surface} [{tokens[i].start},{tokens[i].end})' | фиксированные подписи (2) |
-| `syntax_selection.py:43` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
-| `syntax_selection.py:74` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |
+| `syntax_selection.py:47` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
+| `syntax_selection.py:78` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |
 | `templates.py:77` | `resolve_senses` | PHRASE, SENSE | TARGET ← (step.tokens[members[0]].start, step.tokens[members[-1]].end) | поля meaning, mode либо подписи ← choices |
 
 ## Семантические пробы
@@ -114,11 +114,11 @@
 | 1–20 | 4 | 0 | 4 |
 | 21–40 | 3 | 5 | 8 |
 | 41–60 | 2 | 7 | 9 |
-| 61–80 | 0 | 6 | 6 |
+| 61–80 | 1 | 6 | 7 |
 | 81–100 | 1 | 10 | 11 |
-| Итого | 10 | 28 | 38 |
+| Итого | 11 | 28 | 39 |
 
-Из 62 предложений без пробы одно получило допустимый разбор, 61 осталось без разбора. Вычислительных остановок не было.
+Из 61 предложения без пробы одно получило допустимый разбор, 60 остались без разбора. Вычислительных остановок не было.
 
 Воспроизведение из корня проекта с `PYTHONPATH=src` — `python -m tools.v8_probe_transfer /path/to/ru_gsd-ud-test.conllu`.
 
@@ -128,15 +128,20 @@
 
 | Выборка | Предложений | Новые схемы | Повторные применения | Без разбора | Лимит вычислений |
 |---|---:|---:|---:|---:|---:|
-| test, 101–190 | 90 | 11 | 28 | 51 | 0 |
-| dev, 1–170 | 170 | 15 | 53 | 102 | 0 |
+| test, 101–190 | 90 | 12 | 30 | 48 | 0 |
+| dev, 1–170 | 170 | 15 | 56 | 99 | 0 |
 
-Сохранённая схема использована в 81 случае из 107 (75,7 %). Ответ «?» оставляет вопрос открытым. Точность выбора модели не измерялась.
+Сохранённая схема использована в 86 случаях из 113 (76,1 %). Ответ «?» оставляет вопрос открытым. Точность выбора модели не измерялась.
 
-Вызов сохранился во всех 101 случаях с пробой из `2c1d016`. Ещё 6 дошли до выбора связи, из них 4 с инфинитивом и 2 с датой. Среди 153 оставшихся отказов в 40 есть слово без локального кандидата, в 32 не собрано единое дерево, в 81 дерево есть, но проверка фрагмента не дала допустимого чтения.
+Все 107 предложений с пробой из `c5f9d38` снова дошли до выбора. Добавились шесть предложений. Среди 147 отказов в 40 есть слово без локальной связи, в 32 не собрано единое дерево, в 75 дерево есть, но проверка фрагмента не дала допустимого чтения.
 
 | Пример | Проверяемый результат |
 |---|---|
+| test-s489 · Роман был принят и напечатан в рекордно короткие сроки. | Уточняется функция «был». При выборе пассива оба действия относятся к роману. |
+| dev-s495 · В 1994 году были проведены раскопки и обнаружен фундамент храма. | Первый выбор касается связи «1994» с «году». У кратких причастий разные подлежащие. При записи «году» проверяется по точному признаку второго предложного падежа (`loc2`). |
+| test-s512, dev-s439 · Округ коммуны -- Аяччо. Округ коммуны -- Тюль. | Утверждение или фрагмент. «Округ коммуны» сохраняется как группа. Для «Аяччо» запись блокирует неподтверждённая морфология сказуемого. |
+| test-s569 · Население -- 6240 человек. | Та же проба. Группа «6240 человек» сохраняется целиком. Это не проверка числового вывода. |
+| dev-s6 · Безгачиха -- деревня в Бабушкинском районе Вологодской области. | После подтверждения утверждения остаются варианты связей внутри правой группы. |
 | test-s366 · «начинают беспокоиться о состоянии здоровья» | Уточняется связь внутри группы или её привязка к действию. |
 | dev-s412 · «Карл XIV Юхан умер 8 марта 1844 года» | День, месяц и год входят в единую группу. Остаётся неоднозначность внутри имени. |
 | test-s308 · Экспедиция была очень сложной. | Подлежащее и связка согласованы. Остался выбор роли «очень» при «сложной». |

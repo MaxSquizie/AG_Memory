@@ -54,7 +54,10 @@ def allowed(requirement, flags):
 
 
 class Forest:
-    def __init__(self, tokens, previous=None, restrictions=(), form_choices=()):
+    def __init__(
+        self, tokens, previous=None, restrictions=(), form_choices=(), required_slots=0
+    ):
+        self.required_slots = required_slots
         self.tokens = tokens
         forms, by_word, links, roots, self.has_predicate, self.checks = compile_links(
             tokens, previous
@@ -109,7 +112,9 @@ class Forest:
             for link in previous.links:
                 if link.rule == "calendar_day":
                     m = previous.forms[link.head][0]
-                    if m < common and calendar_end(previous.tokens, m) != calendar_end(tokens, m):
+                    if m < common and calendar_end(previous.tokens, m) != calendar_end(
+                        tokens, m
+                    ):
                         common = m
             previous_forms = [pair for pair in previous.forms if pair[0] < common]
             if previous_forms != [pair for pair in forms if pair[0] < common]:
@@ -147,6 +152,7 @@ class Forest:
             if (
                 key[2] in roots
                 and complete(key[3])
+                and key[3] & required_slots == required_slots
                 and not key[3] & CALENDAR
                 and (
                     forms[key[2]][1].pos != "ADJF"
@@ -266,6 +272,7 @@ class Forest:
         return Forest(
             self.tokens,
             previous=self,
+            required_slots=self.required_slots,
             restrictions=(*self.restrictions, (index, edges)),
             form_choices=self.form_choices,
         )
@@ -276,6 +283,7 @@ class Forest:
         return Forest(
             self.tokens,
             previous=self,
+            required_slots=self.required_slots,
             restrictions=self.restrictions,
             form_choices=(*self.form_choices, (index, form_id)),
         )

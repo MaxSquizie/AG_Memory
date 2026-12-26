@@ -14,6 +14,7 @@ from ah.formalizer.tp_proposer import (
     validate_structure_reply,
 )
 from ah.formalizer.v7_pipeline import interpret_full
+from ah.russian_grammar.prepositions import TOKEN
 from .execution import active_run
 
 from .driver import Step
@@ -41,6 +42,8 @@ def mention_ranges(step):
 
 @dataclass(frozen=True, slots=True)
 class FrontierGrammar:
+    token_pattern = TOKEN
+
     step: Step
     relative_host: int | None = None
     senses: tuple = ()
@@ -70,6 +73,8 @@ class FrontierGrammar:
                 )
             if a.label in {"nmod", "amod", "nummod", "flat", "compound", "conj", "cc"}:
                 return a.head not in reading.roots or a.head_reading.pos == "NOUN"
+            if a.rule == "attribute_degree":
+                return a.head not in reading.roots
             if a.label in {"obl", "advmod"}:
                 return a.dependent in dict(decision.roles)
             return a.label in ROLES or a.label == "neg"
@@ -196,7 +201,8 @@ class FrontierGrammar:
                 for v in variants
                 if v.lemma == form.lemma
                 and v.pos == form.pos
-                and (not form.case or MorphProvider._CASE_MAP.get(form.case) in v.cases)
+                and (not form.case or MorphProvider._CASE_MAP.get(form.case) in v.cases
+                     or (form.case not in MorphProvider._CASE_MAP and form.case in v.features))
                 and (not form.number or v.number == form.number)
                 and (not form.gender or v.gender == form.gender)
                 and v.features.issubset(form.grammemes)
@@ -243,13 +249,14 @@ class FrontierGrammar:
         parts = []
         for root in reading.roots:
             predicate = unit("PREDICATE", root)
+            predicate_members = set(unit_members(reading, root))
             body = predicate
             for region in self.step.decision.regions:
                 if region.kind=="control" and region.head==root and region.evidence[0] is not None and not any(a.head==root and a.label=="nsubj" for a in reading.arcs):
                     edges.append(TEdge("ARGUMENT",predicate,entity(region.evidence[0]),"SUBJECT"))
             qualifiers = {r.evidence[0] for r in self.step.decision.regions if r.kind=="qualifier" and r.head==root}
             for arc in reading.arcs:
-                if arc.dependent in qualifiers:
+                if arc.dependent in qualifiers or arc.dependent in predicate_members:
                     continue
                 if arc.head != root or arc.label in {
                     "amod",
@@ -287,6 +294,7 @@ class FrontierGrammar:
             parts.append(body)
         if any(
             a.head not in reading.roots
+            and a.rule != "attribute_degree"
             and not (a.label == "punct" and a.rule == "series")
             and a.label not in {"case", "amod", "nmod", "nummod", "compound", "flat", "conj", "cc"}
             for a in reading.arcs

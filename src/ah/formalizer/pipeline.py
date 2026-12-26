@@ -94,9 +94,9 @@ from ah.formalizer.state import (
 _EDGE_PUNCT = "\u201c\u201d\u201e\u201f\"'.,!?;:()[]"
 
 
-def t0(text: str) -> FormalizationState:
+def t0(text: str, *, token_pattern=None) -> FormalizationState:
     state = FormalizationState.new(text)
-    for match in re.finditer(r"\w+(?:[-’]\w+)*|[^\w\s]", text):
+    for match in re.finditer(token_pattern or r"\w+(?:[-’]\w+)*|[^\w\s]", text):
         token = match.group()
         span = token  # preserve punctuation and source ranges
         # span = token.strip(_EDGE_PUNCT)  # terminal punctuation is not part of the word form

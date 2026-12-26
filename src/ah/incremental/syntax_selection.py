@@ -6,15 +6,19 @@ from ah.russian_grammar.predication import _copula_agrees
 from .compiler import Reading
 from .diagnostics import issue
 from .grammar import FRAMES, JOINT, LOGICAL
+from .predication import agrees
 from .prefix_pairs import Arc
 from .probe_templates import Axis, Focus, form_rows
 from .probes import ask, describe
-from .scopes import Scope
+from .scopes import Scope, nominal_assertion
 from .slots import validate_slots
+from .syntax import SLOTS, Forest
 
 
 def projected_edge(edge):
     h, label = edge
+    if label == "punct":
+        return 0, label
     return h, label if label == "calendar_day" else ALIASES.get(label, label)
 
 
@@ -131,6 +135,13 @@ def unique_reading(forest):
                 return
             label = "neg"
         rule = "joint_dependencies"
+        if (
+            label == "advmod"
+            and m.pos == "ADJF"
+            and n.pos == "ADVB"
+            and i != forest.forms[root[2]][0]
+        ):
+            rule = "attribute_degree"
         if label == "obl:agent":
             label = "obl"
             rule = "passive_agent"
@@ -172,6 +183,10 @@ ARGUMENTS = {
 MODIFIERS = {"amod", "nmod", "case", "flat", "nummod", "compound"}
 
 
+SHORT = {"ADJS", "PRTS"}
+PREDICATES = SHORT | {"VERB"}
+
+
 def projectable(forest):
     # Check a whole path without multiplying the alternatives of disjoint subtrees.
     @lru_cache(None)
@@ -190,11 +205,18 @@ def projectable(forest):
                 ):
                     continue
             elif label == "conj":
-                if not dep[3] & 16 or (predicate and child.pos != "VERB"):
+                if not dep[3] & 16 or (predicate and child.pos not in PREDICATES):
                     continue
             elif label == "cc":
                 if child.lemma not in LOGICAL:
                     continue
+            elif (
+                label == "advmod"
+                and not predicate
+                and child.pos == "ADVB"
+                and forest.forms[head[2]][1].pos == "ADJF"
+            ):
+                pass
             elif ALIASES.get(label, label) not in (
                 ARGUMENTS | {"obl:agent"} if predicate else MODIFIERS
             ):
@@ -211,11 +233,11 @@ def projectable(forest):
 def project_scope(reading):
     (root,) = reading.roots
     arcs = reading.arcs
-    pairs = [a for a in arcs if a.label == "conj" and a.head_reading.pos == "VERB"]
-    markers = [a for a in arcs if a.label == "cc" and a.head_reading.pos == "VERB"]
+    pairs = [a for a in arcs if a.label == "conj" and a.head_reading.pos in PREDICATES]
+    markers = [a for a in arcs if a.label == "cc" and a.head_reading.pos in PREDICATES]
     subjects = [a for a in arcs if a.label in {"nsubj", "nsubj:pass"}]
     if pairs or markers:
-        if len(pairs) != 1 or len(markers) != 1 or subjects:
+        if len(pairs) != 1 or len(markers) != 1:
             return
         pair, marker = pairs[0], markers[0]
         lemma = marker.dependent_reading.lemma
@@ -223,9 +245,43 @@ def project_scope(reading):
             pair.head != root
             or pair.dependent != marker.head
             or lemma not in LOGICAL
-            or pair.head_reading.pos != "VERB"
-            or pair.dependent_reading.pos != "VERB"
+            or pair.dependent_reading.pos not in PREDICATES
+            or (pair.head_reading.pos == "VERB")
+            != (pair.dependent_reading.pos == "VERB")
         ):
+            return
+        if pair.head_reading.pos in SHORT:
+            # A coordinated short predicate may share the nominative. The
+            # grammatical subject has its own semantic role at each predicate.
+            heads = (root, pair.dependent)
+            explicit = {a.head: a for a in subjects}
+            if not explicit or not set(explicit).issubset(heads):
+                return
+            for head in heads:
+                subject = explicit.get(head) or subjects[0]
+                predicate = reading.morphology[head]
+                if not agrees(subject.dependent_reading, predicate):
+                    return
+                if any(
+                    a.head == head
+                    and a.label in {"cop", "aux:pass"}
+                    and not _copula_agrees(
+                        a.dependent_reading, subject.dependent_reading
+                    )
+                    for a in arcs
+                ):
+                    return
+                if head not in explicit:
+                    arcs += (
+                        replace(
+                            subject,
+                            head=head,
+                            head_reading=predicate,
+                            label="nsubj:pass" if predicate.pos == "PRTS" else "nsubj",
+                            rule="shared_subject",
+                        ),
+                    )
+        elif subjects:
             return
         reading = replace(
             reading,
@@ -257,6 +313,8 @@ def project_scope(reading):
                 a.label == "cc" and a.head == arc.dependent for a in reading.arcs
             ):
                 return
+            continue
+        if arc.rule == "attribute_degree":
             continue
         if arc.label not in (ARGUMENTS if arc.head in reading.roots else MODIFIERS):
             return
@@ -333,6 +391,72 @@ def project_infinitive(prefix, reading, choose, regions):
     )
 
 
+def nominal_trees(forest):
+    """A dash divides two intact groups. Only the subject crosses it."""
+    markers = [
+        i for i, token in enumerate(forest.tokens) if token.surface in {"—", "–", "--"}
+    ]
+    if len(markers) != 1:
+        return
+    (mark,) = markers
+    if not 0 < mark < len(forest.tokens) - 1:
+        return
+    constraints = []
+    for dep, options in enumerate(forest.options):
+        kept = set()
+        for h, label in options:
+            head = h - 1
+            if dep == mark:
+                valid = label == "punct"
+            elif label == "root":
+                valid = dep > mark
+            elif label == "nsubj":
+                valid = dep < mark < head
+            else:
+                valid = (
+                    head != mark
+                    and (head < mark) == (dep < mark)
+                    and ALIASES.get(label, label) in MODIFIERS
+                )
+            if valid:
+                kept.add((h, label))
+        if not kept:
+            return
+        constraints.append((dep, frozenset(kept)))
+    candidate = Forest(
+        forest.tokens,
+        previous=forest,
+        restrictions=constraints,
+        form_choices=forest.form_choices,
+        required_slots=forest.required_slots | SLOTS["nsubj"],
+    )
+    if candidate.count and all(
+        candidate.forms[key[2]][1].pos == "NOUN" for key in candidate.tops
+    ):
+        return mark, candidate
+
+
+def project_nominal(reading, mark):
+    from .groups import unit_members
+
+    (root,) = reading.roots
+    subjects = [a for a in reading.arcs if a.label == "nsubj"]
+    if len(subjects) != 1 or subjects[0].head != root:
+        return
+    subject = subjects[0]
+    arcs = tuple(
+        replace(a, rule="nominal_predication") if a == subject else a
+        for a in reading.arcs
+        if a.dependent != mark
+    )
+    reading = replace(reading, arcs=arcs)
+    if unit_members(reading, subject.dependent) != tuple(range(mark)) or unit_members(
+        reading, root
+    ) != tuple(range(mark + 1, len(reading.morphology))):
+        return
+    return reading, Scope("ATOM", (mark,), (root,))
+
+
 def short_projection(forest, decision, text, selector, *, prefix=None):
     if any(
         i.code == "COMPUTATION_LIMIT" or i.subcode == "NO_ALTERNATIVE"
@@ -347,15 +471,44 @@ def short_projection(forest, decision, text, selector, *, prefix=None):
         for r in decision.regions
     ):
         return decision, forest
-    if not all(
+    mark = None
+    initial = []
+    if all(forest.forms[key[2]][1].pos == "NOUN" for key in forest.tops):
+        candidate = nominal_trees(forest)
+        if not candidate:
+            return decision, forest
+        mark, narrowed = candidate
+        if narrowed.count < forest.count:
+            from .frontier import grammar_choice
+
+            issues = []
+            select = grammar_choice(
+                selector, decision.source, forest.tokens, text, initial, issues
+            )
+            if nominal_assertion(select, len(forest.tokens) - 1) != 0:
+                if not issues:
+                    issues.append(
+                        issue(
+                            "SCOPE_NOT_COVERED",
+                            decision.source,
+                            "nominal_fragment",
+                            terminal=True,
+                            defer=True,
+                        )
+                    )
+                return replace(
+                    decision, probes=tuple(initial), issues=tuple(issues)
+                ), forest
+            initial[-1] = replace(initial[-1], reduction=(forest.count, narrowed.count))
+        forest = narrowed
+    elif not all(
         forest.forms[key[2]][1].pos in {"ADJS", "ADJF", "PRTS", "VERB"}
         and not forest.forms[key[2]][1].correction
         for key in forest.tops
-    ):
-        return decision, forest
-    if not projectable(forest):
+    ) or not projectable(forest):
         return decision, forest
     forest, probes = choose_dependencies(forest, decision.source, text, selector)
+    probes = (*initial, *probes)
     if probes and probes[-1].effect in {"invalid", "uncertain", "rejected"}:
         last = probes[-1]
         reason = {
@@ -372,7 +525,11 @@ def short_projection(forest, decision, text, selector, *, prefix=None):
         ), forest
     reading = unique_reading(forest)
     regions = []
-    if reading and prefix is not None and any(a.label == "xcomp" for a in reading.arcs):
+    if mark is not None:
+        result = project_nominal(reading, mark) if reading else None
+    elif (
+        reading and prefix is not None and any(a.label == "xcomp" for a in reading.arcs)
+    ):
         from .frontier import grammar_choice
 
         pending, issues = list(probes), []

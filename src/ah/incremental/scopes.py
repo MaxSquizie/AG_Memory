@@ -42,6 +42,11 @@ def clause(prefix, indices, narrow=None, fixed=None):
     return dict(zip(indices, reading.morphology, strict=True)), arcs, indices[reading.roots[0]]
 
 
+def nominal_assertion(choose, root):
+    return choose(0, root, "predication", Axis.PREDICATION,
+                  ("Nominal assertion", "Single noun phrase or fragment"))
+
+
 def nominal_clause(prefix, narrow, choose=None):
     domains = prefix.domains
     if len(domains) < 2:
@@ -91,7 +96,7 @@ def nominal_clause(prefix, narrow, choose=None):
         )
     if not all(chosen.values()):
         return None
-    if implicit and choose(0, root, "predication", Axis.PREDICATION, ("Nominal assertion", "Single noun phrase or fragment")) != 0:
+    if implicit and nominal_assertion(choose, root) != 0:
         return
     compiled = Compiled(chosen, tuple(factors), prefix.versions, ())
     solved = compiled.solve()
