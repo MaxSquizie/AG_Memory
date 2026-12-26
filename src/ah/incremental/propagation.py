@@ -23,10 +23,17 @@ def propagate(
         queued.remove(index)
         factor = factors[index]
         local = {variable: domains[variable] for variable in factor.scope}
-        charge("solver")
-        checks += 1
-        if not factor.supports(local):
-            return False, checks
+        entailed = getattr(factor, "entailed", None)
+        if entailed and entailed(local):
+            charge("solver")
+            checks += 1
+            continue
+        if all(len(values) == 1 for values in local.values()):
+            charge("solver")
+            checks += 1
+            if not factor.supports(local):
+                return False, checks
+            continue
 
         for variable in factor.scope:
             values = local[variable]
@@ -46,7 +53,7 @@ def propagate(
             if len(kept) != len(values):
                 domains[variable] = local[variable]
                 for neighbor in incident[variable]:
-                    if neighbor not in queued:
+                    if neighbor != index and neighbor not in queued:
                         pending.append(neighbor)
                         queued.add(neighbor)
 

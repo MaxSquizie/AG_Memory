@@ -7,7 +7,7 @@ from ah.integration.contracts import (
     SeedReason,
 )
 
-from .morphology import lexical_readings
+from .morphology import original_readings
 from .segmentation import source_tokens
 
 KIND = "INCREMENTAL_FEEDBACK_V1"
@@ -26,7 +26,7 @@ def signature(text, probe, scope, speaker):
     tokens = source_tokens(text)
     shape = []
     for token in tokens:
-        forms = lexical_readings(token)
+        forms = original_readings(token)
         shape.append(sorted((f.lemma, sorted(f.grammemes)) for f in forms if not f.correction))
     span = [
         i

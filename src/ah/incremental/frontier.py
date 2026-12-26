@@ -17,7 +17,7 @@ from .expectations import Expectation, open_expectations
 from .morphology import Morph
 from .probes import Probe, ask, best_site, restrict
 from .scopes import Scope, compose, nominal_clause, clause
-from .groups import Region, detached, project, insertion, abbreviation
+from .groups import Region, detached, discourse, project, insertion, abbreviation
 from .slots import validate_slots
 from .valency import with_valency
 from .nesting import nested
@@ -120,7 +120,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                     supports = valid
             if not selector or result.count == 1:
                 break
-            site = best_site(tokens, compiled, supports)
+            site = best_site(tokens, compiled, supports, result)
             if not site:
                 break
             _, key, token, slot, question_text, groups = site
@@ -198,6 +198,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     if boundary == "?":
         compiled = question_constraints(compiled)
     result = compiled.solve(closed_engine)
+    if terminal and result.count > 1 and prefix.expand_spelling(result.supports()):
+        continuable, waits = open_expectations(prefix, engine)
+        compiled = compile_prefix(prefix, closed=True)
+        if boundary == "?":
+            compiled = question_constraints(compiled)
+        result = compiled.solve(closed_engine)
     regions = []
     if boundary == "?" and not result.exists:
         alternative = alternative_question(turn, prefix, text)
@@ -250,12 +256,18 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             part = detached(prefix, parse, choose)
         if not part and not probes and not issues:
             part = insertion(prefix, parse, choose)
+        if not part and not probes and not issues and not regions:
+            part = discourse(prefix, parse, choose, regions)
         if part:
             forms, arcs, root = part
             structured = (
                 Reading(tuple(forms[i] for i in range(len(tokens))), arcs, (root,), ()),
                 Scope("ATOM", (), (root,)),
             )
+    if not structured and not probes and not issues and regions and all(
+        region.kind == "discourse" for region in regions
+    ):
+        return Decision(source, continuable, True, 0, (), (), regions=tuple(regions))
     if not structured and (probes or issues or regions):
         if not issues:
             report("SCOPE_NOT_COVERED", "composition", defer=True)

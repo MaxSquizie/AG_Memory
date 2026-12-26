@@ -3,7 +3,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from heapq import heapify, heappop, heappush
-from itertools import combinations, product
+from itertools import combinations
 
 from .constraints import Factor, Row, Value, Variable, factor_key
 from .propagation import propagate
@@ -81,6 +81,39 @@ class Solution:
                         reachable[child].add(tuple(env[variable] for variable in separator))
         return {variable: frozenset(values) for variable, values in supported.items()}
 
+    def value_counts(self, variables):
+        wanted = set(variables)
+        if not self.exists:
+            return {}
+        counts = {k: {v: self.count} for k, v in self._fixed.items() if k in wanted}
+        messages = {b.variable: b.message.counts for b in self._buckets}
+        contexts = defaultdict(lambda: defaultdict(int))
+        for bucket in reversed(self._buckets):
+            variable = bucket.variable
+            if bucket.separator:
+                weights = contexts.pop(variable)
+            else:
+                weights = {(): self.count // messages[variable][()]}
+            totals = defaultdict(int)
+            for key, outside in weights.items():
+                env = dict(zip(bucket.separator, key))
+                for value in bucket.rows[key]:
+                    charge("solver")
+                    env[variable] = value
+                    weight = outside
+                    children = []
+                    for child, separator in bucket.children:
+                        address = tuple(env[k] for k in separator)
+                        multiplicity = messages[child][address]
+                        weight *= multiplicity
+                        children.append((child, address, multiplicity))
+                    totals[value] += weight
+                    for child, address, multiplicity in children:
+                        contexts[child][address] += weight // multiplicity
+            if variable in wanted:
+                counts[variable] = dict(totals)
+        return counts
+
     def enumerate(self) -> Iterator[dict[Variable, Value]]:
         if not self.exists:
             return
@@ -137,36 +170,75 @@ def _build_bucket(
     fixed: dict[Variable, Value],
     metrics: SolverMetrics,
 ) -> _Bucket:
-    rows = {}
-    counts = {}
-    for key in product(*(domains[other] for other in separator)):
-        env = dict(zip(separator, key))
-        accepted = []
-        count = 0
-        for value in domains[variable]:
-            charge("solver")
-            metrics.table_rows_examined += 1
-            env[variable] = value
-            for factor in factors:
-                metrics.factor_checks += 1
-                local = {name: (env[name] if name in env else fixed[name],) for name in factor.scope}
-                if not factor.supports(local):
+    rows = defaultdict(list)
+    counts = defaultdict(int)
+    env = dict(fixed)
+    order = (variable, *separator)
+    position = {name: index for index, name in enumerate(order)}
+    checks = [[] for _ in order]
+    joins = [[] for _ in order]
+    for factor in factors:
+        checks[max(position.get(name, 0) for name in factor.scope)].append(factor)
+    for child in children:
+        joins[max(position[name] for name in child.separator)].append(child)
+    lookups = []
+    for depth, name in enumerate(order):
+        indices = []
+        for child in joins[depth]:
+            prefix = tuple(k for k in child.separator if k != name)
+            index = defaultdict(dict)
+            column = child.separator.index(name)
+            for key, count in child.message.counts.items():
+                index[key[:column] + key[column + 1:]][key[column]] = count
+            indices.append((prefix, index))
+        lookups.append(indices)
+
+    def options(depth):
+        name = order[depth]
+        matches = []
+        for prefix, index in lookups[depth]:
+            metrics.message_reads += 1
+            match = index.get(tuple(env[k] for k in prefix))
+            if not match:
+                return
+            matches.append(match)
+        for value in domains[name]:
+            weight = 1
+            for match in matches:
+                weight *= match.get(value, 0)
+                if not weight:
                     break
+            if weight:
+                yield value, weight
+
+    stack = [options(0)]
+    weights = [1] * len(order)
+    while stack:
+        depth = len(stack) - 1
+        name = order[depth]
+        try:
+            env[name], multiplier = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
+        charge("solver")
+        metrics.table_rows_examined += 1
+        weight = weights[depth] * multiplier
+        for factor in checks[depth]:
+            metrics.factor_checks += 1
+            if not factor.supports({k: (env[k],) for k in factor.scope}):
+                break
+        else:
+            if depth < len(separator):
+                weights[depth + 1] = weight
+                stack.append(options(depth + 1))
             else:
-                weight = 1
-                for child in children:
-                    metrics.message_reads += 1
-                    address = tuple(env[name] for name in child.separator)
-                    weight *= child.message.counts.get(address, 0)
-                    if weight == 0:
-                        break
-                if weight > 0:
-                    accepted.append(value)
-                    count += weight
-        if accepted:
-            rows[key] = tuple(accepted)
-            counts[key] = count
-            metrics.table_rows_stored += len(accepted)
+                key = tuple(env[k] for k in separator)
+                rows[key].append(env[variable])
+                counts[key] += weight
+                metrics.table_rows_stored += 1
+    rows = {key: tuple(values) for key, values in rows.items()}
+    counts = dict(counts)
     metrics.separator_entries += len(counts)
     addresses = tuple((child.variable, child.separator) for child in children)
     return _Bucket(variable, separator, rows, _Message(counts), addresses)
@@ -220,7 +292,8 @@ def _solve(
     active_factors = []
     for factor in factors:
         scope = tuple(variable for variable in factor.scope if variable not in fixed)
-        if scope:
+        entailed = getattr(factor, "entailed", None)
+        if scope and not (entailed and entailed(current)):
             active_factors.append((factor, scope))
 
     scopes = tuple(scope for _, scope in active_factors) if updated is not None else ()

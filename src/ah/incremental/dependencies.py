@@ -2,7 +2,7 @@ from .grammar import COORDINATORS
 from dataclasses import dataclass
 
 from ah.russian_grammar.rules import attribute_agrees
-from .morphology import lexical_readings
+from .morphology import original_readings
 from .prefix_pairs import NOMINAL, PROPER_NAME, finite, relations
 
 
@@ -213,7 +213,7 @@ def predication(tokens, h, d, a, b, coordinators, has_predicate):
         and any(
             any(
                 f.lemma == "который" and concord(a, f) or "Ques" in f.grammemes
-                for f in lexical_readings(t)
+                for f in original_readings(t)
                 if not f.correction
             )
             for t in between
@@ -282,7 +282,7 @@ def compile_links(tokens, previous=None):
     forms = []
     by_word = []
     for i, token in enumerate(tokens):
-        readings = lexical_readings(token)
+        readings = original_readings(token)
         domain = []
         for f in readings:
             if f.correction:

@@ -1,7 +1,7 @@
 from .probe_templates import Axis, Focus
 from dataclasses import dataclass
 
-from .morphology import analyzer, lexical_readings
+from .morphology import analyzer, lexical_readings, original_readings
 from .prefix_pairs import finite
 from .segmentation import source_tokens
 
@@ -22,7 +22,7 @@ class Edit:
 def alternatives(text):
     engine = analyzer()
     tokens = source_tokens(text)
-    domains = [lexical_readings(t) for t in tokens]
+    domains = [original_readings(t) for t in tokens]
     seen = set()
 
     def has_verb(start, end):
@@ -35,7 +35,7 @@ def alternatives(text):
         if not word.isalpha():
             continue
         if not engine.word_is_known(word):
-            for form in domains[i]:
+            for form in lexical_readings(token):
                 if form.correction:
                     yield Edit(token.start, token.end, form.correction, "Орфография")
             for j in range(2, len(word) - 1):
@@ -120,7 +120,7 @@ def boundary_candidates(tokens):
         delimit(stack, token.surface)
         if stack:
             return ()
-        domains.append([f for f in lexical_readings(token) if not f.correction])
+        domains.append([f for f in original_readings(token) if not f.correction])
     heads = [i for i, d in enumerate(domains) if any(finite(f) for f in d)]
     if len(heads) < 2:
         return ()

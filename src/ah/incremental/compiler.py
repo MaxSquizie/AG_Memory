@@ -76,6 +76,19 @@ class _Constraint:
     def immutable_key(self) -> tuple:
         return self.allows, self.parameters
 
+    def entailed(self, domains: Domains) -> bool:
+        choices = domains[self.scope[0]]
+        if self.allows in (_head_reading_agrees, _head_depth_agrees):
+            return all(_head_index(c) != self.parameters[0] for c in choices)
+        if self.allows is _different_slots:
+            return any(
+                all(_slot(c) != self.parameters[0] for c in domains[key])
+                for key in self.scope
+            )
+        if self.allows in (_case_has_host, _host_has_case, _modifier_matches, _member_in_group):
+            return self.parameters[0].isdisjoint(choices)
+        return False
+
     def supports(self, domains: Domains) -> bool:
         return any(self.allows(*row, *self.parameters) for row in product(*(domains[key] for key in self.scope)))
 
@@ -133,6 +146,10 @@ def _modifier_matches(case, modifier, selected):
 def _member_in_group(choice, member, governed, dependent):
     if choice not in governed:
         return True
+    return member_in_group(choice, member, dependent)
+
+
+def member_in_group(choice, member, dependent):
     arc = choice.arc
     group_end = choice.marker.dependent - 1 if choice.marker else dependent
     return (
@@ -230,6 +247,25 @@ def _nominal_group_constraints(dependent: int, choices: tuple[Head, ...]):
         )
 
 
+def _root_paths(morphology, incoming):
+    children = defaultdict(set)
+    for choices in incoming:
+        for choice in choices:
+            arc = choice.arc
+            children[arc.head, arc.head_reading].add((arc.dependent, arc.dependent_reading))
+    frontier = {(i, f) for i, forms in enumerate(morphology) for f in forms if finite(f)}
+    depths = [set() for _ in morphology]
+    for depth in range(len(morphology)):
+        if not frontier:
+            break
+        next_level = set()
+        for node in frontier:
+            depths[node[0]].add(depth)
+            next_level.update(children.get(node, ()))
+        frontier = next_level
+    return tuple(tuple(sorted(values)) for values in depths)
+
+
 def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
     morphology = prefix.domains
     count = len(morphology)
@@ -240,7 +276,9 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         return Compiled({("source", 0): ()}, (), (), (Diagnostic("NO_DATA", None),))
 
     incoming = _options(prefix.arcs, count)
-    depth_limits = _depth_limits(incoming)
+    depths = _root_paths(morphology, incoming) if closed else tuple(
+        tuple(range(limit + 1)) for limit in _depth_limits(incoming)
+    )
     slots = defaultdict(set)
     for index, forms in enumerate(morphology):
         morph_key, head_key, depth_key = ("morph", index), ("head", index), ("depth", index)
@@ -251,7 +289,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         if not closed:
             choices.append(Anchor.PENDING)
         domain = domains[head_key] = tuple(choices)
-        domains[depth_key] = tuple(range(depth_limits[index] + 1))
+        domains[depth_key] = depths[index]
 
         if not forms:
             diagnostics.append(Diagnostic("NO_DATA", index))

@@ -8,7 +8,7 @@ from ah.russian_grammar.parser import Occurrence
 from ah.russian_grammar.prepositions import GOVERNMENT
 from ah.russian_grammar.rules import attribute_agrees, prepositional_form, subject_agrees
 
-from .morphology import Morph, lexical_readings
+from .morphology import Morph, lexical_readings, original_readings
 
 
 NOMINAL = frozenset({"NOUN", "NPRO"})
@@ -115,6 +115,7 @@ class PrefixPairs:
         self._domains: list[tuple[Morph, ...]] = []
         self._versions: list[int] = []
         self._pairs: dict[tuple[int, int], tuple[Arc, ...]] = {}
+        self.witnesses = set()
         self.pair_checks = 0
         self.reading_checks = 0
 
@@ -139,7 +140,7 @@ class PrefixPairs:
             raise ValueError("Invalid source occurrence")
         if self._tokens and token.start < self._tokens[-1].end:
             raise ValueError("Source occurrences must arrive in increasing order")
-        domain = lexical_readings(token) if readings is None else tuple(dict.fromkeys(readings))
+        domain = original_readings(token) if readings is None else tuple(dict.fromkeys(readings))
         index = len(self._tokens)
         if evaluate:
             self._update(index, domain)
@@ -147,6 +148,19 @@ class PrefixPairs:
         self._domains.append(domain)
         self._versions.append(0)
         return index
+
+    def expand_spelling(self, supports=None) -> bool:
+        changed = False
+        for i, (token, domain) in enumerate(zip(self.tokens, self.domains, strict=True)):
+            if not any(f.open_nominal for f in domain) or any(f.correction for f in domain):
+                continue
+            if supports is not None and len(supports.get(("morph", i), ())) < 2:
+                continue
+            corrections = tuple(f for f in lexical_readings(token) if f.correction)
+            if corrections:
+                self.replace_readings(i, (*domain, *corrections))
+                changed = True
+        return changed
 
     def replace_readings(self, index: int, readings: Iterable[Morph]) -> None:
         if not 0 <= index < len(self._tokens):
@@ -157,6 +171,7 @@ class PrefixPairs:
         self._update(index, domain)
         self._domains[index] = domain
         self._versions[index] += 1
+        self.witnesses.clear()
 
     def _update(self, index: int, domain: tuple[Morph, ...]) -> None:
         updated = {}

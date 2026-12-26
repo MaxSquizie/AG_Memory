@@ -2,7 +2,7 @@ from .probe_templates import Axis, form_rows
 from dataclasses import dataclass
 
 from .prefix_pairs import PrefixPairs, Arc
-from .morphology import Morph
+from .morphology import Morph, discourse_form
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +136,53 @@ def detached(prefix, parse, choose):
         else:
             forms[i] = variants[0]
         arcs.append(Arc(root, i, role, forms[root], forms[i], "detached"))
+    return forms, tuple(arcs), root
+
+
+def discourse(prefix, parse, choose, regions):
+    tokens = prefix.tokens
+    candidates = {}
+    for i, (token, domain) in enumerate(zip(tokens, prefix.domains, strict=True)):
+        if i and token.surface.istitle():
+            continue
+        form = discourse_form(token, domain)
+        if form:
+            candidates[i] = form
+    if not candidates:
+        return
+    first, last = min(candidates), max(candidates)
+    if last - first + 1 != len(candidates):
+        return
+    left, right = first, last + 1
+    if left and tokens[left - 1].surface == ",":
+        left -= 1
+    if right < len(tokens) and tokens[right].surface == ",":
+        right += 1
+    kept = tuple(i for i in range(len(tokens)) if i < left or i >= right)
+    if not kept:
+        if all(f.pos == "INTJ" for f in candidates.values()):
+            regions.append(Region("discourse", tuple(candidates), first))
+        return
+    if left and right < len(tokens) and (left != first) != (right != last + 1):
+        return
+    if not any(any(f.pos == "VERB" and not f.correction for f in prefix.domains[i]) for i in kept):
+        return
+    parsed = parse(kept)
+    if not parsed:
+        return
+    forms, edges, root = parsed
+    if not any(a.head == root and a.label == "nsubj" for a in edges):
+        return
+    if choose(
+        first, last, "detached", Axis.DETACHED,
+        ("Interjection or filler", "Meaningful part of the sentence"),
+    ) != 0:
+        return
+    arcs = list(edges)
+    for i in range(left, right):
+        forms[i] = candidates.get(i, prefix.domains[i][0])
+        label = "discourse" if i in candidates else "punct"
+        arcs.append(Arc(root, i, label, forms[root], forms[i], "detached"))
     return forms, tuple(arcs), root
 
 

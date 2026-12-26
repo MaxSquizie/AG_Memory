@@ -208,16 +208,20 @@ class Driver:
                     selector = Assisted(
                         selector, self.memory, turn, self.memory.outcomes[address]
                     )
-            decision = evaluate(
-                prefix,
-                opened,
-                closed,
-                turn,
-                text,
-                questions.values(),
-                selector,
-                boundary=boundary,
-            )
+            def evaluate_current():
+                return evaluate(
+                    prefix, opened, closed, turn, text, questions.values(),
+                    selector, boundary=boundary,
+                )
+
+            decision = evaluate_current()
+            if (
+                boundary and not decision.complete and not decision.probes
+                and decision.issues
+                and all(i.code in {"NO_GLOBAL_PARSE", "UNRESOLVED"} for i in decision.issues)
+                and prefix.expand_spelling()
+            ):
+                decision = evaluate_current()
             if (
                 boundary
                 and boundary != "?"
@@ -366,7 +370,7 @@ class Driver:
                     run.record_tokens(tokens[:count], base)
             if speech_pending:
                 from .prefix_pairs import finite
-                from .morphology import lexical_readings
+                from .morphology import original_readings
 
                 ready = tokens[:count]
                 if final or any(t.surface in {".", "?", "!", ":", ";"} for t in ready):
@@ -384,7 +388,7 @@ class Driver:
                         (
                             i + 1
                             for i, t in enumerate(ready)
-                            if any(finite(f) for f in lexical_readings(t))
+                            if any(finite(f) for f in original_readings(t))
                         ),
                         count,
                     )

@@ -170,7 +170,7 @@ def sites(tokens, supports):
                 )
 
 
-def best_site(tokens, compiled, supports):
+def best_site(tokens, compiled, supports, solution=None):
     candidates = list(sites(tokens, supports))
     if not candidates:
         return None
@@ -179,7 +179,12 @@ def best_site(tokens, compiled, supports):
     if len(tied) == 1:
         return tied[0]
 
+    if solution is None:
+        solution = compiled.solve()
+    counts = solution.value_counts(site[1] for site in tied)
+
     def worst(site):
-        return max(restrict(compiled, site[1], values).solve().count for values in site[-1].values())
+        weights = counts[site[1]]
+        return max(sum(weights[v] for v in group) for group in site[-1].values())
 
     return min(tied, key=worst)

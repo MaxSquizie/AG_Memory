@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from .compiler import Anchor, Attachment
+from .compiler import Anchor, Attachment, member_in_group
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +47,8 @@ def open_expectations(prefix, engine):
     compiled = compile_prefix(prefix)
 
     def witness(candidate):
+        if candidate in prefix.witnesses:
+            return True
         arc = candidate.arc
         left, right = sorted((arc.head, arc.dependent))
         domains = dict(compiled.domains)
@@ -70,6 +72,30 @@ def open_expectations(prefix, engine):
                 if not options or i == arc.head:
                     return False
                 domains["head", i] = options
+        if arc.label == "nmod":
+            end = marker.dependent if marker else arc.dependent
+            for i in range(arc.head + 1, end):
+                options = tuple(
+                    c for c in domains["head", i]
+                    if member_in_group(candidate, c, arc.dependent)
+                )
+                if not options:
+                    return False
+                domains["head", i] = options
+        for i, form in ((arc.head, arc.head_reading), (arc.dependent, arc.dependent_reading)):
+            if form not in domains["morph", i]:
+                return False
+            domains["morph", i] = (form,)
+        involved = {
+            c.arc.head
+            for key, choices in domains.items() if key[0] == "head"
+            for c in choices if isinstance(c, Attachment)
+        }
+        for i in range(len(prefix.domains)):
+            if domains["head", i] == (Anchor.PENDING,):
+                if i not in involved:
+                    domains["morph", i] = domains["morph", i][:1]
+                domains["depth", i] = (0,)
         result = engine.solve(domains, compiled.factors)
         for field in fields(metrics):
             a, b = getattr(metrics, field.name), getattr(result.metrics, field.name)
@@ -95,6 +121,7 @@ def open_expectations(prefix, engine):
         if len(values) == 1:
             for candidate in complex_choices:
                 if witness(candidate):
+                    prefix.witnesses.add(candidate)
                     values.add(candidate)
                     break
         supports["head", i] = values
