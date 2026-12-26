@@ -1,5 +1,6 @@
 import re
 from dataclasses import asdict, dataclass, replace
+from itertools import chain
 
 from ah.russian_grammar.parser import Occurrence
 from .segmentation import internal_period, source_tokens, syntax_tokens
@@ -12,6 +13,7 @@ from .incremental_solver import IncrementalSolver
 from .prefix_pairs import PrefixPairs
 from .separators import SolverMetrics
 from .syntax import Forest
+from .reconsider import Review, changed_support, reconsider
 from .costs import Costs, Exhausted
 from .syntax_selection import short_projection
 
@@ -34,6 +36,7 @@ class Step:
     syntax_tokens: tuple = ()
     syntax: Forest | None = None
     rule_matches: tuple = ()
+    review: Review | None = None
 
 
 class Driver:
@@ -215,11 +218,28 @@ class Driver:
                 )
 
             decision = evaluate_current()
+            previous_chart = forest
+            view = syntax_tokens(prefix.tokens)
+            if forest is None or view != forest.tokens:
+                forest = Forest(view, forest)
+            review = changed_support(previous_chart, forest) if not boundary else None
+            if (len(view) > 1 and view == prefix.tokens and not decision.probes
+                    and not decision.complete and not forest.count and boundary != "?"):
+                if boundary and steps and not self.memory:
+                    review = steps[-1].review
+                else:
+                    history = (s for _, _, group in self.history.values() for s in group
+                               if s.boundary and s.decision.source[0] != turn.source)
+                    review = reconsider(
+                        prefix, forest, turn, chain(history, steps) if not self.memory else (),
+                        self.memory.current if self.memory and boundary and not replayed else None,
+                        address, text, spelling=not self.memory or bool(boundary),
+                    )
             if (
                 boundary and not decision.complete and not decision.probes
                 and decision.issues
                 and all(i.code in {"NO_GLOBAL_PARSE", "UNRESOLVED"} for i in decision.issues)
-                and prefix.expand_spelling()
+                and prefix.expand_spelling(review=review)
             ):
                 decision = evaluate_current()
             if (
@@ -255,9 +275,6 @@ class Driver:
                     (*previous, *steps),
                     playback if replayed else self.selector,
                 )
-            view = syntax_tokens(prefix.tokens)
-            if forest is None or view != forest.tokens:
-                forest = Forest(view, forest)
             if boundary and boundary != "?" and view == prefix.tokens:
                 decision, forest = short_projection(
                     forest, decision, text, playback if replayed else self.selector, prefix=prefix
@@ -289,6 +306,7 @@ class Driver:
                     view,
                     forest,
                     rules.matches if rules else (),
+                    review,
                 )
             )
             if boundary:

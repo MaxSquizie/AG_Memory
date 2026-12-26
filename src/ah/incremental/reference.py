@@ -142,8 +142,21 @@ class WorkingSet:
         result, receipts = self.recall(
             step.decision.source, step.discourse_scope, text, step.tokens[index]
         )
+        return self._choices(result, step.discourse_scope, step.tokens[index].surface, form, index), receipts
+
+    def matches_open(self, source, scope, text, token, forms):
+        # Only consult rows already activated for this fragment. Never ignite
+        # more memory or resolve a reference while testing a syntax branch.
+        address = f"tok:{token.start - source[1]}:{token.end - source[1]}"
+        key = digest([source, scope, text, address, self.reader.run_id])
+        if key not in self.cache:
+            return False
+        result, _ = self.cache[key]
+        return any(self._choices(result, scope, token.surface, form, -1, allow_open=True)
+                   for form in forms)
+
+    def _choices(self, result, scope, name, form, index, *, allow_open=False):
         choices = []
-        name = step.tokens[index].surface
         evidence_by_source = {}
         for row in result["rows"]:
             if tuple(row["source_tag"])==getattr(self,"excluded_tag",None):continue
@@ -156,7 +169,7 @@ class WorkingSet:
                 continue
             if kind == "GROUP" and form.number != "plur":
                 continue
-            if row.get("referential_placeholder"):
+            if row.get("referential_placeholder") and not allow_open:
                 continue
             if self.sources and tuple(row["source_tag"]) not in self.sources:
                 continue
@@ -164,11 +177,11 @@ class WorkingSet:
             ledger = self.reader.store.ledger
             if not supports or any(
                 ledger.data["supports"][s].get("discourse_scope", "default")
-                != step.discourse_scope
+                != scope
                 for s in supports
             ):
                 continue
-            if form.pos == "NOUN":
+            if form.pos == "NOUN" and not row.get("referential_placeholder"):
                 if self.snapshots is None:
                     from ah.formalizer.run_binding import InterpretationRunBinding
 
@@ -216,7 +229,7 @@ class WorkingSet:
                     address,
                 )
             )
-        return tuple(choices), receipts
+        return tuple(choices)
 
     def resolve(self, step, text, index, selector):
         choices, receipts = self.candidates(step, text, index)

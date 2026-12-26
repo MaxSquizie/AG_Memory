@@ -499,3 +499,14 @@ def test_stopped_fragment_cannot_write_or_stop_next_fragment(session):
     first, second = [s for s in steps if s.boundary]
     assert not driver.memory.outcomes[first.decision.source].report
     assert driver.memory.outcomes[second.decision.source].report.applied
+
+
+def test_reconsider_uses_activated_references_without_binding(session):
+    reopen, actors = session
+    driver = reopen()
+    first = driver.process("Иван спит.", Turn("prior", *actors))[-1]
+    assert first.decision.admissible
+    step = driver.process("Вчера он.", Turn("next", *actors))[-1]
+    assert step.review.context and not step.review.visited
+    assert not step.decision.admissible
+    assert not driver.memory.outcomes[step.decision.source].report

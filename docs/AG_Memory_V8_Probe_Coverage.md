@@ -48,7 +48,7 @@
 | `probes.py:135` | `sites` | ATTACHMENT | TARGET ← address | головы из supports[head] |
 | `probes.py:146` | `sites` | RELATION | TARGET ← address + GOVERNOR ← describe(tokens, heads[0]) | метки дуг из supports[head] |
 | `probes.py:168` | `sites` | STRUCTURE | TARGET ← address | связь и маркер из supports[head] |
-| `reference.py:236` | `resolve` | REFERENCE | TARGET ← f'{token.surface} [{token.start},{token.end})' | подписи ← живые референты после согласования |
+| `reference.py:249` | `resolve` | REFERENCE | TARGET ← f'{token.surface} [{token.start},{token.end})' | подписи ← живые референты после согласования |
 | `scopes.py:94` | `nominal_clause` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:54` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |

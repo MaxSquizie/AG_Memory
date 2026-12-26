@@ -149,8 +149,25 @@ class PrefixPairs:
         self._versions.append(0)
         return index
 
-    def expand_spelling(self, supports=None) -> bool:
+    def branch(self, index, domain):
+        trial = PrefixPairs()
+        trial._tokens = self._tokens.copy()
+        trial._domains = self._domains.copy()
+        trial._versions = self._versions.copy()
+        trial._pairs = self._pairs.copy()
+        trial.replace_readings(index, domain)
+        return trial
+
+    def expand_spelling(self, supports=None, *, review=None) -> bool:
         changed = False
+        # A possible reference postpones the local retry. It cannot repair
+        # a syntactically impossible clause or suppress normal end recovery.
+        if review and review.alternatives and sum(
+            any(f.open_nominal for f in domain) for domain in self._domains
+        ) == 1:
+            for index, alternatives in review.alternatives:
+                self.replace_readings(index, (*self._domains[index], *alternatives))
+            return True
         for i, (token, domain) in enumerate(zip(self.tokens, self.domains, strict=True)):
             if not any(f.open_nominal for f in domain) or any(f.correction for f in domain):
                 continue
