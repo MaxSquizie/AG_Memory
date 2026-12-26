@@ -115,6 +115,7 @@ class PrefixPairs:
         self._domains: list[tuple[Morph, ...]] = []
         self._versions: list[int] = []
         self._pairs: dict[tuple[int, int], tuple[Arc, ...]] = {}
+        self._trial = None
         self.witnesses = set()
         self.pair_checks = 0
         self.reading_checks = 0
@@ -149,22 +150,29 @@ class PrefixPairs:
         self._versions.append(0)
         return index
 
-    def branch(self, index, domain):
-        trial = PrefixPairs()
-        trial._tokens = self._tokens.copy()
-        trial._domains = self._domains.copy()
-        trial._versions = self._versions.copy()
-        trial._pairs = self._pairs.copy()
-        trial.replace_readings(index, domain)
+    def branch_with_edits(self, edits):
+        trial = self._trial
+        if trial is None:
+            trial = PrefixPairs()
+        for index in range(len(trial._tokens), len(self._tokens)):
+            forms = (*self._domains[index], *edits.get(index, ()))
+            # Reuse the original pairs except where a domain has grown.
+            trial.append(self._tokens[index], forms, evaluate=False)
+            for other in range(index):
+                if index not in edits and other not in edits:
+                    trial._pairs[other, index] = self._pairs[other, index]
+                else:
+                    trial._pairs[other, index] = trial._check_pair(
+                        other, index, trial._domains[other], forms
+                    )
+        self._trial = trial
         return trial
 
     def expand_spelling(self, supports=None, *, review=None) -> bool:
         changed = False
         # A possible reference postpones the local retry. It cannot repair
         # a syntactically impossible clause or suppress normal end recovery.
-        if review and review.alternatives and sum(
-            any(f.open_nominal for f in domain) for domain in self._domains
-        ) == 1:
+        if review and review.alternatives:
             for index, alternatives in review.alternatives:
                 self.replace_readings(index, (*self._domains[index], *alternatives))
             return True
@@ -188,7 +196,15 @@ class PrefixPairs:
         self._update(index, domain)
         self._domains[index] = domain
         self._versions[index] += 1
+        self._trial = None
         self.witnesses.clear()
+
+    @staticmethod
+    def _check_pair(left, right, first, second):
+        from .costs import charge
+        charge("structure")
+        charge("features", 2 * len(first) * len(second))
+        return evaluate_pair(left, right, first, second)
 
     def _update(self, index: int, domain: tuple[Morph, ...]) -> None:
         updated = {}
@@ -199,10 +215,7 @@ class PrefixPairs:
             left, right, first, second = (
                 (other, index, existing, domain) if other < index else (index, other, domain, existing)
             )
-            from .costs import charge
-            charge("structure")
-            charge("features", 2 * len(first) * len(second))
-            updated[left, right] = evaluate_pair(left, right, first, second)
+            updated[left, right] = self._check_pair(left, right, first, second)
             checks += 2 * len(first) * len(second)
         self._pairs.update(updated)
         self.pair_checks += len(updated)

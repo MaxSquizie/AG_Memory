@@ -211,17 +211,25 @@ class Driver:
                     selector = Assisted(
                         selector, self.memory, turn, self.memory.outcomes[address]
                     )
+            def project_calendar(partial):
+                nonlocal forest
+                projected, forest = short_projection(forest, partial, text, selector, prefix=prefix)
+                return projected
+
             def evaluate_current():
                 return evaluate(
                     prefix, opened, closed, turn, text, questions.values(),
-                    selector, boundary=boundary,
+                    selector, boundary=boundary, project_calendar=project_calendar if has_date else None,
                 )
 
-            decision = evaluate_current()
             previous_chart = forest
             view = syntax_tokens(prefix.tokens)
             if forest is None or view != forest.tokens:
                 forest = Forest(view, forest)
+            has_date = boundary and view == prefix.tokens and any(
+                label == "calendar_day" for edges in forest.options for _, label in edges
+            )
+            decision = evaluate_current()
             review = changed_support(previous_chart, forest) if not boundary else None
             if (len(view) > 1 and view == prefix.tokens and not decision.probes
                     and not decision.complete and not forest.count and boundary != "?"):
@@ -232,8 +240,9 @@ class Driver:
                                if s.boundary and s.decision.source[0] != turn.source)
                     review = reconsider(
                         prefix, forest, turn, chain(history, steps) if not self.memory else (),
-                        self.memory.current if self.memory and boundary and not replayed else None,
-                        address, text, spelling=not self.memory or bool(boundary),
+                        (self.memory.current if boundary else self.memory.open_references)
+                        if self.memory and not replayed else None,
+                        address, text,
                     )
             if (
                 boundary and not decision.complete and not decision.probes

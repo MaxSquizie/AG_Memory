@@ -3,7 +3,7 @@ from functools import lru_cache
 
 from ah.russian_grammar.predication import _copula_agrees
 
-from .dependencies import compile_links
+from .dependencies import calendar_end, compile_links, valid_calendar
 
 SLOTS = {
     "nsubj": 1,
@@ -15,6 +15,8 @@ SLOTS = {
     "cop": 32,
     "aux:pass": 32,
     "mark": 64,
+    "calendar_day": 4096,
+    "calendar_year": 8192,
 }
 DATE = 128
 ARGUMENT = 256
@@ -22,7 +24,8 @@ SERIES = 512
 NEGATED = 1024
 NEEDS_NEGATION = 2048
 # Above the slot flags, remember the first half of a subject–copula pair.
-PAIR_SHIFT = NEEDS_NEGATION.bit_length()
+CALENDAR = SLOTS["calendar_day"] | SLOTS["calendar_year"]
+PAIR_SHIFT = CALENDAR.bit_length()
 SLOT_MASK = (1 << PAIR_SHIFT) - 1
 
 
@@ -102,6 +105,12 @@ class Forest:
                 if a != b:
                     break
                 common += 1
+            # Appending a year or its unit can extend a previously closed date.
+            for link in previous.links:
+                if link.rule == "calendar_day":
+                    m = previous.forms[link.head][0]
+                    if m < common and calendar_end(previous.tokens, m) != calendar_end(tokens, m):
+                        common = m
             previous_forms = [pair for pair in previous.forms if pair[0] < common]
             if previous_forms != [pair for pair in forms if pair[0] < common]:
                 common = 0
@@ -138,6 +147,7 @@ class Forest:
             if (
                 key[2] in roots
                 and complete(key[3])
+                and not key[3] & CALENDAR
                 and (
                     forms[key[2]][1].pos != "ADJF"
                     or not self.has_predicate
@@ -188,6 +198,15 @@ class Forest:
                 and dep[3] & (1 | 32)
                 and link.label != "conj"
             ):
+                continue
+            if link.requires == "calendar":
+                if dep[1] - dep[0] == 4 and not dep[3] & SLOTS["calendar_year"]:
+                    continue
+                if not dep[3] & SLOTS["calendar_day"] or not valid_calendar(
+                    self.tokens, dep[0], dep[1], self.forms[dep[2]][0]
+                ):
+                    continue
+            elif dep[3] & CALENDAR:
                 continue
             if link.requires == "hyphen" and (
                 dep[0] != self.forms[dep[2]][0] - 1 or dep[3] & 4

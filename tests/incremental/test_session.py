@@ -510,3 +510,21 @@ def test_reconsider_uses_activated_references_without_binding(session):
     assert step.review.context and not step.review.visited
     assert not step.decision.admissible
     assert not driver.memory.outcomes[step.decision.source].report
+
+
+def test_reconsider_before_boundary_reads_active_entities_without_ignition(session):
+    reopen, actors = session
+    driver = reopen()
+    first = driver.process("Иван спит.", Turn("earlier", *actors))[-1]
+    memory = driver.memory
+    uid = memory.outcomes[first.decision.source].report.node_refs[0]
+    entity = memory.store.ledger.data["nodes"][uid]["actants"]["SUBJECT"]
+    memory.ignition.seed(memory.store._core.ref(entity), .8)
+    memory.ignition.tick(include_pacemaker=False)
+    assert entity in {r.uid for r in memory.ignition.workspace_refs()}
+    stream = InputStream(driver, Turn("current", *actors))
+    stream.feed("Вчера он ")
+    steps = stream.finish()
+    assert steps[-2].review.context
+    assert not steps[-2].review.visited
+    assert not steps[-2].decision.admissible

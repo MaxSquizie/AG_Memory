@@ -8,7 +8,7 @@ from ah.formalizer.pipeline import t0, t1
 from ah.integration.contracts import ActivationSeedRequest, SeedReason
 
 from .ir_compiler import commit_answer, commit_ellipsis, commit_frontier
-from .reference import WorkingSet, reference_sites
+from .reference import ActiveReferences, WorkingSet, reference_sites
 
 
 @dataclass
@@ -46,6 +46,7 @@ class MemorySession:
         from .conversation import Conversation
 
         self.conversation = Conversation(self)
+        self.open_references = ActiveReferences(store, binding, self.release, ignition)
         self.outcomes = {}
         self.current = None
 

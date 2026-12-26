@@ -74,7 +74,39 @@ def excluded(compiled, before, supported, indices, valency=()):
                 yield ((kind, indices[i] if indices is not None else i), value, reason)
 
 
-def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, boundary=None):
+def grammar_choice(selector, source, tokens, text, probes, issues):
+    def report(reason, *grounds, index):
+        address = (source[0], tokens[index].start, tokens[index].end)
+        issues.append(issue(reason, address, *grounds, terminal=True))
+
+    def choose(left, right, slot, question, options):
+        if not selector or issues:
+            report("AMBIGUOUS", slot, index=left)
+            return
+        probe, answer = ask(
+            selector,
+            source[0],
+            (tokens[left].start, tokens[right].end),
+            text[source[1] : source[2]],
+            question,
+            options,
+            slot=slot,
+            offset=source[1],
+            grounds=("grammar", slot),
+        )
+        probes.append(probe)
+        if answer in (None, "0", "?"):
+            report(
+                {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer],
+                probe,
+                index=left,
+            )
+            return
+        return int(answer) - 1
+    return choose
+
+
+def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, boundary=None, project_calendar=None):
     tokens = prefix.tokens
     source = turn.source, tokens[0].start, tokens[-1].end
     continuable, waits = open_expectations(prefix, engine)
@@ -157,30 +189,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         exclusions.extend(excluded(compiled, before, result.supports(), indices, valency))
         return result
 
-    def choose(left, right, slot, question, options):
-        if not selector or issues:
-            report("AMBIGUOUS", slot, index=left)
-            return
-        probe, answer = ask(
-            selector,
-            turn.source,
-            (tokens[left].start, tokens[right].end),
-            text[source[1] : source[2]],
-            question,
-            options,
-            slot=slot,
-            offset=source[1],
-            grounds=("grammar", slot),
-        )
-        probes.append(probe)
-        if answer in (None, "0", "?"):
-            report(
-                {None: "PROBE_NO_ANSWER", "0": "NO_ALTERNATIVE", "?": "AMBIGUOUS"}[answer],
-                probe,
-                index=left,
-            )
-            return
-        return int(answer) - 1
+    choose = grammar_choice(selector, source, tokens, text, probes, issues)
 
     def parse(indices):
         local = project(prefix, indices)
@@ -359,6 +368,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 )
         if not issues:
             report("NO_PARSE_VERIFIED" if terminal else "PENDING_CONTROL", "closed")
+    # A numeral governing a genitive may also be the day of a month.
+    # Resolve this structural distinction before requesting the role of a count.
+    if project_calendar and boundary != "?" and result.exists and not issues and not probes:
+        projected = project_calendar(Decision(source, continuable, False, result.count, waits, ()))
+        if projected.complete or projected.probes or projected.issues:
+            return projected
     if terminal:
         result = narrow(
             tokens,

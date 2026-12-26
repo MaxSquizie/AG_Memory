@@ -98,8 +98,6 @@ def reconsider(
     working_set=None,
     source=None,
     text=None,
-    *,
-    spelling=True,
 ):
     target = len(prefix.tokens) - 1
     domains = prefix.domains
@@ -120,11 +118,10 @@ def reconsider(
         if match:
             return Review(target, context=True)
 
-    # The chart already tried all original forms. Reopen each earlier position
-    # independently, so mutually exclusive revisions never multiply each other.
+    # Keep the original readings in the trial so that an edit is never mandatory.
     links = ()
     visited = []
-    alternatives = []
+    edits = {}
     # Each state can be reached from several longer spans.
     seen = set()
     for index in range(target - 1, -1, -1):
@@ -136,19 +133,25 @@ def reconsider(
             links = tuple(
                 sorted(set(links).union(retry_links(chart, index, target + 1, seen)))
             )
-        if not spelling:
-            continue
+    for index in (*visited, target):
         domain = domains[index]
         if not any(f.open_nominal for f in domain) or any(f.correction for f in domain):
             continue
-        proposals = tuple(
-            f for f in lexical_readings(prefix.tokens[index]) if f.correction
-        )
-        if not proposals:
-            continue
-        branch = prefix.branch(index, proposals)
+        proposals = tuple(f for f in lexical_readings(prefix.tokens[index]) if f.correction)
+        if proposals:
+            edits[index] = proposals
+
+    alternatives = []
+    if edits:
+        # One variable per occurrence. The solution stores compatible states
+        # across separators, never a list of spelling combinations.
+        branch = prefix.branch_with_edits(edits)
         result = compile_prefix(branch, closed=True).solve()
         if result.exists:
-            support = result.supports()["morph", index]
-            alternatives.append((index, tuple(f for f in proposals if f in support)))
+            supports = result.supports()
+            for index, proposals in edits.items():
+                allowed = supports["morph", index]
+                valid = tuple(f for f in proposals if f in allowed)
+                if valid:
+                    alternatives.append((index, valid))
     return Review(target, tuple(visited), tuple(alternatives), links=links)

@@ -249,6 +249,8 @@ ADVERB_ROLES = frozenset(
 
 
 def _options(reading, arc):
+    if arc.rule == "obl:calendar":
+        return ("TIME",), True
     if arc.rule in {"comparison_standard", "comparison_degree"}:
         return ("DEGREE" if arc.rule == "comparison_degree" else "COMPARISON",), True
     local = [a for a in reading.arcs if a.head == arc.head]

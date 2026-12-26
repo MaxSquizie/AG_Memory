@@ -84,3 +84,44 @@ def test_known_form_is_reopened_before_any_spelling_probe():
     assert preposition.domains[2] == noun.domains[2]
     assert not any(s.decision.probes for s in (first, verb, preposition, noun))
     assert terminal.decision.reading.morphology[0].pos == "NOUN"
+
+
+def test_joint_repair_retains_only_supported_candidates_and_rechecks():
+    class Select:
+        def select_probe(self, text, probe):
+            assert probe.slot == "spelling"
+            return str(
+                next(
+                    i
+                    for i, value in enumerate(probe.options, 1)
+                    if value.startswith(("читает", "красную"))
+                )
+            )
+
+    text = "Он чтает краснуу книгу."
+    steps = Driver(Select()).process(text, Turn("joint"))
+    before, noun, final = steps[-3:]
+    assert len(before.review.alternatives) == 2
+    assert {
+        i: {v.correction for v in forms} for i, forms in noun.review.alternatives
+    } == {1: {"чает", "читает"}, 2: {"красную"}}
+    assert all(not s.decision.probes for s in steps[:-1])
+    assert final.decision.admissible
+    assert [f.correction for f in final.decision.reading.morphology] == [
+        None,
+        "читает",
+        "красную",
+        None,
+    ]
+    assert not run(text)[-1].decision.admissible
+
+
+def test_prefix_extension_does_not_rebuild_previous_edit_pairs():
+    driver = Driver(
+        Abstain(),
+        costs=Costs(dict.fromkeys(("features", "solver", "structure"), 30000)),
+    )
+    text = "Лучшая нападающая: Манон Флир (``Скаволини&#39;&#39;)"
+    steps = driver.process(text, Turn("names"))
+    assert not driver.costs.stops
+    assert not steps[-1].decision.admissible

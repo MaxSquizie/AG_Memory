@@ -93,9 +93,9 @@ def predicate_group(prefix, ids, narrow):
     )
 
 
-def controlled(prefix, ids, choose, regions):
+def controlled(prefix, ids, choose, regions, *, selected=None):
     tokens = prefix.tokens
-    domains = prefix.domains
+    domains = prefix.domains if selected is None else tuple((form,) for form in selected)
     heads = [i for i in ids if any(finite(f) and not f.correction for f in domains[i])]
     verbs = [
         i for i in ids if any(f.pos == "INFN" and not f.correction for f in domains[i])

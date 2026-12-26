@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from ah.russian_grammar.rules import attribute_agrees
 from ah.russian_grammar.predication import INSTRUMENTAL_COPULAS
+from ah.temporal.normalizer import _RU_MONTHS, TemporalNormalizer
 from .morphology import original_readings
 from .prefix_pairs import NOMINAL, PROPER_NAME, finite, relations
 
@@ -32,9 +33,47 @@ def matching(a, b):
     )
 
 
+def calendar_month(form):
+    return (form.pos == "NOUN" and form.case == "gent" and form.number == "sing"
+            and form.lemma in _RU_MONTHS and not form.grammemes & PROPER_NAME)
+
+
+def calendar_end(tokens, month_index):
+    end = month_index + 1
+    if end < len(tokens) and len(tokens[end].surface) == 4 and tokens[end].surface.isdecimal():
+        end += 1
+        if end < len(tokens) and TemporalNormalizer._DAY_MONTH_YEAR.fullmatch(
+            " ".join(t.surface for t in tokens[month_index-1:end+1])
+        ):
+            end += 1
+    return end
+
+
+def valid_calendar(tokens, start, end, month_index):
+    if month_index != start + 1 or end - start not in {2, 3, 4}:
+        return False
+    if calendar_end(tokens, month_index) != end:
+        return False
+    text = " ".join(t.surface for t in tokens[start:end])
+    # A missing year permits leap day. The validation year is never stored.
+    if end - start == 2:
+        text += " 2000"
+    try:
+        return TemporalNormalizer()._parse_point(text) is not None
+    except ValueError:
+        return False
+
+
 def local(tokens, h, d, a, b):
     left = tokens[h].surface
     right = tokens[d].surface
+    if calendar_month(a) and "NUMB" in b.grammemes and right.isdecimal():
+        if d + 1 == h and len(right) <= 2:
+            yield "calendar_day", "calendar_day", "leaf"
+        if d == h + 1 and len(right) == 4:
+            yield "calendar_year", "calendar_year", "leaf"
+    if (finite(a) or a.pos in {"ADJS", "PRTS", "INFN"}) and calendar_month(b):
+        yield "obl:calendar", "calendar_modifier", "calendar"
     for label, rule in relations(a, b):
         if label == "neg":
             if d + 1 == h:

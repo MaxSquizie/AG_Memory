@@ -5,7 +5,7 @@ from ah.russian_grammar.predication import _copula_agrees
 
 from .compiler import Reading
 from .diagnostics import issue
-from .grammar import JOINT, LOGICAL
+from .grammar import FRAMES, JOINT, LOGICAL
 from .prefix_pairs import Arc
 from .probe_templates import Axis, Focus, form_rows
 from .probes import ask, describe
@@ -15,7 +15,7 @@ from .slots import validate_slots
 
 def projected_edge(edge):
     h, label = edge
-    return h, ALIASES.get(label, label)
+    return h, label if label == "calendar_day" else ALIASES.get(label, label)
 
 
 def choose_dependencies(forest, source, text, selector):
@@ -149,6 +149,9 @@ def unique_reading(forest):
 
 
 ALIASES = {
+    "calendar_day": "amod",
+    "calendar_year": "amod",
+    "obl:calendar": "obl",
     "flat:name": "flat",
     "appos": "flat",
     "det": "amod",
@@ -177,7 +180,16 @@ def projectable(forest):
             return not need_pair
         for head, dep, label in forest.paths[key]:
             child = forest.forms[dep[2]][1]
-            if label == "conj":
+            if label == "xcomp":
+                parent = forest.forms[head[2]][1]
+                if (
+                    not predicate
+                    or parent.pos != "VERB"
+                    or child.pos != "INFN"
+                    or parent.lemma not in FRAMES
+                ):
+                    continue
+            elif label == "conj":
                 if not dep[3] & 16 or (predicate and child.pos != "VERB"):
                     continue
             elif label == "cc":
@@ -188,7 +200,7 @@ def projectable(forest):
             ):
                 continue
             if fits(head, predicate, need_pair and label != "conj") and fits(
-                dep, predicate and label == "conj"
+                dep, predicate and label in {"conj", "xcomp"}
             ):
                 return True
         return False
@@ -259,6 +271,68 @@ def project_scope(reading):
     return reading, scope
 
 
+def project_infinitive(prefix, reading, choose, regions):
+    """Apply existing control grammar to the selected heads, preserving their groups."""
+    from .composition import controlled
+
+    (root,) = reading.roots
+    forms = reading.morphology
+    frame = FRAMES.get(forms[root].lemma)
+    links = [a for a in reading.arcs if a.label == "xcomp"]
+    if not frame or len(links) != 1 or links[0].head != root:
+        return
+    verb = links[0].dependent
+    if forms[verb].pos != "INFN":
+        return
+    core = {root, verb}
+    extra = []
+    governed = []
+    for arc in reading.arcs:
+        if arc == links[0]:
+            continue
+        if arc.head not in {root, verb}:
+            if arc.label not in MODIFIERS:
+                return
+            extra.append(arc)
+        elif (
+            arc.head == root
+            and arc.label == "obl"
+            and frame.control == "recipient"
+            and forms[arc.dependent].case in frame.recipient_cases
+            and not any(
+                a.head == arc.dependent and a.label == "case" for a in reading.arcs
+            )
+        ):
+            core.add(arc.dependent)
+        elif arc.label in {"nsubj", "obj", "neg"}:
+            core.add(arc.dependent)
+            governed.append(arc)
+        elif arc.label in {"obl", "advmod"}:
+            extra.append(arc)
+        else:
+            return
+    if not any(a.label == "nsubj" and a.head == root for a in governed):
+        return
+    result = controlled(prefix, sorted(core), choose, regions, selected=forms)
+    if not result:
+        return
+    _, arcs, roots, tree = result
+    # Modal heads become operators. Never silently move their modifiers or
+    # redirect an object to another predicate after a structural answer.
+    if any(a.head in {root, verb} and a.head not in roots for a in extra):
+        return
+    if any(
+        a.label == "obj"
+        and not any(b.head == a.head and b.dependent == a.dependent for b in arcs)
+        for a in governed
+    ):
+        return
+    combined = tuple(sorted((*arcs, *extra), key=lambda a: a.dependent))
+    return Reading(forms, combined, roots, ()), Scope(
+        tree.operator, tree.anchors, roots, tree=tree
+    )
+
+
 def short_projection(forest, decision, text, selector, *, prefix=None):
     if any(
         i.code == "COMPUTATION_LIMIT" or i.subcode == "NO_ALTERNATIVE"
@@ -297,7 +371,20 @@ def short_projection(forest, decision, text, selector, *, prefix=None):
             ),
         ), forest
     reading = unique_reading(forest)
-    result = project_scope(reading) if reading else None
+    regions = []
+    if reading and prefix is not None and any(a.label == "xcomp" for a in reading.arcs):
+        from .frontier import grammar_choice
+
+        pending, issues = list(probes), []
+        select = grammar_choice(
+            selector, decision.source, forest.tokens, text, pending, issues
+        )
+        result = project_infinitive(prefix, reading, select, regions)
+        probes = tuple(pending)
+        if issues:
+            return replace(decision, probes=probes, issues=tuple(issues)), forest
+    else:
+        result = project_scope(reading) if reading else None
     if not result:
         if probes and reading:
             links = tuple((a.head, a.label, a.dependent) for a in reading.arcs)
@@ -318,7 +405,7 @@ def short_projection(forest, decision, text, selector, *, prefix=None):
         readings=1,
         reading=reading,
         scope=scope,
-        regions=(),
+        regions=tuple(regions),
         probes=probes,
         expectations=(),
         issues=(),
