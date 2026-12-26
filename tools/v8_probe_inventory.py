@@ -148,7 +148,7 @@ def _scan():
                 display = "подписи из alternatives"
             if "MORPHOLOGY" in tags:
                 display = "поля формы ← " + display
-            if path.stem == "syntax_selection":
+            if path.stem == "syntax_selection" and "STRUCTURE" in tags:
                 display = "поля dependency, governing_word ← forest.options"
             if path.stem == "templates":
                 display = "поля meaning, mode либо подписи ← choices"
@@ -189,7 +189,7 @@ def _scan():
                     )
                     if path.stem not in {"probes", "degrees"}:
                         fields = (*fields, "spelling")
-                if path.stem == "syntax_selection":
+                if path.stem == "syntax_selection" and tag == "STRUCTURE":
                     fields = ("dependency", "governing_word")
                 if tag == "SENSE":
                     fields = ("meaning", "mode")

@@ -2,6 +2,7 @@ from .grammar import COORDINATORS
 from dataclasses import dataclass
 
 from ah.russian_grammar.rules import attribute_agrees
+from ah.russian_grammar.predication import INSTRUMENTAL_COPULAS
 from .morphology import original_readings
 from .prefix_pairs import NOMINAL, PROPER_NAME, finite, relations
 
@@ -231,6 +232,13 @@ def predication(tokens, h, d, a, b, coordinators, has_predicate):
                 and concord(a, b)
             ):
                 yield "nsubj", "zero_copula", "bare"
+    if a.pos == "ADJF" and has_predicate and a.case in {"nomn", "ablt"} and "Apro" not in a.grammemes:
+        if finite(b) and concord(a, b) and (
+            b.lemma == "быть" or a.case == "ablt" and b.lemma in INSTRUMENTAL_COPULAS
+        ):
+            yield "cop", "adjectival_copula", "leaf"
+        if nominal(b) and b.case == "nomn" and concord(a, b):
+            yield "nsubj", "adjectival_subject", "bare"
     if not verbal:
         return
     if short and finite(b) and b.lemma == "быть" and concord(a, b):
@@ -349,4 +357,5 @@ def compile_links(tokens, previous=None):
                 tokens, h, d, a, b, coordinators, has_predicate
             ):
                 links.add(Link(head, dependent, label, rule, requires))
+    roots.update(link.head for link in links if link.rule == "adjectival_copula")
     return forms, by_word, links, roots, has_predicate, checks

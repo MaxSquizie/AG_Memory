@@ -113,7 +113,7 @@ def dependent_regions(prefix, choose):
                 continue
             if f.pos == "GRND":
                 controllers = sorted(
-                    {a.dependent for a in prefix.arcs if a.label == "nsubj" and a.head in finite_ids}
+                    {a.dependent for a in prefix.arcs if a.label == "nsubj" and a.head in finite_ids and a.dependent != i}
                 )
                 if len(controllers) > 1:
                     answer = choose(

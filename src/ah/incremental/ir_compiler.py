@@ -62,8 +62,8 @@ class FrontierGrammar:
         def supported(a):
             if a.label in {"discourse", "vocative", "punct", "parataxis"}:
                 return a.rule == "detached" or (a.label == "punct" and a.rule == "series")
-            if a.label == "cop":
-                return a.head in reading.roots and a.head_reading.pos == "NOUN"
+            if a.label in {"cop", "aux:pass"}:
+                return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
             if a.label == "case":
                 return a.head in dict(decision.roles) or any(
                     b.label == "nmod" and b.dependent == a.head for b in reading.arcs
@@ -254,6 +254,7 @@ class FrontierGrammar:
                 if arc.head != root or arc.label in {
                     "amod",
                     "cop",
+                    "aux:pass",
                     "discourse",
                     "vocative",
                     "punct",

@@ -123,6 +123,9 @@ def validate_slots(
                 form.gender == "neut" or form.person == "3per"
             ):
                 options.append("Impersonal predication")
+            if len(options) == 1 and len(reading.roots) > 1:
+                issues.append(issue("SCOPE_NOT_COVERED", decision.source, options[0],
+                                    terminal=True, defer=True))
             if len(options) > 1:
                 kind = choose(
                     root,
@@ -153,7 +156,7 @@ def validate_slots(
                     root,
                 )
             )
-        elif form.pos == "ADJS":
+        elif form.pos in {"ADJS", "ADJF"}:
             regions.append(Region("property", (root,), root))
     arguments = [
         a

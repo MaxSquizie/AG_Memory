@@ -1,8 +1,9 @@
 from collections import defaultdict
 from functools import lru_cache
 
-from .dependencies import compile_links
+from ah.russian_grammar.predication import _copula_agrees
 
+from .dependencies import compile_links
 
 SLOTS = {
     "nsubj": 1,
@@ -20,6 +21,9 @@ ARGUMENT = 256
 SERIES = 512
 NEGATED = 1024
 NEEDS_NEGATION = 2048
+# Above the slot flags, remember the first half of a subject–copula pair.
+PAIR_SHIFT = NEEDS_NEGATION.bit_length()
+SLOT_MASK = (1 << PAIR_SHIFT) - 1
 
 
 def complete(flags):
@@ -47,7 +51,7 @@ def allowed(requirement, flags):
 
 
 class Forest:
-    def __init__(self, tokens, previous=None, restrictions=()):
+    def __init__(self, tokens, previous=None, restrictions=(), form_choices=()):
         self.tokens = tokens
         forms, by_word, links, roots, self.has_predicate, self.checks = compile_links(
             tokens, previous
@@ -55,8 +59,13 @@ class Forest:
         self.forms = forms
         self.links = frozenset(links)
         self.roots = roots
+        self.form_choices = tuple(form_choices)
+        selected_forms = dict(form_choices)
         self.restrictions = tuple(restrictions)
-        constraints = dict(restrictions)
+        constraints = {
+            i: e if isinstance(e, frozenset) else frozenset((e,))
+            for i, e in restrictions
+        }
         self.reused = 0
         self.spans = {}
         self.count = 0
@@ -66,7 +75,7 @@ class Forest:
             h = forms[link.head][0]
             d = forms[link.dependent][0]
             self.local[d].add((h + 1, link.label, link.rule))
-            if d not in constraints or constraints[d] == (h + 1, link.label):
+            if d not in constraints or (h + 1, link.label) in constraints[d]:
                 outgoing[link.head, link.dependent].append(link)
         for root in roots:
             self.local[forms[root][0]].add((0, "root", "predicate"))
@@ -74,6 +83,7 @@ class Forest:
         self.paths = defaultdict(set)
         self.tops = []
         self.options = [set() for _ in tokens]
+        self.supported_forms = [set() for _ in tokens]
         if not roots:
             self.states = 0
             self.options = [[] for _ in tokens]
@@ -81,7 +91,13 @@ class Forest:
             return
         spans = self.spans
         common = 0
-        if previous is not None and not restrictions and not previous.restrictions:
+        if (
+            previous is not None
+            and not restrictions
+            and not previous.restrictions
+            and not form_choices
+            and not previous.form_choices
+        ):
             for a, b in zip(previous.tokens, tokens):
                 if a != b:
                     break
@@ -99,7 +115,9 @@ class Forest:
                 if key[1] <= common:
                     self.paths[key] = paths
         for i, domain in enumerate(by_word):
-            spans[i, i + 1] = {(i, i + 1, v, 0) for v in domain}
+            spans[i, i + 1] = {
+                (i, i + 1, v, 0) for v in domain if selected_forms.get(i, v) == v
+            }
         n = len(tokens)
         for size in range(2, n + 1):
             for lo in range(n - size + 1):
@@ -120,11 +138,16 @@ class Forest:
             if (
                 key[2] in roots
                 and complete(key[3])
+                and (
+                    forms[key[2]][1].pos != "ADJF"
+                    or not self.has_predicate
+                    or key[3] & 32
+                )
                 and not key[3] & 64
                 and (not key[3] & 4 or forms[key[2]][1].pos == "NOUN")
             ):
                 pos = forms[key[2]][0]
-                if pos not in constraints or constraints[pos] == (0, "root"):
+                if pos not in constraints or (0, "root") in constraints[pos]:
                     self.tops.append(key)
 
         @lru_cache(None)
@@ -144,6 +167,7 @@ class Forest:
             if key in seen:
                 continue
             seen.add(key)
+            self.supported_forms[forms[key[2]][0]].add(key[2])
             for head, dep, label in self.paths.get(key, ()):
                 self.options[forms[dep[2]][0]].add((forms[head[2]][0] + 1, label))
                 todo.extend((head, dep))
@@ -159,6 +183,12 @@ class Forest:
             return
         flags = head[3]
         for link in outgoing.get((head[2], dep[2]), ()):
+            if (
+                self.forms[dep[2]][1].pos == "ADJF"
+                and dep[3] & (1 | 32)
+                and link.label != "conj"
+            ):
+                continue
             if link.requires == "hyphen" and (
                 dep[0] != self.forms[dep[2]][0] - 1 or dep[3] & 4
             ):
@@ -174,6 +204,26 @@ class Forest:
                 continue
             if link.label == "cc" and dep[0] != lo:
                 continue
+            if slot in (1, 32) and self.forms[head[2]][1].pos in {
+                "ADJF",
+                "ADJS",
+                "PRTS",
+            }:
+                other = flags >> PAIR_SHIFT
+                if other:
+                    first, second = self.forms[other - 1][1], self.forms[dep[2]][1]
+                    copula, subject = (second, first) if slot == 32 else (first, second)
+                    if (
+                        copula.number
+                        and subject.number
+                        and not _copula_agrees(copula, subject)
+                    ):
+                        continue
+                    slot_flags = flags & SLOT_MASK
+                else:
+                    slot_flags = flags | ((dep[2] + 1) << PAIR_SHIFT)
+            else:
+                slot_flags = flags
             if link.rule == "predicate_negation":
                 slot |= NEGATED
             if link.rule == "negative_genitive":
@@ -184,14 +234,32 @@ class Forest:
                 slot |= DATE
             if link.label in {"obj", "obl", "iobj", "nsubj"}:
                 slot |= ARGUMENT
-            key = (lo, hi, head[2], flags | slot)
+            key = (lo, hi, head[2], slot_flags | slot)
             cells.add(key)
             self.paths[key].add((head, dep, link.label))
 
     def restrict(self, index, edge):
-        if edge not in self.options[index]:
+        return self.restrict_edges(index, frozenset((edge,)))
+
+    def restrict_edges(self, index, edges):
+        if not edges or not edges.issubset(self.options[index]):
             raise ValueError("UNSUPPORTED_DEPENDENCY")
-        return Forest(self.tokens, restrictions=(*self.restrictions, (index, edge)))
+        return Forest(
+            self.tokens,
+            previous=self,
+            restrictions=(*self.restrictions, (index, edges)),
+            form_choices=self.form_choices,
+        )
+
+    def restrict_form(self, index, form_id):
+        if form_id not in self.supported_forms[index]:
+            raise ValueError("UNSUPPORTED_FORM")
+        return Forest(
+            self.tokens,
+            previous=self,
+            restrictions=self.restrictions,
+            form_choices=(*self.form_choices, (index, form_id)),
+        )
 
     def contains(self, edges):
         if len(edges) != len(self.tokens):
