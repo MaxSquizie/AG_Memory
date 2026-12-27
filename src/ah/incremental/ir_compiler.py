@@ -1,5 +1,5 @@
 from .grammar import QUESTIONS, ROLES
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from ah.formalizer.addressing import resolve_observation
 from ah.formalizer.canonical_ledger import digest
@@ -385,8 +385,41 @@ def commit_frontier(
     replacement=None,
     dependencies=(),
 ):
+    source, start, end = step.decision.source
+    recovery = step.decision.recovery
+    grounded = {}
+    fragment = text[start:end]
+    if recovery and recovery.scope:
+        if not step.decision.admissible or any(
+            text[t.start : t.end] != t.surface for t in step.tokens
+        ):
+            raise ValueError("SOURCE_CHANGED")
+        from .parallel import verify_sources
+
+        verify_sources(recovery, {source: (None, text)})
+        if references:
+            raise ValueError("ELLIPSIS_UNGROUNDED")
+        grounded["ellipsis_ground"] = {
+            "antecedent": list(recovery.antecedent),
+            "fragments": [list(f) for f in recovery.fragments],
+            "inherited": list(recovery.inherited),
+            "original": fragment,
+        }
+        fragment = " ".join(t.surface for t in recovery.tokens)
+        step = replace(
+            step,
+            tokens=recovery.tokens,
+            decision=replace(
+                step.decision,
+                source=(source, 0, len(fragment)),
+                recovery=None,
+                reading=recovery.reading,
+                scope=recovery.scope,
+            ),
+        )
+        text = fragment
     grammar = FrontierGrammar(step)
-    source, start, end = grammar.evidence()["source"]
+    grammar.evidence()
     if any(text[t.start : t.end] != t.surface for t in step.tokens):
         raise ValueError("SOURCE_CHANGED")
     if release is None:
@@ -519,7 +552,7 @@ def commit_frontier(
                 )
         grounds[ref] = list(supports)
     return interpret_full(
-        text[start:end],
+        fragment,
         load_decision_schema(),
         selector,
         store,
@@ -533,6 +566,7 @@ def commit_frontier(
             "source_id": source,
             "range": [start, end],
             "source_revision": source_revision,
+            **grounded,
             **edit,
             **revision,
             **({"reading_support_refs":list(dependencies)} if dependencies else {}),
@@ -674,6 +708,9 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     recovery = d.recovery
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
+    if recovery.scope:
+        return commit_frontier(step,driver.history[source][1],store,binding,release,selector,
+                               source_revision=driver.history[source][0].source_revision)
     parent, left, right = recovery.antecedent
     oid = resolve_observation(parent, left, right, binding=binding)
     ledger = store.ledger
@@ -691,6 +728,10 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     if not original or original["text"] != driver.history[parent][1][left:right]:
         raise ValueError("SOURCE_CHANGED")
     pieces = [driver.history[s][1][i:j] for s, i, j in recovery.fragments]
+    if recovery.inherited:
+        from .parallel import verify_sources
+        verify_sources(recovery,driver.history)
+        pieces=[t.surface for t in recovery.tokens]
     if pieces != [t.surface for t in recovery.tokens]:
         raise ValueError("SOURCE_CHANGED")
     text = " ".join(pieces)
@@ -722,6 +763,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
             },
             "ellipsis_ground": {
                 "antecedent": list(recovery.antecedent),
+                "inherited": list(recovery.inherited),
                 "fragments": [list(p) for p in recovery.fragments],
             },
         },

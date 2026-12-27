@@ -8,7 +8,7 @@ from .compiler import Reading
 from .diagnostics import issue
 from .prefix_pairs import PrefixPairs, finite
 from .probes import ask
-from .scopes import clause
+from .scopes import Scope, clause
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +17,8 @@ class Recovery:
     fragments: tuple[tuple[str, int, int], ...]
     tokens: tuple[Occurrence, ...]
     reading: Reading
+    scope: Scope | None = None
+    inherited: tuple[int,...]=()
 
 
 def recover(prefix, decision, turn, text, history, selector):
@@ -51,6 +53,31 @@ def recover(prefix, decision, turn, text, history, selector):
         for root in d.reading.roots:
             verb = step.tokens[root]
             label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
+            if (
+                len(d.reading.roots) == 1
+                and not d.scope
+                and any(a.label == "obj" for a in d.reading.arcs)
+            ):
+                from .parallel import continuation
+                from ah.russian_grammar.parser import AnalysisBudgetExceeded
+
+                try:
+                    candidate = continuation(step, prefix, decision.source, start)
+                except AnalysisBudgetExceeded as exc:
+                    return replace(
+                        decision,
+                        issues=(
+                            issue(
+                                "COMPUTATION_LIMIT",
+                                decision.source,
+                                str(exc),
+                                terminal=True,
+                            ),
+                        ),
+                    )
+                if candidate:
+                    candidates.append((label, candidate))
+                continue
             if d.scope or not any(f.pos in {"NOUN","NPRO"} for domain in prefix.domains[rest:] for f in domain):
                 uncertain.append(label)
                 continue

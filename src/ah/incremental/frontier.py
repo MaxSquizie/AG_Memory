@@ -228,19 +228,58 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                     return Decision(source, continuable, True, 1, (), (), tuple(probes),
                                     reading=reading, query=query, scope=scope)
     structured = None
-    if terminal and boundary != "?" and not project_calendar and not probes and not issues:
+    ordinary_selected = False
+    if (
+        terminal
+        and boundary != "?"
+        and not project_calendar
+        and not probes
+        and not issues
+    ):
         from .nominal_projection import count_layouts, series_layouts, project_groups
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
+
         try:
-            if not result.exists:
-                structured = project_groups(prefix,series_layouts(prefix),narrow,choose,regions)
-            if not structured and not probes and not issues and any(
-                any(f.pos=="NUMR" or "NUMB" in f.grammemes for f in domain) for domain in prefix.domains
+            from .degrees import parallel_comparison
+
+            structured = parallel_comparison(prefix, choose, regions, result.exists)
+            if structured is False:
+                structured = None
+                ordinary_selected = True
+            if not result.exists and not structured and not probes and not issues:
+                from .parallel import parallel
+
+                restored = parallel(prefix, source, narrow, choose)
+                if restored and not issues:
+                    return Decision(
+                        source,
+                        continuable,
+                        True,
+                        1,
+                        (),
+                        (),
+                        tuple(probes),
+                        recovery=restored,
+                    )
+            if not result.exists and not issues and not probes and not structured:
+                structured = project_groups(
+                    prefix, series_layouts(prefix), narrow, choose, regions
+                )
+            if (
+                not structured
+                and not probes
+                and not issues
+                and any(
+                    any(f.pos == "NUMR" or "NUMB" in f.grammemes for f in domain)
+                    for domain in prefix.domains
+                )
             ):
-                structured = project_groups(prefix,count_layouts(prefix),narrow,choose,regions)
+                structured = project_groups(
+                    prefix, count_layouts(prefix), narrow, choose, regions
+                )
         except AnalysisBudgetExceeded as exc:
-            report("COMPUTATION_LIMIT",str(exc))
-            return Decision(source,continuable,terminal,0,(),tuple(issues))
+            report("COMPUTATION_LIMIT", str(exc))
+            return Decision(source, continuable, terminal, 0, (), tuple(issues))
     if terminal and boundary != "?" and not result.exists and not structured and not probes and not issues:
         from .degrees import coordinated
         structured = coordinated(prefix, choose, regions)
@@ -265,6 +304,13 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         structured = nested(prefix, parse, choose, regions)
     if terminal and boundary != "?" and not structured and not probes and not result.exists:
         structured = series(prefix, choose, regions)
+    distributed=next((r for r in regions if r.kind=="distributed"),None)
+    if structured and distributed:
+        from .parallel import distribute_series
+        restored=distribute_series(prefix,source,structured[0],distributed)
+        if restored:
+            return Decision(source,continuable,True,1,(),(),tuple(probes),recovery=restored)
+        structured=None
     if structured and not structured[1].tree:
         reading, scope = structured
         updated, scope = distribute(reading, scope, choose, regions,tokens)
@@ -299,7 +345,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         region.kind == "discourse" for region in regions
     ):
         return Decision(source, continuable, True, 0, (), (), regions=tuple(regions))
-    if not structured and (probes or issues or regions):
+    if not structured and (issues or regions or (probes and not ordinary_selected)):
         if not issues:
             report("SCOPE_NOT_COVERED", "composition", defer=True)
         return Decision(

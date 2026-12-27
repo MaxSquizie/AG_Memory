@@ -27,14 +27,17 @@
 | `degrees.py:55` | `compare` | MORPHOLOGY | TARGET ← i, i | поля формы ← tuple((dict(lemma=k[0], part_of_speech=k[1], case=k[2]) for k in groups)) |
 | `degrees.py:73` | `compare` | SCALE | TARGET ← i, i + 1 | подписи ← варианты сравнения |
 | `degrees.py:160` | `select` | degrees.compare | передача исходной схемы | без изменений |
+| `degrees.py:405` | `parallel_comparison` | SCALE | TARGET ← degree, len(tokens) - 1 | подписи ← варианты сравнения |
+| `degrees.py:419` | `parallel_comparison` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(choices) |
+| `degrees.py:425` | `parallel_comparison` | ELLIPSIS | TARGET ← candidates[0][3], len(tokens) - 1 | tuple((f'{ROLES[a.label]}: {describe(tokens, a.dependent)}' for a in positions)) |
 | `dependent.py:55` | `infinitive` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(viable) |
 | `dependent.py:79` | `infinitive` | CONTROL | TARGET ← root, root | tuple((describe(tokens, i) for i in controllers)) |
 | `dependent.py:119` | `dependent_regions` | CONTROL | TARGET ← i, i | tuple((describe(tokens, c) for c in controllers)) |
-| `ellipsis.py:103` | `recover` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
+| `ellipsis.py:130` | `recover` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:86` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:160` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:360` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `frontier.py:406` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
 | `grammar.py:106` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
 | `groups.py:118` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
 | `groups.py:133` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
@@ -46,7 +49,8 @@
 | `nesting.py:338` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
 | `nominal_projection.py:292` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
 | `nominal_projection.py:316` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
-| `nominal_projection.py:406` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
+| `nominal_projection.py:400` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
+| `parallel.py:195` | `align` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(tuple(groups)) |
 | `pragmatics.py:80` | `interpret` | SPEECH_ACT | TARGET ← (start, end) + PREVIOUS ← context | подписи ← FUNCTIONS |
 | `probes.py:119` | `sites` | MORPHOLOGY, SPELLING | TARGET ← address | поля формы ← формы из supports[morph] |
 | `probes.py:135` | `sites` | ATTACHMENT | TARGET ← address | головы из supports[head] |

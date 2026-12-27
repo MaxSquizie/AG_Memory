@@ -311,18 +311,12 @@ def project_groups(prefix, candidates, narrow, choose, regions):
         choice = resolve_forms(choices, choose)
         if not choice:
             return
-        if (
-            choice.kind == "series"
-            and choose(
-                members[0],
-                members[-1],
-                "group",
-                Axis.COLLECTIVE,
-                ("One group in one event", "Separate assertions"),
-            )
-            != 0
-        ):
-            return
+        distribution=0
+        if choice.kind=="series":
+            distribution=choose(members[0],members[-1],"group",Axis.COLLECTIVE,
+                              ("One group in one event","Separate assertions"))
+            if distribution is None:
+                return
         external.update(choice.forms)
         internal.extend(
             Arc(h, d, label, external[h], external[d], choice.kind)
@@ -340,7 +334,7 @@ def project_groups(prefix, candidates, narrow, choose, regions):
                     )
                 )
         if choice.kind == "series":
-            regions.append(Region("series", members, head, root, ("NOUN",)))
+            regions.append(Region("distributed" if distribution else "series", members, head, root, ("NOUN",)))
     mapped = [
         replace(
             a, head_reading=external[a.head], dependent_reading=external[a.dependent]

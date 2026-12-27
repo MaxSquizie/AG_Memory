@@ -100,7 +100,15 @@ def run(text):
                 negation=d.scope.negation if d.scope else None,
                 operator_tree=str(d.scope.tree) if d.scope and d.scope.tree else None,
             )
-        if d.admissible and d.reading and single:
+        if d.recovery and d.recovery.scope:
+            row.update(
+                restored=[t.surface for t in d.recovery.tokens],
+                origins=d.recovery.fragments,
+                inherited=d.recovery.inherited,
+                scope=d.recovery.scope.operator,
+                arcs=[(a.head,a.label,a.dependent) for a in d.recovery.reading.arcs],
+            )
+        if d.admissible and (d.reading or (d.recovery and d.recovery.scope)) and single:
             with TemporaryDirectory() as tmp:
                 store, binding, release = native_fixture(Path(tmp) / "store")
                 state, report = commit_frontier(

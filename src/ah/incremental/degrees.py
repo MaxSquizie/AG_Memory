@@ -190,9 +190,16 @@ def coordinated(prefix, choose, regions):
 def comparison_answer(session, turn, step, active):
     from .recall import Match
 
-    if len(step.tokens) != 3:
+    from .recall import anchored
+
+    predicates=[i for i,domain in enumerate(step.domains) if any(finite(f) and not f.correction for f in domain)]
+    if len(predicates)>1:
         return ()
-    domains = step.domains
+    kept=[j for j in range(len(step.tokens)) if j not in predicates]
+    if len(kept)!=3:
+        return ()
+    tokens=[step.tokens[j] for j in kept]
+    domains=[step.domains[j] for j in kept]
     if not any(f.pos == "COMP" and not f.correction for f in domains[1]):
         return ()
     gaps = [
@@ -230,12 +237,25 @@ def comparison_answer(session, turn, step, active):
         tag = tuple(support.get("source_tag") or ())
         if len(tag) != 2:
             continue
+        snapshot=session.binding.input_snapshot(*tag) or {}
+        if predicates:
+            evidence=snapshot.get("frontier_evidence",{})
+            if not evidence.get("forms"):
+                continue
+            predicate=anchored({"mention_ref":node.get("source_ref")},evidence)
+            if not predicate or not any(finite(f) and not f.correction and f.lemma==predicate[1] and f.tense in predicate[2]
+                                        for f in step.domains[predicates[0]]):
+                continue
         for q in prop.get("qualifications", ()):
             if q["kind"] != "comparison" or len(q["words"]) != 3:
                 continue
+            if bool(predicates)!=(len(q["values"])>4):
+                continue
+            if predicates and (q["values"][4]!="SUBJECT" or "OBJECT" in node.get("actants",{})):
+                continue
             words = [w[0] for w in q["words"]]
             if any(
-                words[i].casefold() != step.tokens[i].surface.casefold()
+                words[i].casefold() != tokens[i].surface.casefold()
                 for i in (known, 1)
             ):
                 continue
@@ -246,7 +266,7 @@ def comparison_answer(session, turn, step, active):
                 for i in (0, 2)
             ):
                 continue
-            evidence = (session.binding.input_snapshot(*tag) or {}).get("text", "")
+            evidence = snapshot.get("text", "")
             hits.append(
                 Match(
                     uid,
@@ -294,3 +314,151 @@ def correlation(step):
             }
         )
     return parts
+
+
+def parallel_comparison(prefix, choose, regions, ordinary):
+    """Match the standard to a position in the overt predicate, without asserting a second event."""
+    from .scopes import clause
+    from .probes import describe
+    from .probe_templates import form_rows
+    from .grammar import ROLES
+    from ah.russian_grammar.comparatives import _comparisons
+    from ah.russian_grammar.rules import known_forms, attribute_agrees
+    from .costs import charge
+
+    tokens, domains = prefix.tokens, prefix.domains
+    if not any(f.pos == "COMP" and not f.correction for ds in domains for f in ds):
+        return
+    if not any(finite(f) for ds in domains for f in ds):
+        return
+    candidates = []
+    for degree, lemma, group in _comparisons(
+        tokens,
+        [known_forms(t.surface) for t in tokens],
+        256,
+        marked_cases=("nomn", "accs"),
+    ):
+        if not group or group.end != len(tokens) or degree < 2:
+            continue
+        if any(link.role not in {"attribute", "possessive"} for _, link in group.extra):
+            continue
+        base = clause(prefix, list(range(degree)))
+        if not base:
+            continue
+        forms, edges, root = base
+        if not any(a.label == "nsubj" and a.head == root for a in edges):
+            continue
+        standard = group.noun
+        variants = {
+            degree: tuple(
+                f
+                for f in domains[degree]
+                if f.pos == "COMP" and f.lemma == lemma and not f.correction
+            ),
+            standard: tuple(
+                f
+                for f in domains[standard]
+                if f.lemma == group.lemma
+                and f.case == group.case
+                and f.pos in {"NOUN", "NPRO"}
+                and not f.correction
+            ),
+        }
+        for j, link in group.extra:
+            variants[j] = tuple(
+                f
+                for f in domains[j]
+                if f.lemma == link.lemma and f.pos == "ADJF" and not f.correction
+            )
+        for j in range(degree + 1, group.start):
+            variants[j] = tuple(
+                f for f in domains[j] if f.pos in {None, "CONJ"} and not f.correction
+            )
+        for vs in product(*variants.values()):
+            charge("structure")
+            selected = {**forms, **dict(zip(variants, vs, strict=True))}
+            if not all(
+                attribute_agrees(selected[j], selected[standard])
+                for j, _ in group.extra
+            ):
+                continue
+            for edge in edges:
+                if edge.head != root or edge.label not in {"nsubj", "obj"}:
+                    continue
+                if group.case != "gent" and edge.dependent_reading.case != group.case:
+                    continue
+                candidates.append(
+                    (
+                        tuple(selected[j] for j in range(len(tokens))),
+                        edges,
+                        root,
+                        degree,
+                        standard,
+                        edge,
+                        group.extra,
+                    )
+                )
+    if not candidates:
+        return
+    if ordinary:
+        degree = candidates[0][3]
+        kind = choose(
+            degree,
+            len(tokens) - 1,
+            "comparison",
+            Axis.SCALE,
+            ("Standard of comparison", "Separate dependent of the predicate"),
+        )
+        if kind == 1:
+            return False
+        if kind is None:
+            return
+    for j in range(len(tokens)):
+        choices = tuple(dict.fromkeys(row[0][j] for row in candidates))
+        if len(choices) > 1:
+            picked = choose(j, j, "morphology", Axis.MORPHOLOGY, form_rows(choices))
+            if picked is None:
+                return
+            candidates = [row for row in candidates if row[0][j] == choices[picked]]
+    positions = tuple(dict.fromkeys(row[5] for row in candidates))
+    if len(positions) > 1:
+        picked = choose(
+            candidates[0][3],
+            len(tokens) - 1,
+            "comparison_position",
+            Axis.ELLIPSIS,
+            tuple(
+                f"{ROLES[a.label]}: {describe(tokens, a.dependent)}" for a in positions
+            ),
+        )
+        if picked is None:
+            return
+        candidates = [row for row in candidates if row[5] == positions[picked]]
+    if len(set(candidates)) != 1:
+        return
+    forms, edges, root, degree, standard, slot, extra = candidates[0]
+    arcs = [
+        *edges,
+        Arc(root, degree, "advmod", forms[root], forms[degree], "comparison_degree"),
+        Arc(root, standard, "obl", forms[root], forms[standard], "comparison_standard"),
+    ]
+    arcs.extend(
+        Arc(standard, j, "amod", forms[standard], forms[j], "attribute_agreement")
+        for j, _ in extra
+    )
+    regions.append(
+        Region(
+            "comparison",
+            (slot.dependent, degree, standard),
+            root,
+            evidence=(
+                forms[degree].lemma,
+                "UNKNOWN",
+                slot.dependent,
+                standard,
+                ROLES[slot.label],
+                root,
+            ),
+        )
+    )
+    return Reading(forms, tuple(arcs), (root,), ()), Scope("ATOM", (), (root,))

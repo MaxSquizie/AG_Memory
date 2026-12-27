@@ -5,7 +5,7 @@ from .predication import _decorated
 from .rules import known_forms
 
 
-def _comparisons(tokens, forms, budget):
+def _comparisons(tokens, forms, budget, *, marked_cases=("nomn",)):
     for index, variants in enumerate(forms):
         comparatives = [lemma for lemma, tag in variants if tag.POS == 'COMP']
         if not comparatives:
@@ -19,7 +19,7 @@ def _comparisons(tokens, forms, budget):
             for lemma in comparatives:
                 yield index, lemma, None
         if target < len(tokens):
-            for group in _groups(tokens, target, budget, bare_cases={'nomn' if marked else 'gent'}):
+            for group in _groups(tokens, target, budget, bare_cases=marked_cases if marked else ('gent',)):
                 for lemma in comparatives:
                     yield index, lemma, group
 
