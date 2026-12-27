@@ -81,28 +81,7 @@ def parallel(prefix, source, narrow, choose):
         return align(prefix, source, left, marker, split, start, choose=choose)
 
 
-def continuation(step, prefix, source, begin):
-    from types import SimpleNamespace
-
-    prior = step.decision.reading
-    (root,) = prior.roots
-    forms = dict(enumerate(prior.morphology))
-    combined = SimpleNamespace(
-        tokens=(*step.tokens, *prefix.tokens[begin:]),
-        domains=(*((f,) for f in prior.morphology), *prefix.domains[begin:]),
-    )
-    return align(
-        combined,
-        source,
-        (forms, prior.arcs, root),
-        None,
-        None,
-        len(step.tokens),
-        step.decision.source,
-    )
-
-
-def align(prefix, source, left, marker, split, start, previous=None, choose=None):
+def align(prefix, source, left, marker, split, start, choose=None):
     tokens, domains = prefix.tokens, prefix.domains
     forms, arcs, root = left
     if any(a.label not in {"obj", "nsubj", "amod", "nmod", "flat"} for a in arcs):
@@ -174,7 +153,6 @@ def align(prefix, source, left, marker, split, start, previous=None, choose=None
                     subject,
                     actor,
                     word,
-                    previous,
                 )
                 if result:
                     candidates[result] = None
@@ -216,23 +194,18 @@ def build(
     subject,
     actor,
     word,
-    previous,
 ):
     tokens, domains = prefix.tokens, prefix.domains
     # The expanded coordinates exist only inside this fragment. Every token
     # maps to an original span, including the inherited verb and noun.
-    pieces = (
-        [
-            (
-                t.surface,
-                j,
-                (forms[j],) if j in forms else (marker,) if j == split else domains[j],
-            )
-            for j, t in enumerate(tokens[:start])
-        ]
-        if not previous
-        else []
-    )
+    pieces = [
+        (
+            t.surface,
+            j,
+            (forms[j],) if j in forms else (marker,) if j == split else domains[j],
+        )
+        for j, t in enumerate(tokens[:start])
+    ]
     boundary = len(pieces)
     synthetic = []
     gap = None
@@ -270,7 +243,7 @@ def build(
         offset = t.end + 1
         fragments.append(
             (
-                previous[0] if previous and index < start else source[0],
+                source[0],
                 tokens[index].start,
                 tokens[index].end,
             )
@@ -305,16 +278,6 @@ def build(
         for a in edges
     ):
         return
-    if previous:
-        reading = Reading(tuple(right[j] for j in range(len(right))), edges, (r,), ())
-        return Recovery(
-            previous,
-            tuple(fragments),
-            tuple(positions),
-            reading,
-            None,
-            tuple(synthetic),
-        )
     all_forms = tuple(d[0] for _, _, d in pieces[:start]) + tuple(
         right[j] for j in range(len(right))
     )

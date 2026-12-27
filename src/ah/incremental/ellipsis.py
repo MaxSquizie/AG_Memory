@@ -1,14 +1,14 @@
-from .probe_templates import Axis
-from .grammar import CONTRAST
 from dataclasses import dataclass, replace
 
 from ah.russian_grammar.parser import Occurrence
 
 from .compiler import Reading
 from .diagnostics import issue
-from .prefix_pairs import PrefixPairs, finite
+from .grammar import CONTRAST
+from .prefix_pairs import finite
+from .probe_templates import Axis
 from .probes import ask
-from .scopes import Scope, clause
+from .scopes import Scope
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,12 +18,18 @@ class Recovery:
     tokens: tuple[Occurrence, ...]
     reading: Reading
     scope: Scope | None = None
-    inherited: tuple[int,...]=()
+    inherited: tuple[int, ...] = ()
+    regions: tuple = ()
 
 
 def recover(prefix, decision, turn, text, history, selector):
     tokens = prefix.tokens
-    start = int(any(f.pos=="CONJ" and f.lemma in CONTRAST and not f.correction for f in prefix.domains[0]))
+    start = int(
+        any(
+            f.pos == "CONJ" and f.lemma in CONTRAST and not f.correction
+            for f in prefix.domains[0]
+        )
+    )
     if len(tokens) < start + 2:
         return decision
     marked = tokens[start + 1].surface in {"—", "–", "-"}
@@ -53,68 +59,33 @@ def recover(prefix, decision, turn, text, history, selector):
         for root in d.reading.roots:
             verb = step.tokens[root]
             label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
-            if (
-                len(d.reading.roots) == 1
-                and not d.scope
-                and any(a.label == "obj" for a in d.reading.arcs)
-            ):
-                from .parallel import continuation
-                from ah.russian_grammar.parser import AnalysisBudgetExceeded
-
-                try:
-                    candidate = continuation(step, prefix, decision.source, start)
-                except AnalysisBudgetExceeded as exc:
-                    return replace(
-                        decision,
-                        issues=(
-                            issue(
-                                "COMPUTATION_LIMIT",
-                                decision.source,
-                                str(exc),
-                                terminal=True,
-                            ),
-                        ),
-                    )
-                if candidate:
-                    candidates.append((label, candidate))
-                continue
-            if d.scope or not any(f.pos in {"NOUN","NPRO"} for domain in prefix.domains[rest:] for f in domain):
+            if d.scope or len(d.reading.roots) != 1:
                 uncertain.append(label)
                 continue
-            pattern = sorted(a.label for a in d.reading.arcs if a.head == root)
-            if "nsubj" not in pattern or "neg" in pattern or len(pattern) < 2:
-                continue
-            local = PrefixPairs()
-            offset = 0
-            pieces = []
-            for token, domain, source in (
-                (tokens[start], prefix.domains[start], turn.source),
-                (verb, (d.reading.morphology[root],), d.source[0]),
-                *(
-                    (tokens[i], prefix.domains[i], turn.source)
-                    for i in range(rest, len(tokens))
-                ),
-            ):
-                pieces.append((source, token.start, token.end))
-                local.append(
-                    Occurrence(token.surface, offset, offset + len(token.surface)),
-                    domain,
+            from ah.russian_grammar.parser import AnalysisBudgetExceeded
+
+            from .gap_alignment import continuations
+
+            try:
+                rows = list(
+                    dict.fromkeys(continuations(step, prefix, decision.source, start))
                 )
-                offset += len(token.surface) + 1
-            parsed = clause(local, tuple(range(len(pieces))))
-            if not parsed:
-                continue
-            forms, arcs, head = parsed
-            if sorted(a.label for a in arcs if a.head == head) != pattern:
-                continue
-            if not any(a.head == head and a.label == "nsubj" and a.dependent == 0 for a in arcs):
-                continue
-            if any(a.label not in {"nsubj", "obj", "amod", "nmod", "nummod", "compound", "flat"} for a in arcs):
-                continue
-            reading = Reading(tuple(forms.values()), arcs, (head,), ())
-            candidates.append(
-                (label, Recovery(d.source, tuple(pieces), local.tokens, reading))
-            )
+                if len(rows) == 1:
+                    candidates.append((label, rows[0]))
+                elif rows:
+                    uncertain.append(label)
+            except AnalysisBudgetExceeded as exc:
+                return replace(
+                    decision,
+                    issues=(
+                        issue(
+                            "COMPUTATION_LIMIT",
+                            decision.source,
+                            str(exc),
+                            terminal=True,
+                        ),
+                    ),
+                )
     options = tuple(label for label, _ in candidates) + tuple(uncertain)
     if not options:
         return decision
@@ -156,7 +127,7 @@ def recover(prefix, decision, turn, text, history, selector):
             defer=bool(uncertain),
         )
         return replace(decision, issues=(problem,), probes=tuple(probes))
-    return replace(
+    result = replace(
         decision,
         complete=True,
         readings=1,
@@ -169,4 +140,23 @@ def recover(prefix, decision, turn, text, history, selector):
         roles=(),
         regions=(),
         recovery=candidates[chosen][1],
+    )
+
+    return validate_recovery(result, text, selector, prefix)
+
+
+def validate_recovery(decision, text, selector, prefix):
+    from .rule_frontier import RulePrefix
+    from .slots import validate_slots
+
+    r = decision.recovery
+    expanded = replace(decision, reading=r.reading, scope=r.scope, regions=r.regions)
+    local = None
+    if isinstance(prefix, RulePrefix):
+        local = RulePrefix(prefix.release)
+        for token, form in zip(r.tokens, r.reading.morphology, strict=True):
+            local.append(token, (form,))
+    checked = validate_slots(expanded, r.tokens, text, selector, prefix=local)
+    return replace(
+        checked, reading=None, scope=None, recovery=replace(r, reading=checked.reading)
     )

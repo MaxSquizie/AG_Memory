@@ -70,6 +70,7 @@ def _scan():
             if not tags:
                 route = {
                     ("frontier", "narrow"): "probes.sites",
+                    ("gap_alignment", "remap"): "nesting.nested",
                     ("frontier", "choose"): "структурные вызовы choose",
                     ("slots", "choose"): "slots.validate_slots",
                     ("semantic_choices", "resolve"): "S01–S22",

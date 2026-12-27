@@ -1,8 +1,8 @@
-from .probe_templates import Axis
-from .grammar import universal
 from dataclasses import dataclass, replace
 
 from .compiler import Attachment, Reading, compile_prefix
+from .coordination import distribute, series
+from .dependent import dependent_regions, infinitive
 from .diagnostics import Issue, issue
 from .dialogue import (
     QuestionExpectation,
@@ -14,16 +14,16 @@ from .dialogue import (
 )
 from .ellipsis import Recovery
 from .expectations import Expectation, open_expectations
+from .grammar import universal
+from .groups import Region, abbreviation, detached, discourse, insertion, project
 from .morphology import Morph
+from .nesting import nested
+from .predication import modal_regions, short_predicate
+from .probe_templates import Axis
 from .probes import Probe, ask, best_site, restrict
-from .scopes import Scope, compose, nominal_clause, clause
-from .groups import Region, detached, discourse, project, insertion, abbreviation
+from .scopes import Scope, clause, compose, nominal_clause
 from .slots import validate_slots
 from .valency import with_valency
-from .nesting import nested
-from .coordination import series, distribute
-from .dependent import infinitive, dependent_regions
-from .predication import short_predicate, modal_regions
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,8 +236,9 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         and not probes
         and not issues
     ):
-        from .nominal_projection import count_layouts, series_layouts, project_groups
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
+
+        from .nominal_projection import count_layouts, project_groups, series_layouts
 
         try:
             from .degrees import parallel_comparison
@@ -247,20 +248,18 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 structured = None
                 ordinary_selected = True
             if not result.exists and not structured and not probes and not issues:
+                from .ellipsis import validate_recovery
+                from .gap_alignment import project as recover_group
                 from .parallel import parallel
 
-                restored = parallel(prefix, source, narrow, choose)
+                restored = recover_group(prefix, source, choose, report)
+                if not restored and not probes and not issues:
+                    restored = parallel(prefix, source, narrow, choose)
                 if restored and not issues:
-                    return Decision(
-                        source,
-                        continuable,
-                        True,
-                        1,
-                        (),
-                        (),
-                        tuple(probes),
-                        recovery=restored,
+                    decision = Decision(
+                        source, continuable, True, 1, (), (), tuple(probes), recovery=restored
                     )
+                    return validate_recovery(decision, text, selector, prefix)
             if not result.exists and not issues and not probes and not structured:
                 structured = project_groups(
                     prefix, series_layouts(prefix), narrow, choose, regions

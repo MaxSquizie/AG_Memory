@@ -37,6 +37,14 @@ def validate_slots(
                 ),
             )
 
+    if decision.recovery:
+        # Validate contiguity above in expanded coordinates. Point probes
+        # only at evidence in the original source window.
+        tokens = tuple(
+            replace(t, start=a, end=b)
+            for t, (_, a, b) in zip(tokens, decision.recovery.fragments, strict=True)
+        )
+
     def choose(i, question, options, *, slot, grounds, left=None, right=None):
         token = tokens[i]
         span = (
@@ -244,7 +252,9 @@ def validate_slots(
                 ),
                 *unit_members(reading, dep),
             ]
-            left, right = tokens[min(indices)].start, tokens[max(indices)].end
+            if decision.recovery:
+                indices = [j for j in indices if j not in decision.recovery.inherited] or indices
+            left, right = min(tokens[j].start for j in indices), max(tokens[j].end for j in indices)
             if not options:
                 issues.append(
                     issue(
@@ -270,11 +280,14 @@ def validate_slots(
                 role = options[0]
             else:
                 head = tokens[arc.head]
+                address = f"{head.start},{head.end})"
+                if decision.recovery and arc.head in decision.recovery.inherited:
+                    origin = decision.recovery.fragments[arc.head][0]
+                    if origin != source or not start <= head.start < end:
+                        address = f"{origin}:{address}"
                 role = choose(
                     dep,
-                    Focus(
-                        Axis.ROLE, governor=f"{head.surface} [{head.start},{head.end})"
-                    ),
+                    Focus(Axis.ROLE, governor=f"{head.surface} [{address}"),
                     options,
                     left=left,
                     right=right,

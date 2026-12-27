@@ -1,4 +1,3 @@
-from .grammar import QUESTIONS, ROLES
 from dataclasses import asdict, dataclass, replace
 
 from ah.formalizer.addressing import resolve_observation
@@ -15,9 +14,10 @@ from ah.formalizer.tp_proposer import (
 )
 from ah.formalizer.v7_pipeline import interpret_full
 from ah.russian_grammar.prepositions import TOKEN
-from .execution import active_run
 
 from .driver import Step
+from .execution import active_run
+from .grammar import QUESTIONS, ROLES
 from .groups import unit_members
 
 
@@ -329,6 +329,23 @@ class FrontierGrammar:
             def emit(tree):
                 if tree.operator == "ATOM":
                     return by_root[tree.root]
+                # AND elimination exposes immediate operands. Preserve all
+                # conjuncts without crossing attribution or other operators.
+                if tree.operator == "AND" and any(
+                    c.operator == "AND" for c in tree.children
+                ):
+                    anchors = []
+
+                    def conjuncts(branch):
+                        if branch.operator != "AND":
+                            yield emit(branch)
+                            return
+                        anchors.extend(branch.anchors)
+                        for child in branch.children:
+                            yield from conjuncts(child)
+
+                    operands = tuple(conjuncts(tree))
+                    return operator("AND", tuple(sorted(anchors)), operands)
                 children = tuple(emit(child) for child in tree.children)
                 if tree.operator == "FORALL":
                     (binder,) = tree.anchors
@@ -494,6 +511,7 @@ def commit_frontier(
         kind = store._store.kind_of(entity).value
         if kind != "M" or reads or reference_probes:
             from types import SimpleNamespace
+
             from ah.formalizer.context_receipts import validate
 
             relevant = [
@@ -585,7 +603,9 @@ def commit_frontier(
 
 def commit_answer(driver, step, store, binding, release, selector):
     from dataclasses import replace
+
     from ah.russian_grammar.parser import Occurrence
+
     from .compiler import Reading
 
     answer = step.decision
