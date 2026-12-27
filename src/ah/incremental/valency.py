@@ -310,6 +310,8 @@ def role_variables(prefix, reading, arguments, joint, content_heads=()):
         dep = arc.dependent
         key = ("slot", dep)
         options, known = _options(reading, arc)
+        if key in domains:
+            options = tuple(r for r in domains[key] if r in options)
         domains[key] = options
         role = ("role", dep)
         for name in options:

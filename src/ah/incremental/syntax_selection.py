@@ -236,6 +236,15 @@ def project_scope(reading):
     pairs = [a for a in arcs if a.label == "conj" and a.head_reading.pos in PREDICATES]
     markers = [a for a in arcs if a.label == "cc" and a.head_reading.pos in PREDICATES]
     subjects = [a for a in arcs if a.label in {"nsubj", "nsubj:pass"}]
+    # Agreement with just the first noun cannot license the entire
+    # preverbal coordinated subject in this projection.
+    if any(
+        subject.head_reading.number == "sing"
+        and any(a.label == "conj" and a.head == subject.dependent
+                and a.dependent < subject.head for a in arcs)
+        for subject in subjects
+    ):
+        return
     if pairs or markers:
         if len(pairs) != 1 or len(markers) != 1:
             return

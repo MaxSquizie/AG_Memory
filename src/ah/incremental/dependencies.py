@@ -398,3 +398,24 @@ def compile_links(tokens, previous=None):
                 links.add(Link(head, dependent, label, rule, requires))
     roots.update(link.head for link in links if link.rule == "adjectival_copula")
     return forms, by_word, links, roots, has_predicate, checks
+
+
+def designations(tokens, domains):
+    """Reuse nominal designation rules only across agreeing attributes."""
+    from .prefix_pairs import Arc
+    for d, domain in enumerate(domains):
+        if not tokens[d].surface[:1].isupper():
+            continue
+        for b in domain:
+            if b.pos != "NOUN" or b.correction:
+                continue
+            for h in range(d - 1, -1, -1):
+                for a in domains[h]:
+                    if a.pos != "NOUN" or a.correction or a.grammemes & PROPER_NAME:
+                        continue
+                    if b.grammemes & PROPER_NAME and a.case != b.case:
+                        continue
+                    if ("appos", "nominal_designation", "bare") in local(tokens, h, d, a, b):
+                        yield Arc(h, d, "appos", a, b, "nominal_designation")
+                if not any(f.pos == "ADJF" and attribute_agrees(f, b) for f in domains[h]):
+                    break

@@ -64,16 +64,16 @@ class FrontierGrammar:
 
         def supported(a):
             if a.label in {"discourse", "vocative", "punct", "parataxis"}:
-                return a.rule == "detached" or (a.label == "punct" and a.rule == "series")
+                return a.rule == "detached" or (a.label == "punct" and a.rule in {"series","detached_member"})
             if a.label == "aux":
                 return a.rule == "analytic_future" and a.head in reading.roots
             if a.label in {"cop", "aux:pass"}:
                 return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
             if a.label == "case":
                 return a.head in dict(decision.roles) or any(
-                    b.label == "nmod" and b.dependent == a.head for b in reading.arcs
+                    b.label in {"nmod","clarification"} and b.dependent == a.head for b in reading.arcs
                 )
-            if a.label in {"nmod", "amod", "nummod", "flat", "compound", "conj", "cc"}:
+            if a.label in {"nmod", "appos", "clarification", "amod", "nummod", "flat", "compound", "conj", "cc"}:
                 return a.head not in reading.roots or a.head_reading.pos == "NOUN"
             if a.rule == "attribute_degree":
                 return a.head not in reading.roots
@@ -309,8 +309,8 @@ class FrontierGrammar:
         if any(
             a.head not in reading.roots
             and a.rule != "attribute_degree"
-            and not (a.label == "punct" and a.rule == "series")
-            and a.label not in {"case", "amod", "nmod", "nummod", "compound", "flat", "conj", "cc"}
+            and not (a.label == "punct" and a.rule in {"series","detached_member"})
+            and a.label not in {"case", "amod", "nmod", "appos", "clarification", "nummod", "compound", "flat", "conj", "cc"}
             for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")
@@ -352,6 +352,8 @@ class FrontierGrammar:
             )
         if scope and not scope.tree and scope.operator in {"POSSIBLE", "NECESSARY"}:
             body = operator(scope.operator, scope.markers, (body,))
+        if scope and scope.binder is None and scope.negation is not None:
+            body = operator("NOT", (scope.negation,), (body,))
         if scope and scope.binder is not None:
             quantified = universal(scope.binder, scope.subject, body)
             if scope.negation is not None:

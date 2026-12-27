@@ -201,6 +201,8 @@ def validate_slots(
         )
         supported = joint.solve(engine).supports()
         for arc in arguments:
+            if any(dep == arc.dependent for dep, _ in roles):
+                continue
             if missing and any(
                 not any(
                     other.head == root
@@ -322,16 +324,17 @@ def validate_slots(
     for a in reading.arcs:
         if a.label != "nummod":
             continue
+        governor = next((b.head for b in reading.arcs if b.label=="conj" and b.dependent==a.head), a.head)
         parent = next(
             (
                 b
                 for b in reading.arcs
-                if b.dependent == a.head and b.head in reading.roots
+                if b.dependent == governor and b.head in reading.roots
             ),
             None,
         )
         if parent:
-            members = unit_members(reading, a.head)
+            members = next((r.members for r in decision.regions if r.kind=="external_case" and r.head==a.head),unit_members(reading,a.head))
             regions.append(
                 Region(
                     "quantity",
@@ -341,7 +344,7 @@ def validate_slots(
                         a.head,
                         a.dependent,
                         a.head_reading.lemma,
-                        a.dependent_reading.lemma,
+                        " ".join(reading.morphology[j].lemma for j in unit_members(reading,a.dependent)),
                     ),
                 )
             )

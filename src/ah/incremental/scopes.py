@@ -1,14 +1,12 @@
-from .probe_templates import Axis
-from .grammar import LOGICAL, JOINT
-from .grammar import ALTERNATIVE
-from .grammar import universal
 from dataclasses import dataclass, replace
 
 from ah.russian_grammar.rules import attribute_agrees
 
 from .compiler import Compiled, Reading, compile_prefix
 from .constraints import TableFactor
+from .grammar import ALTERNATIVE, JOINT, LOGICAL, universal
 from .prefix_pairs import Arc, PrefixPairs, finite
+from .probe_templates import Axis
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +35,10 @@ def clause(prefix, indices, narrow=None, fixed=None):
         solved = narrow(local.tokens, compiled, solved, indices=indices)
     if solved.count != 1:
         return None
+    return restore_clause(compiled, solved, indices)
+
+
+def restore_clause(compiled, solved, indices):
     reading = compiled.reading({k: next(iter(v)) for k, v in solved.supports().items()})
     from .analytic import Future
 
@@ -124,6 +126,93 @@ def nominal_clause(prefix, narrow, choose=None):
     return Reading(forms, tuple(edges), (root,), ()), Scope("ATOM", tuple(range(1, start)), (root,))
 
 
+def next_clause(prefix, indices, subject, forms, narrow, choose, inherited_only):
+    """Prove a subject exists in each competing clause before asking about it."""
+    from .compiler import Attachment
+    from .probes import describe, restrict
+
+    choices = []
+    for shared in (True, False):
+        if not shared and inherited_only:
+            continue
+        selected = [subject, *indices] if shared else indices
+        local = PrefixPairs()
+        for i in selected:
+            local.append(
+                prefix.tokens[i], (forms[i],) if i in forms else prefix.domains[i]
+            )
+        compiled = compile_prefix(local, closed=True)
+        if shared:
+            # The borrowed subject already owns its modifiers in the first
+            # clause. It cannot absorb words from across the coordinator.
+            for j in range(1, len(selected)):
+                key = ("head", j)
+                allowed = tuple(
+                    v
+                    for v in compiled.domains[key]
+                    if not isinstance(v, Attachment) or v.arc.head != 0
+                )
+                if len(allowed) != len(compiled.domains[key]):
+                    compiled = restrict(compiled, key, allowed)
+        for j in range(1 if shared else len(selected)):
+            key = ("head", j)
+            possible = tuple(
+                v
+                for v in compiled.domains[key]
+                if isinstance(v, Attachment) and v.arc.label == "nsubj"
+            )
+            if not possible:
+                continue
+            branch = restrict(compiled, key, possible)
+            result = branch.solve()
+            if result.exists:
+                choices.append((selected[j], selected, local, branch, result))
+    if not choices:
+        return
+    # A predicate sense can determine government and eliminate a whole
+    # subject alternative. Apply its selection to every supported branch.
+    for i in indices:
+        if len(choices) < 2 or not choose:
+            break
+        variants = [
+            result.supports()["morph", selected.index(i)]
+            for _, selected, _, _, result in choices
+        ]
+        lemmas = sorted({f.lemma for vs in variants for f in vs})
+        if len(lemmas) < 2 or not all(finite(f) for vs in variants for f in vs):
+            continue
+        pick = choose(i, i, "morphology", Axis.MORPHOLOGY, tuple(lemmas))
+        if pick is None:
+            return
+        surviving = []
+        for (actor, selected, local, branch, _), vs in zip(
+            choices, variants, strict=True
+        ):
+            values = tuple(f for f in vs if f.lemma == lemmas[pick])
+            if values:
+                branch = restrict(branch, ("morph", selected.index(i)), values)
+                surviving.append((actor, selected, local, branch, branch.solve()))
+        choices = surviving
+    index = 0
+    if len(choices) > 1:
+        if not choose:
+            return
+        index = choose(
+            subject,
+            indices[-1],
+            "subject_distribution",
+            Axis.SHARED_SUBJECT,
+            tuple(describe(prefix.tokens, j) for j, *_ in choices),
+        )
+        if index is None:
+            return
+    _, selected, local, branch, result = choices[index]
+    if narrow:
+        result=narrow(local.tokens,branch,result,indices=selected)
+    if result.count==1:
+        return restore_clause(branch,result,selected)
+
+
 def compose(prefix, narrow=None, choose=None):
     domains = prefix.domains
     conjunction = marker(domains[0], "а", "CONJ")
@@ -167,9 +256,17 @@ def compose(prefix, narrow=None, choose=None):
         indices = list(range(start, stop))
         if not indices:
             return None
-        if roots and operator in {"AND","OR"} and subject is not None and any(finite(v) for v in domains[start]):
-            indices.insert(0, subject)
-        part = clause(prefix, indices, narrow, forms)
+        if roots:
+            from .analytic import Future
+            previous = forms[roots[-1]]
+            if (isinstance(previous, Future)
+                    and any(v.pos == "INFN" for i in indices for v in domains[i])
+                    and not any(finite(v) for i in indices for v in domains[i])):
+                indices.insert(0, previous.auxiliary)
+            part = next_clause(prefix, indices, subject, forms, narrow, choose,
+                               binder is not None or indices[0] < start)
+        else:
+            part = clause(prefix, indices, narrow, forms)
         if part is None:
             return None
         local, edges, root = part
@@ -180,6 +277,8 @@ def compose(prefix, narrow=None, choose=None):
             return None
         if binder is not None and roots and sources[0] != subject:
             return None
+        if roots and sources[0] == subject:
+            edges = tuple(replace(a,rule="shared_subject") if a.label=="nsubj" else a for a in edges)
         subject = sources[0]
         forms.update(local)
         roots.append(root)

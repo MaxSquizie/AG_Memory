@@ -19,10 +19,11 @@
 | `composition.py:343` | `composition` | SHARED_SUBJECT | TARGET ← root, root | фиксированные подписи (2) |
 | `contextual.py:104` | `select` | contextual.decide | передача исходной схемы | без изменений |
 | `contextual.py:121` | `decide` | DISCOURSE | TARGET ← text[a:b] + PREVIOUS ← previous['text'] | фиксированные подписи (6) |
-| `coordination.py:29` | `shared_objects` | SHARED_OBJECT | TARGET ← obj.dependent, obj.dependent | фиксированные подписи (2) |
-| `coordination.py:120` | `series` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(variants) |
-| `coordination.py:139` | `series` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(candidates) |
-| `coordination.py:146` | `series` | COLLECTIVE | TARGET ← left, right | фиксированные подписи (2) |
+| `coordination.py:32` | `shared_objects` | SHARED_OBJECT | TARGET ← obj.dependent, obj.dependent | фиксированные подписи (2) |
+| `coordination.py:75` | `distribute` | SCOPE | TARGET ← dep, roots[-1] | фиксированные подписи (3) |
+| `coordination.py:114` | `distribute` | SCOPE | TARGET ← min(*members, target), max(*members, target) | (f'Also modifies {label}', f'Does not modify {label}') |
+| `coordination.py:230` | `series` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(variants) |
+| `coordination.py:258` | `series` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(candidates) |
 | `degrees.py:55` | `compare` | MORPHOLOGY | TARGET ← i, i | поля формы ← tuple((dict(lemma=k[0], part_of_speech=k[1], case=k[2]) for k in groups)) |
 | `degrees.py:73` | `compare` | SCALE | TARGET ← i, i + 1 | подписи ← варианты сравнения |
 | `degrees.py:160` | `select` | degrees.compare | передача исходной схемы | без изменений |
@@ -33,28 +34,33 @@
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:86` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:160` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:347` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `frontier.py:360` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
 | `grammar.py:106` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
 | `groups.py:118` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
 | `groups.py:133` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
 | `groups.py:177` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
-| `groups.py:224` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | tuple(options) |
-| `groups.py:240` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
-| `groups.py:292` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
+| `groups.py:223` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | options |
+| `groups.py:246` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
+| `groups.py:298` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
 | `nesting.py:305` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
 | `nesting.py:338` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
+| `nominal_projection.py:292` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
+| `nominal_projection.py:316` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
+| `nominal_projection.py:406` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
 | `pragmatics.py:80` | `interpret` | SPEECH_ACT | TARGET ← (start, end) + PREVIOUS ← context | подписи ← FUNCTIONS |
 | `probes.py:119` | `sites` | MORPHOLOGY, SPELLING | TARGET ← address | поля формы ← формы из supports[morph] |
 | `probes.py:135` | `sites` | ATTACHMENT | TARGET ← address | головы из supports[head] |
 | `probes.py:146` | `sites` | RELATION | TARGET ← address + GOVERNOR ← describe(tokens, heads[0]) | метки дуг из supports[head] |
 | `probes.py:168` | `sites` | STRUCTURE | TARGET ← address | связь и маркер из supports[head] |
 | `reference.py:272` | `resolve` | REFERENCE | TARGET ← f'{token.surface} [{token.start},{token.end})' | подписи ← живые референты после согласования |
-| `scopes.py:54` | `nominal_assertion` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
+| `scopes.py:56` | `nominal_assertion` | PREDICATION | TARGET ← 0, root | фиксированные подписи (2) |
+| `scopes.py:184` | `next_clause` | MORPHOLOGY | TARGET ← i, i | поля формы ← tuple(lemmas) |
+| `scopes.py:200` | `next_clause` | SHARED_SUBJECT | TARGET ← subject, indices[-1] | tuple((describe(prefix.tokens, j) for j, *_ in choices)) |
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:54` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |
 | `slots.py:87` | `validate_slots` | SPELLING | TARGET ← i | предложенное исправление ← form.correction |
 | `slots.py:144` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
-| `slots.py:271` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{head.start},{head.end})' | роли ← Solution.supports()[slot] |
+| `slots.py:273` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{head.start},{head.end})' | роли ← Solution.supports()[slot] |
 | `speech.py:164` | `separate` | BOUNDARY | TARGET ← f'{tokens[i].surface} [{tokens[i].start},{tokens[i].end})' | фиксированные подписи (2) |
 | `syntax_selection.py:47` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
 | `syntax_selection.py:78` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |

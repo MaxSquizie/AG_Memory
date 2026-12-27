@@ -163,6 +163,8 @@ def _member_in_group(choice, member, governed, dependent):
 
 def member_in_group(choice, member, dependent):
     arc = choice.arc
+    if arc.label == "appos":
+        return isinstance(member, Attachment) and member.arc.label == "amod" and member.arc.head == dependent
     group_end = choice.marker.dependent - 1 if choice.marker else dependent
     return (
         isinstance(member, Attachment)
@@ -246,7 +248,7 @@ def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool
 def _nominal_group_constraints(dependent: int, choices: tuple[Head, ...]):
     intervening = defaultdict(set)
     for choice in choices:
-        if not isinstance(choice, Attachment) or choice.arc.label != "nmod":
+        if not isinstance(choice, Attachment) or choice.arc.label not in {"nmod","appos"}:
             continue
         arc = choice.arc
         group_end = choice.marker.dependent - 1 if choice.marker else dependent
@@ -282,6 +284,8 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
     from .analytic import analytic_domains
     originals = prefix.domains
     morphology, arcs = analytic_domains(prefix)
+    from .dependencies import designations
+    arcs = (*arcs, *designations(prefix.tokens, morphology))
     count = len(morphology)
     domains = {}
     factors = []

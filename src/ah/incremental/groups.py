@@ -39,9 +39,9 @@ def connected_members(arcs, index):
             for a in arcs
             if a.head in members
             and (
-                a.label in {"amod", "nmod", "nummod", "flat", "compound", "conj", "cc"}
+                a.label in {"amod", "nmod", "appos", "clarification", "nummod", "flat", "compound", "conj", "cc"}
                 or a.rule == "attribute_degree"
-                or (a.label == "punct" and a.rule == "series")
+                or (a.label == "punct" and a.rule in {"series","detached_member"})
                 or (a.label == "case" and a.head != index)
             )
         )
@@ -214,22 +214,28 @@ def insertion(prefix, parse, choose):
 
 
 def insert_span(prefix, forms, arcs, root, left, right, choose):
-    host = forms[left - 1]
-    matches = [
-        f for f in prefix.domains[right - 1] if f.pos == "NOUN" and f.case == host.case and host.pos == "NOUN"
-    ]
-    options = ["Parenthetical comment", "Clarification or argument"]
-    if matches:
-        options.append("Apposition to the preceding noun")
-    selected = choose(
-        left + 1,
-        right - 1,
-        "group",
-        Axis.GROUP,
-        tuple(options),
-    )
-    if selected != 0:
+    from .nominal_projection import detached_layouts
+
+    layouts = tuple(detached_layouts(prefix, forms[left-1], left, right))
+    options = tuple(dict.fromkeys(x.kind for x in layouts)) + ("Parenthetical comment",)
+    if len(options)==1:
+        options += ("Unresolved insertion",)
+    selected = choose(left + 1, right - 1, "group", Axis.GROUP, options)
+    if selected is None or options[selected]=="Unresolved insertion":
         return
+    if options[selected]!="Parenthetical comment":
+        from .nominal_projection import resolve_forms
+        layout = resolve_forms([x for x in layouts if x.kind==options[selected]], choose)
+        if not layout:
+            return
+        forms.update(layout.forms)
+        for h,label,d in layout.edges:
+            rule = "attribute_degree" if label=="advmod" else "detached_member"
+            arcs.append(Arc(h,d,label,forms[h],forms[d],rule))
+        for j in (left,right):
+            forms[j]=prefix.domains[j][0]
+            arcs.append(Arc(left-1,j,"punct",forms[left-1],forms[j],"detached_member"))
+        return True
     for i in range(left, right + 1):
         choices = tuple(f for f in prefix.domains[i] if not f.correction)
         if not choices:

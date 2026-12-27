@@ -21,7 +21,7 @@ from .groups import Region, detached, discourse, project, insertion, abbreviatio
 from .slots import validate_slots
 from .valency import with_valency
 from .nesting import nested
-from .coordination import series, shared_objects
+from .coordination import series, distribute
 from .dependent import infinitive, dependent_regions
 from .predication import short_predicate, modal_regions
 
@@ -228,7 +228,20 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                     return Decision(source, continuable, True, 1, (), (), tuple(probes),
                                     reading=reading, query=query, scope=scope)
     structured = None
-    if terminal and boundary != "?" and not result.exists:
+    if terminal and boundary != "?" and not project_calendar and not probes and not issues:
+        from .nominal_projection import count_layouts, series_layouts, project_groups
+        from ah.russian_grammar.parser import AnalysisBudgetExceeded
+        try:
+            if not result.exists:
+                structured = project_groups(prefix,series_layouts(prefix),narrow,choose,regions)
+            if not structured and not probes and not issues and any(
+                any(f.pos=="NUMR" or "NUMB" in f.grammemes for f in domain) for domain in prefix.domains
+            ):
+                structured = project_groups(prefix,count_layouts(prefix),narrow,choose,regions)
+        except AnalysisBudgetExceeded as exc:
+            report("COMPUTATION_LIMIT",str(exc))
+            return Decision(source,continuable,terminal,0,(),tuple(issues))
+    if terminal and boundary != "?" and not result.exists and not structured and not probes and not issues:
         from .degrees import coordinated
         structured = coordinated(prefix, choose, regions)
     if (
@@ -254,7 +267,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         structured = series(prefix, choose, regions)
     if structured and not structured[1].tree:
         reading, scope = structured
-        updated = shared_objects(reading, scope, choose, regions)
+        updated, scope = distribute(reading, scope, choose, regions,tokens)
         structured = (updated, scope) if updated else None
     if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
         from .degrees import compare
