@@ -118,6 +118,10 @@ class PrefixPairs:
         self.analytic_pairs = {}
         self._trial = None
         self.witnesses = set()
+        self.position_networks = {}
+        self.position_charts = {}
+        self.position_forests = {}
+        self.position_sources = {}
         self.pair_checks = 0
         self.reading_checks = 0
 
@@ -197,6 +201,10 @@ class PrefixPairs:
         self._update(index, domain)
         self._domains[index] = domain
         self._versions[index] += 1
+        self.position_networks.clear()
+        self.position_charts.clear()
+        self.position_forests.clear()
+        self.position_sources.clear()
         self._trial = None
         self.witnesses.clear()
         self.analytic_pairs = {

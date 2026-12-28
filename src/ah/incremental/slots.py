@@ -104,8 +104,14 @@ def validate_slots(
     from .voice import resolve_voice
 
     if not issues:
+        voice_tokens=tokens
+        if decision.recovery:
+            voice_tokens=tuple(
+                replace(t,start=start,end=end) if j in decision.recovery.inherited else t
+                for j,t in enumerate(tokens)
+            )
         resolved = resolve_voice(
-            reading, grammar_choice(selector, decision.source, tokens, text, probes, issues)
+            reading, grammar_choice(selector, decision.source, voice_tokens, text, probes, issues)
         )
         if resolved is None:
             return replace(decision, probes=tuple(probes), issues=tuple(issues))
@@ -252,9 +258,16 @@ def validate_slots(
                 ),
                 *unit_members(reading, dep),
             ]
+            target=""
             if decision.recovery:
-                indices = [j for j in indices if j not in decision.recovery.inherited] or indices
-            left, right = min(tokens[j].start for j in indices), max(tokens[j].end for j in indices)
+                visible=[j for j in indices if j not in decision.recovery.inherited]
+                if not visible:
+                    origin,a,b=decision.recovery.fragments[dep]
+                    phrase=" ".join(tokens[j].surface for j in sorted(set(indices)))
+                    target=f"{phrase} [{origin}:{a},{b})"
+                indices=visible
+            left=min((tokens[j].start for j in indices),default=start)
+            right=max((tokens[j].end for j in indices),default=end)
             if not options:
                 issues.append(
                     issue(
@@ -287,7 +300,7 @@ def validate_slots(
                         address = f"{origin}:{address}"
                 role = choose(
                     dep,
-                    Focus(Axis.ROLE, governor=f"{head.surface} [{address}"),
+                    Focus(Axis.ROLE, target=target, governor=f"{head.surface} [{address}"),
                     options,
                     left=left,
                     right=right,

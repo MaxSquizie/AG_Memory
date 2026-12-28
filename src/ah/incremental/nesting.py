@@ -17,10 +17,12 @@ class Branch:
     root: int | None = None
 
 
-def nested(prefix, parse, choose, regions):
+def nested(prefix, parse, choose, regions, *, verified=None):
     tokens = prefix.tokens
     domains = prefix.domains
     heads = {i for i, d in enumerate(domains) if any(finite(f) and not f.correction for f in d)}
+    if verified is not None:
+        heads = {leaf[2] for leaf in verified.values()}
     if len(heads) < 2:
         return
     forms = {}
@@ -35,11 +37,18 @@ def nested(prefix, parse, choose, regions):
     def split(lo, hi):
         if lo >= hi or not any(lo <= i < hi for i in heads):
             return
+        if verified is not None and tuple(range(lo, hi)) in verified:
+            ids = tuple(range(lo, hi))
+            leaves.append(ids)
+            return Branch("ATOM", ids, root=len(leaves) - 1)
         stack = []
         stops = []
         for i in range(lo, hi):
             delimit(stack, tokens[i].surface)
-            if not stack and tokens[i].surface in {",", ";", ":"}:
+            if (
+                not stack and tokens[i].surface in {",", ";", ":"}
+                and (verified is None or not any(i in leaf for leaf in verified))
+            ):
                 stops.append(i)
         if stack:
             return
@@ -121,7 +130,7 @@ def nested(prefix, parse, choose, regions):
                 )
                 if conj(right, "что") and not any(
                     a.label == "nsubj" and right < a.dependent < hi and right < a.head < hi
-                    for a in prefix.arcs
+                    for a in (prefix.arcs if verified is None else (arc for _, edges, _ in verified.values() for arc in edges))
                 ):
                     wh = True
                 if polar or wh:
@@ -190,8 +199,10 @@ def nested(prefix, parse, choose, regions):
                 series.append((i, link, adverbs[1][0]))
                 omitted.update((i, i + 1))
         kept = tuple(i for i in ids if i not in omitted)
-        local = project(prefix, kept)
-        if not compile_prefix(local, closed=True).solve().exists:
+        if verified is not None:
+            if kept not in verified:
+                return
+        elif not compile_prefix(project(prefix, kept), closed=True).solve().exists:
             return
         leaves.append(kept)
         return Branch("ATOM", ids, root=len(leaves) - 1)
@@ -212,6 +223,7 @@ def nested(prefix, parse, choose, regions):
         return
     roots = []
     arcs = []
+    embedded = {}
     for n, ids in enumerate(leaves):
         part = parse(ids)
         if not part:
@@ -244,6 +256,16 @@ def nested(prefix, parse, choose, regions):
             (forms[quant],) = variants
             if begin < quant:
                 forms[begin] = marker(domains[begin], "не", "PRCL")
+        if verified is not None and any(a.rule == "controlled_infinitive" for a in edges):
+            from .composition import controlled
+
+            result = controlled(prefix, ids, choose, regions, verified=edges)
+            if not result:
+                return
+            selected, links, inner_roots, branch = result
+            if selected != assigned or set(links) != set(edges) or inner_roots[0] != root:
+                return
+            embedded[n] = (branch, inner_roots)
         forms.update(assigned)
         roots.append(root)
         arcs.extend(edges)
@@ -265,6 +287,8 @@ def nested(prefix, parse, choose, regions):
     def resolve(node):
         op = node.operator
         if op == "ATOM":
+            if node.root in embedded:
+                return embedded[node.root][0]
             body = Branch(op, node.anchors, root=roots[node.root])
             if node.root in binders:
                 quant, begin = binders[node.root]
@@ -346,12 +370,21 @@ def nested(prefix, parse, choose, regions):
             ):
                 return
         if op == "CONTRAST":
-            regions.append(Region("contrast",node.anchors,left.root,evidence=(left.root,right.root)))
+            def principal(branch):
+                while branch.root is None and branch.children:
+                    branch = branch.children[0]
+                return branch.root
+
+            pair = principal(left), principal(right)
+            if None in pair:
+                return
+            regions.append(Region("contrast", node.anchors, pair[0], evidence=pair))
             op = "AND"
         return Branch(op, node.anchors, (left, right))
 
     resolved = resolve(tree)
     if resolved:
+        roots = [r for n, root in enumerate(roots) for r in embedded.get(n, (None, (root,)))[1]]
         return Reading(tuple(forms[i] for i in range(len(tokens))), tuple(arcs), tuple(roots), ()), Scope(
             resolved.operator, resolved.anchors, tuple(roots), tree=resolved
         )

@@ -111,3 +111,24 @@ def modality(forms, head, verb, choose, embedded=False):
         options,
     )
     return options[choice] if choice is not None else None
+
+
+def supports_dependency(decision, a):
+    reading = decision.reading
+    if a.label in {"discourse", "vocative", "punct", "parataxis"}:
+        return a.rule == "detached" or (a.label == "punct" and a.rule in {"series","detached_member"})
+    if a.label == "aux":
+        return a.rule == "analytic_future" and a.head in reading.roots
+    if a.label in {"cop", "aux:pass"}:
+        return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
+    if a.label == "case":
+        return a.head in dict(decision.roles) or any(
+            b.label in {"nmod","clarification"} and b.dependent == a.head for b in reading.arcs
+        )
+    if a.label in {"nmod", "appos", "clarification", "amod", "nummod", "flat", "compound", "conj", "cc"}:
+        return a.head not in reading.roots or a.head_reading.pos == "NOUN"
+    if a.rule == "attribute_degree":
+        return a.head not in reading.roots
+    if a.label in {"obl", "advmod"}:
+        return a.dependent in dict(decision.roles)
+    return a.label in ROLES or a.label == "neg"

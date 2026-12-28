@@ -13,6 +13,7 @@ class Axis(Enum):
     SHARED_SUBJECT = "subject distribution"
     SHARED_OBJECT = "object distribution"
     ELLIPSIS = "missing predicate"
+    RESTORATION = "implicit grammatical position"
     VOICE = "grammatical voice"
     MODALITY = "modality"
     DETACHED = "detached phrase function"

@@ -17,7 +17,7 @@ from ah.russian_grammar.prepositions import TOKEN
 
 from .driver import Step
 from .execution import active_run
-from .grammar import QUESTIONS, ROLES
+from .grammar import QUESTIONS, ROLES, supports_dependency
 from .groups import unit_members
 
 
@@ -62,26 +62,7 @@ class FrontierGrammar:
         if not decision.admissible or reading is None or reading.pending or not reading.roots:
             raise ValueError("FRONTIER_NOT_ADMITTED")
 
-        def supported(a):
-            if a.label in {"discourse", "vocative", "punct", "parataxis"}:
-                return a.rule == "detached" or (a.label == "punct" and a.rule in {"series","detached_member"})
-            if a.label == "aux":
-                return a.rule == "analytic_future" and a.head in reading.roots
-            if a.label in {"cop", "aux:pass"}:
-                return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
-            if a.label == "case":
-                return a.head in dict(decision.roles) or any(
-                    b.label in {"nmod","clarification"} and b.dependent == a.head for b in reading.arcs
-                )
-            if a.label in {"nmod", "appos", "clarification", "amod", "nummod", "flat", "compound", "conj", "cc"}:
-                return a.head not in reading.roots or a.head_reading.pos == "NOUN"
-            if a.rule == "attribute_degree":
-                return a.head not in reading.roots
-            if a.label in {"obl", "advmod"}:
-                return a.dependent in dict(decision.roles)
-            return a.label in ROLES or a.label == "neg"
-
-        if not all(map(supported, reading.arcs)):
+        if not all(supports_dependency(decision, a) for a in reading.arcs):
             raise ValueError("SCOPE_NOT_COVERED")
         phrases = {}
         offset = decision.source[1]
@@ -426,6 +407,7 @@ def commit_frontier(
         step = replace(
             step,
             tokens=recovery.tokens,
+            domains=tuple((getattr(f,"infinitive",f),) for f in recovery.reading.morphology),
             decision=replace(
                 step.decision,
                 source=(source, 0, len(fragment)),
@@ -728,7 +710,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     recovery = d.recovery
     if not recovery or not d.admissible or step not in driver.history[source][2]:
         raise ValueError("ELLIPSIS_UNGROUNDED")
-    if recovery.scope:
+    if recovery.scope and not recovery.previous_clause:
         return commit_frontier(step,driver.history[source][1],store,binding,release,selector,
                                source_revision=driver.history[source][0].source_revision)
     parent, left, right = recovery.antecedent
@@ -758,7 +740,8 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     composite = replace(
         step,
         tokens=recovery.tokens,
-        decision=replace(d, source=(source, 0, len(text)), reading=recovery.reading),
+        domains=tuple((getattr(f,"infinitive",f),) for f in recovery.reading.morphology),
+        decision=replace(d, source=(source, 0, len(text)), reading=recovery.reading, scope=recovery.scope),
     )
     release.validate_store(store._store)
     return interpret_full(

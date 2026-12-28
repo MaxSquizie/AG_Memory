@@ -14,6 +14,7 @@ from .separators import Solution, solve
 class Anchor(Enum):
     ROOT = auto()
     PENDING = auto()
+    ABSENT = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,7 +174,7 @@ def member_in_group(choice, member, dependent):
     )
 
 
-def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
+def _options(arcs: tuple[Arc, ...], count: int, virtual=frozenset()) -> list[list[Attachment]]:
     markers = defaultdict(list)
     for arc in arcs:
         if arc.label in {"case", "nummod"}:
@@ -196,7 +197,7 @@ def _options(arcs: tuple[Arc, ...], count: int) -> list[list[Attachment]]:
                 if numeral.case=="nomn":continue
             if arc.head == marker.dependent:
                 continue
-            if arc.label == "obl" or arc.head < marker.dependent:
+            if arc.label == "obl" or arc.head < marker.dependent or arc.head in virtual or marker.dependent in virtual:
                 incoming[arc.dependent].append(Attachment(arc, marker))
     return incoming
 
@@ -222,7 +223,7 @@ def _depth_limits(incoming: list[list[Attachment]]) -> list[int]:
     return [count - 1 if parents else limit for parents, limit in zip(remaining, limits)]
 
 
-def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool):
+def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool, intervals=True):
     dependent_key = ("head", dependent)
     by_nominal = defaultdict(set)
     by_marker = defaultdict(set)
@@ -233,7 +234,7 @@ def _case_constraints(dependent: int, choices: tuple[Head, ...], *, closed: bool
         arc = choice.arc
         if arc.label in {"case", "nummod"}:
             by_nominal[arc.head].add(choice)
-            for modifier in range(dependent + 1, arc.head):
+            for modifier in range(dependent + 1, arc.head) if intervals else ():
                 by_modifier[modifier].add(choice)
         if choice.marker:
             by_marker[choice.marker.dependent].add(choice)
@@ -261,13 +262,14 @@ def _nominal_group_constraints(dependent: int, choices: tuple[Head, ...]):
         )
 
 
-def _root_paths(morphology, incoming):
+def _root_paths(morphology, incoming, extra_roots=()):
     children = defaultdict(set)
     for choices in incoming:
         for choice in choices:
             arc = choice.arc
             children[arc.head, arc.head_reading].add((arc.dependent, arc.dependent_reading))
     frontier = {(i, f) for i, forms in enumerate(morphology) for f in forms if finite(f)}
+    frontier.update(extra_roots)
     depths = [set() for _ in morphology]
     for depth in range(len(morphology)):
         if not frontier:
@@ -280,7 +282,7 @@ def _root_paths(morphology, incoming):
     return tuple(tuple(sorted(values)) for values in depths)
 
 
-def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
+def compile_prefix(prefix: PrefixPairs, *, closed: bool = False, projection=None) -> Compiled:
     from .analytic import analytic_domains
     originals = prefix.domains
     morphology, arcs = analytic_domains(prefix)
@@ -293,8 +295,14 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
     if closed and not count:
         return Compiled({("source", 0): ()}, (), (), (Diagnostic("NO_DATA", None),))
 
-    incoming = _options(arcs, count)
-    depths = _root_paths(morphology, incoming) if closed else tuple(
+    virtual = projection.virtual if projection else frozenset()
+    if projection:
+        arcs = projection.edges(morphology, arcs)
+    incoming = _options(arcs, count, virtual)
+    if projection:
+        projection.constrain(incoming)
+    extra = projection.predicates if projection else frozenset()
+    depths = _root_paths(morphology, incoming, extra) if closed else tuple(
         tuple(range(limit + 1)) for limit in _depth_limits(incoming)
     )
     slots = defaultdict(set)
@@ -303,12 +311,17 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
         morph_key, head_key, depth_key = ("morph", index), ("head", index), ("depth", index)
         domains[morph_key] = forms
         choices = [*incoming[index]]
-        if any(finite(form) for form in forms):
+        if any(finite(form) or (index,form) in extra for form in forms):
             choices.append(Anchor.ROOT)
         if not closed:
             choices.append(Anchor.PENDING)
+        if index in virtual:
+            choices.append(Anchor.ABSENT)
+            domains[morph_key] = (*forms, None)
+        if projection:
+            choices = projection.choices(index, choices)
         domain = domains[head_key] = tuple(choices)
-        domains[depth_key] = depths[index]
+        domains[depth_key] = tuple(sorted({0,*depths[index]})) if index in virtual else depths[index]
 
         if not forms:
             diagnostics.append(Diagnostic("NO_DATA", index))
@@ -330,9 +343,11 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
             if isinstance(choice, Attachment):
                 rows.append((choice, choice.arc.dependent_reading))
                 heads.add(choice.arc.head)
+            elif choice is Anchor.ABSENT:
+                rows.append((choice,None))
             else:
                 rows.extend((choice, form) for form in forms
-                            if choice is Anchor.PENDING or finite(form))
+                            if choice is Anchor.PENDING or finite(form) or (index,form) in extra)
             if (slot := _slot(choice)) is not None:
                 slots[slot].add(index)
         factors.append(TableFactor((head_key, morph_key), rows))
@@ -350,8 +365,13 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
                 (head_key, depth_key, ("depth", head)),
                 _head_depth_agrees, (head,),
             ))
-        factors.extend(_case_constraints(index, domain, closed=closed))
-        factors.extend(_nominal_group_constraints(index, domain))
+        # Virtual positions have no surface order until their hosts are known.
+        # Apply the same interval constraints after compacting the selected tree.
+        if not projection:
+            factors.extend(_case_constraints(index, domain, closed=closed))
+            factors.extend(_nominal_group_constraints(index, domain))
+        else:
+            factors.extend(_case_constraints(index,domain,closed=closed,intervals=False))
 
     for root, forms in enumerate(morphology):
         for form in forms[len(originals[root]):]:
@@ -369,4 +389,6 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False) -> Compiled:
                 (("head", left), ("head", right)),
                 _different_slots, (slot,),
             ))
+    if projection:
+        projection.link(domains, factors)
     return Compiled(domains, tuple(factors), prefix.versions, tuple(diagnostics))

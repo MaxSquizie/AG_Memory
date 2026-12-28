@@ -93,7 +93,7 @@ def predicate_group(prefix, ids, narrow):
     )
 
 
-def controlled(prefix, ids, choose, regions, *, selected=None):
+def controlled(prefix, ids, choose, regions, *, selected=None, verified=None):
     tokens = prefix.tokens
     domains = prefix.domains if selected is None else tuple((form,) for form in selected)
     heads = [i for i in ids if any(finite(f) and not f.correction for f in domains[i])]
@@ -181,6 +181,11 @@ def controlled(prefix, ids, choose, regions, *, selected=None):
     if len(objects) == 2:
         controllers = objects
     controllers = controllers_for(forms,head,controllers,subjects)
+    if verified is not None and len(objects) == 2:
+        # The two-object construction assigns iobj only to the controller.
+        # Reuse the selected attachment instead of asking the same question.
+        recipients = {a.dependent for a in verified if a.head == head and a.label == "iobj"}
+        controllers = [i for i in controllers if i in recipients]
     if mode == "OTHER_DEPENDENT_ACTION" and not controllers:
         return
     controller = None

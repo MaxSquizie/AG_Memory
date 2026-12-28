@@ -214,6 +214,20 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             compiled = question_constraints(compiled)
         result = compiled.solve(closed_engine)
     regions = []
+    if not terminal and len(tokens) >= 4:
+        from ah.russian_grammar.parser import AnalysisBudgetExceeded
+
+        from .gap_alignment import project as advance_positions
+
+        try:
+            if advance_positions(prefix, source):
+                continuable = True
+                waits = (
+                    *waits,
+                    Expectation(len(tokens) - 1, "parallel", "1", "boundary"),
+                )
+        except AnalysisBudgetExceeded as exc:
+            report("COMPUTATION_LIMIT", str(exc))
     if boundary == "?" and not result.exists:
         alternative = alternative_question(turn, prefix, text)
         if alternative:
@@ -247,14 +261,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             if structured is False:
                 structured = None
                 ordinary_selected = True
-            if not result.exists and not structured and not probes and not issues:
+            if not structured and not probes and not issues:
                 from .ellipsis import validate_recovery
                 from .gap_alignment import project as recover_group
-                from .parallel import parallel
 
                 restored = recover_group(prefix, source, choose, report)
-                if not restored and not probes and not issues:
-                    restored = parallel(prefix, source, narrow, choose)
                 if restored and not issues:
                     decision = Decision(
                         source, continuable, True, 1, (), (), tuple(probes), recovery=restored

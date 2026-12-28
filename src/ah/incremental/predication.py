@@ -9,13 +9,29 @@ from .scopes import Scope
 
 def agrees(subject, predicate):
     return subject.number == predicate.number and (
-        subject.number == "plur" or not predicate.gender or subject.gender == predicate.gender
+        subject.number == "plur"
+        or not predicate.gender
+        or subject.gender == predicate.gender
     )
+
+
+def short_link(predicate, dependent):
+    if dependent.pos in {"NPRO", "NOUN"}:
+        if dependent.case == "nomn" and agrees(dependent, predicate):
+            return "nsubj:pass" if predicate.pos == "PRTS" else "nsubj"
+        if dependent.case == "ablt":
+            return "obl"
+    if dependent.pos == "ADVB":
+        return "advmod"
+    if dependent.pos == "PRCL" and dependent.lemma == "не":
+        return "neg"
 
 
 def short_predicate(prefix, narrow):
     domains = prefix.domains
-    if len(domains) < 2 or any(finite(f) and not f.correction for domain in domains for f in domain):
+    if len(domains) < 2 or any(
+        finite(f) and not f.correction for domain in domains for f in domain
+    ):
         return
     roots = [i for i, d in enumerate(domains) if any(f.pos in {"ADJS", "PRTS"} and not f.correction for f in d)]
     if len(roots) != 1:
@@ -56,16 +72,11 @@ def short_predicate(prefix, narrow):
         return
     supports = solved.supports()
     forms = tuple(next(iter(supports["morph", i])) for i in range(len(domains)))
-    passive = forms[root].pos == "PRTS"
     arcs = []
     for i, f in enumerate(forms):
-        if i == root:
-            continue
-        label = (
-            ("nsubj:pass" if passive else "nsubj")
-            if i == subject
-            else {"ADVB": "advmod", "PRCL": "neg"}.get(f.pos, "obl")
-        )
+        if i == root:continue
+        label=short_link(forms[root],f)
+        if not label:return
         arcs.append(Arc(root, i, label, forms[root], f, "short_predication"))
     return Reading(forms, tuple(arcs), (root,), ()), Scope("ATOM", (), (root,))
 

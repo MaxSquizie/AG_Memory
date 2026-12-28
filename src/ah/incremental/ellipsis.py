@@ -4,7 +4,7 @@ from ah.russian_grammar.parser import Occurrence
 
 from .compiler import Reading
 from .diagnostics import issue
-from .grammar import CONTRAST
+from .grammar import CONTRAST, supports_dependency
 from .prefix_pairs import finite
 from .probe_templates import Axis
 from .probes import ask
@@ -20,6 +20,8 @@ class Recovery:
     scope: Scope | None = None
     inherited: tuple[int, ...] = ()
     regions: tuple = ()
+    conditional: tuple[int, ...] = ()
+    previous_clause: bool = False
 
 
 def recover(prefix, decision, turn, text, history, selector):
@@ -32,15 +34,14 @@ def recover(prefix, decision, turn, text, history, selector):
     )
     if len(tokens) < start + 2:
         return decision
-    marked = tokens[start + 1].surface in {"—", "–", "-"}
+    marked = any(t.surface in {"—", "–", "-"} for t in tokens[start:])
     if not marked and not (turn.reply_to or start):
         return decision
-    rest = start + 1 + int(marked)
-    if len(tokens) <= rest:
+    if decision.probes or any(i.code == "COMPUTATION_LIMIT" for i in decision.issues):
         return decision
-    if any(finite(f) for domain in prefix.domains for f in domain):
-        return decision
-    if not any(f.case == "nomn" for f in prefix.domains[start]):
+    if any(finite(f) for domain in prefix.domains for f in domain) and not (
+        start or turn.reply_to
+    ):
         return decision
     candidates = []
     uncertain = []
@@ -56,10 +57,14 @@ def recover(prefix, decision, turn, text, history, selector):
             continue
         if turn.reply_to and d.source[0] != turn.reply_to:
             continue
-        for root in d.reading.roots:
+        controlled = (
+            d.scope is not None and d.scope.operator == "EMBED"
+            and any(a.rule == "controlled_infinitive" for a in d.reading.arcs)
+        )
+        for root in (d.reading.roots[:1] if controlled else d.reading.roots):
             verb = step.tokens[root]
             label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
-            if d.scope or len(d.reading.roots) != 1:
+            if not controlled and ((d.scope and d.scope.operator != "ATOM") or len(d.reading.roots) != 1):
                 uncertain.append(label)
                 continue
             from ah.russian_grammar.parser import AnalysisBudgetExceeded
@@ -127,6 +132,42 @@ def recover(prefix, decision, turn, text, history, selector):
             defer=bool(uncertain),
         )
         return replace(decision, issues=(problem,), probes=tuple(probes))
+    candidate = candidates[chosen][1]
+    for j in candidate.conditional:
+        origin, a, b = candidate.fragments[j]
+        relation = next(
+            (arc.label for arc in candidate.reading.arcs if arc.dependent == j), "root"
+        )
+        answer = None
+        if selector:
+            probe, answer = ask(
+                selector,
+                turn.source,
+                decision.source[1:],
+                text[decision.source[1] : decision.source[2]],
+                Axis.RESTORATION,
+                (
+                    f"Restore {relation}: {candidate.tokens[j].surface} [{origin}:{a},{b})",
+                    "No transfer",
+                ),
+                slot="ellipsis",
+                offset=decision.source[1],
+                grounds=("antecedent", origin, relation),
+            )
+            probes.append(probe)
+        if answer != "1":
+            return replace(
+                decision,
+                issues=(
+                    issue(
+                        "AMBIGUOUS" if answer in {None, "?"} else "NO_ALTERNATIVE",
+                        decision.source,
+                        "transfer",
+                        terminal=True,
+                    ),
+                ),
+                probes=tuple(probes),
+            )
     result = replace(
         decision,
         complete=True,
@@ -157,6 +198,13 @@ def validate_recovery(decision, text, selector, prefix):
         for token, form in zip(r.tokens, r.reading.morphology, strict=True):
             local.append(token, (form,))
     checked = validate_slots(expanded, r.tokens, text, selector, prefix=local)
+    if checked.admissible and not all(
+        supports_dependency(checked, a) for a in checked.reading.arcs
+    ):
+        checked = replace(checked, issues=(issue(
+            "SCOPE_NOT_COVERED", checked.source, "restored dependency",
+            terminal=True, defer=True,
+        ),))
     return replace(
         checked, reading=None, scope=None, recovery=replace(r, reading=checked.reading)
     )

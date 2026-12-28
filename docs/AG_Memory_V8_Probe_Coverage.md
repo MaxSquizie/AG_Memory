@@ -14,9 +14,9 @@
 | Файл и строка | Функция | Ось или источник | Фокус | Различия |
 |---|---|---|---|---|
 | `composition.py:160` | `controlled` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(options) |
-| `composition.py:188` | `controlled` | CONTROL | TARGET ← verb, verb | tuple((describe(tokens, i) for i in controllers)) |
-| `composition.py:225` | `controlled` | ATTACHMENT | TARGET ← i, i | (describe(tokens, head), describe(tokens, verb)) |
-| `composition.py:343` | `composition` | SHARED_SUBJECT | TARGET ← root, root | фиксированные подписи (2) |
+| `composition.py:193` | `controlled` | CONTROL | TARGET ← verb, verb | tuple((describe(tokens, i) for i in controllers)) |
+| `composition.py:230` | `controlled` | ATTACHMENT | TARGET ← i, i | (describe(tokens, head), describe(tokens, verb)) |
+| `composition.py:348` | `composition` | SHARED_SUBJECT | TARGET ← root, root | фиксированные подписи (2) |
 | `contextual.py:104` | `select` | contextual.decide | передача исходной схемы | без изменений |
 | `contextual.py:121` | `decide` | DISCOURSE | TARGET ← text[a:b] + PREVIOUS ← previous['text'] | фиксированные подписи (6) |
 | `coordination.py:32` | `shared_objects` | SHARED_OBJECT | TARGET ← obj.dependent, obj.dependent | фиксированные подписи (2) |
@@ -33,14 +33,18 @@
 | `dependent.py:55` | `infinitive` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(viable) |
 | `dependent.py:79` | `infinitive` | CONTROL | TARGET ← root, root | tuple((describe(tokens, i) for i in controllers)) |
 | `dependent.py:119` | `dependent_regions` | CONTROL | TARGET ← i, i | tuple((describe(tokens, c) for c in controllers)) |
-| `ellipsis.py:101` | `recover` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
+| `ellipsis.py:106` | `recover` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
+| `ellipsis.py:143` | `recover` | RESTORATION | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:86` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:160` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:405` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
-| `gap_alignment.py:314` | `select_alignment` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(tuple(groups)) |
-| `gap_alignment.py:340` | `select_alignment` | ATTACHMENT | TARGET ← i, i | tuple((describe(prefix.tokens, j) for j in groups)) |
-| `gap_alignment.py:432` | `remap` | nesting.nested | передача исходной схемы | без изменений |
+| `frontier.py:416` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `gap_alignment.py:227` | `select_alignment` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(tuple(groups)) |
+| `gap_alignment.py:253` | `select_alignment` | ATTACHMENT | TARGET ← i, i | tuple((describe(prefix.tokens, j) for j in groups)) |
+| `gap_alignment.py:279` | `select_alignment` | STRUCTURE | TARGET ← i, i | tuple(({'dependency': label} for label in groups)) |
+| `gap_alignment.py:311` | `select_alignment` | RESTORATION | TARGET ← i, i | options |
+| `gap_alignment.py:497` | `project` | RESTORATION | TARGET ← min(anchors), max(anchors) | (f'Restore {label}: {describe(tokens, w.index)}', 'No transfer') |
+| `gap_alignment.py:517` | `remap` | nesting.nested | передача исходной схемы | без изменений |
 | `grammar.py:106` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
 | `groups.py:118` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
 | `groups.py:133` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
@@ -48,12 +52,11 @@
 | `groups.py:223` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | options |
 | `groups.py:246` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
 | `groups.py:298` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
-| `nesting.py:305` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
-| `nesting.py:338` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
+| `nesting.py:329` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
+| `nesting.py:362` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
 | `nominal_projection.py:292` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
 | `nominal_projection.py:316` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
 | `nominal_projection.py:400` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
-| `parallel.py:173` | `align` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(tuple(groups)) |
 | `pragmatics.py:80` | `interpret` | SPEECH_ACT | TARGET ← (start, end) + PREVIOUS ← context | подписи ← FUNCTIONS |
 | `probes.py:119` | `sites` | MORPHOLOGY, SPELLING | TARGET ← address | поля формы ← формы из supports[morph] |
 | `probes.py:135` | `sites` | ATTACHMENT | TARGET ← address | головы из supports[head] |
@@ -66,8 +69,8 @@
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:62` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |
 | `slots.py:95` | `validate_slots` | SPELLING | TARGET ← i | предложенное исправление ← form.correction |
-| `slots.py:152` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
-| `slots.py:288` | `validate_slots` | ROLE | TARGET ← text[left:right] (границы группы) + GOVERNOR ← f'{head.surface} [{address}' | роли ← Solution.supports()[slot] |
+| `slots.py:158` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
+| `slots.py:301` | `validate_slots` | ROLE | TARGET ← target + GOVERNOR ← f'{head.surface} [{address}' | роли ← Solution.supports()[slot] |
 | `speech.py:164` | `separate` | BOUNDARY | TARGET ← f'{tokens[i].surface} [{tokens[i].start},{tokens[i].end})' | фиксированные подписи (2) |
 | `syntax_selection.py:47` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
 | `syntax_selection.py:78` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |

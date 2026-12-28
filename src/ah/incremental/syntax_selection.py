@@ -112,6 +112,24 @@ def choose_dependencies(forest, source, text, selector):
     return forest, tuple(probes)
 
 
+def dependency_arc(i, j, label, m, n, root_index):
+    if label == "advmod" and n.pos == "PRCL":
+        if n.lemma != "не" or j + 1 != i:
+            return
+        label = "neg"
+    rule = "joint_dependencies"
+    if label == "advmod" and m.pos == "ADJF" and n.pos == "ADVB" and i != root_index:
+        rule = "attribute_degree"
+    if label == "obl:agent":
+        label = "obl"
+        rule = "passive_agent"
+    elif label == "obl" and m.pos == "PRTS" and n.case == "ablt":
+        rule = "passive_oblique"
+    if label in ALIASES:
+        rule, label = label, ALIASES[label]
+    return Arc(i, j, label, m, n, rule)
+
+
 def unique_reading(forest):
     # Several raw annotations can encode exactly one V8 reading.
     if not forest.count or any(len(ids) != 1 for ids in forest.supported_forms):
@@ -130,26 +148,10 @@ def unique_reading(forest):
             continue
         head, dep, label = min(forest.paths[key])
         j, n = forest.forms[dep[2]]
-        if label == "advmod" and n.pos == "PRCL":
-            if n.lemma != "не" or j + 1 != i:
-                return
-            label = "neg"
-        rule = "joint_dependencies"
-        if (
-            label == "advmod"
-            and m.pos == "ADJF"
-            and n.pos == "ADVB"
-            and i != forest.forms[root[2]][0]
-        ):
-            rule = "attribute_degree"
-        if label == "obl:agent":
-            label = "obl"
-            rule = "passive_agent"
-        elif label == "obl" and m.pos == "PRTS" and n.case == "ablt":
-            rule = "passive_oblique"
-        if label in ALIASES:
-            rule, label = label, ALIASES[label]
-        arcs.append(Arc(i, j, label, m, n, rule))
+        arc = dependency_arc(i, j, label, m, n, forest.forms[root[2]][0])
+        if arc is None:
+            return
+        arcs.append(arc)
         todo.extend((head, dep))
     return Reading(
         tuple(forms),

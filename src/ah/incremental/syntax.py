@@ -55,13 +55,34 @@ def allowed(requirement, flags):
 
 class Forest:
     def __init__(
-        self, tokens, previous=None, restrictions=(), form_choices=(), required_slots=0
+        self,
+        tokens,
+        previous=None,
+        restrictions=(),
+        form_choices=(),
+        required_slots=0,
+        *,
+        lexical=None,
+        shape=None,
     ):
         self.required_slots = required_slots
         self.tokens = tokens
         forms, by_word, links, roots, self.has_predicate, self.checks = compile_links(
-            tokens, previous
+            tokens, previous, lexical=lexical
         )
+        if shape is not None:
+            from .syntax_selection import dependency_arc
+
+            source_roots, edges = shape
+            roots = {k for k in roots if forms[k][0] in source_roots}
+
+            def matches(link):
+                h, a = forms[link.head]
+                d, b = forms[link.dependent]
+                arc = dependency_arc(h, d, link.label, a, b, source_roots[0])
+                return arc is not None and (h, d, arc.label) in edges
+
+            links = {link for link in links if matches(link)}
         self.forms = forms
         self.links = frozenset(links)
         self.roots = roots

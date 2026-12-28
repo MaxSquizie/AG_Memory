@@ -325,11 +325,11 @@ def predication(tokens, h, d, a, b, coordinators, has_predicate):
             yield "ccomp", "content_clause", "marked"
 
 
-def compile_links(tokens, previous=None):
+def compile_links(tokens, previous=None, *, lexical=None):
     forms = []
     by_word = []
     for i, token in enumerate(tokens):
-        readings = original_readings(token)
+        readings = original_readings(token) if lexical is None else lexical[i]
         domain = []
         for f in readings:
             if f.correction:
