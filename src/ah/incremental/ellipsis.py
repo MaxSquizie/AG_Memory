@@ -1,6 +1,12 @@
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
-from ah.russian_grammar.parser import Occurrence
+from ah.russian_grammar.parser import AnalysisBudgetExceeded, Occurrence
+
+if TYPE_CHECKING:
+    from .driver import Step
+    from .groups import Region
 
 from .compiler import Reading
 from .diagnostics import issue
@@ -12,6 +18,13 @@ from .scopes import Scope
 
 
 @dataclass(frozen=True, slots=True)
+class Transfer:
+    position: int
+    left: int
+    right: int
+
+
+@dataclass(frozen=True, slots=True)
 class Recovery:
     antecedent: tuple[str, int, int]
     fragments: tuple[tuple[str, int, int], ...]
@@ -20,11 +33,133 @@ class Recovery:
     scope: Scope | None = None
     inherited: tuple[int, ...] = ()
     regions: tuple = ()
-    conditional: tuple[int, ...] = ()
+    conditional: tuple[Transfer, ...] = ()
     previous_clause: bool = False
 
 
-def recover(prefix, decision, turn, text, history, selector):
+@dataclass(frozen=True, slots=True)
+class Parallel:
+    ordinary: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Distribution:
+    reading: Reading
+    series: "Region"
+
+
+@dataclass(frozen=True, slots=True)
+class History:
+    load: Callable[[], Iterable["Step"]]
+    allow_nominal: bool
+
+
+def advance_recovery(prefix, source):
+    """Update the open lattice without selecting or admitting a reading."""
+    from .gap_alignment import project
+
+    return len(prefix.tokens) >= 4 and project(prefix, source)
+
+
+def transfer_choice(choose, left, right, word, labels):
+    options = tuple(
+        f"Restore {label}: {word}" if label else "No transfer" for label in labels
+    )
+    return choose(left, right, "ellipsis", Axis.RESTORATION, options)
+
+
+def resolve_recovery(
+    prefix, decision, turn, text, selector, request: Parallel | Distribution | History
+):
+    """One admission point. A miss may resume parsing, a failed proof may not."""
+    from .frontier import grammar_choice
+    from .gap_alignment import project
+    from .parallel import distribute_series
+
+    if (
+        decision.recovery_rejected
+        or decision.recovery
+        or any(i.code == "COMPUTATION_LIMIT" for i in decision.issues)
+    ):
+        return decision
+    source = decision.source
+    probes = list(decision.probes)
+    issues = []
+    choose = grammar_choice(selector, source, prefix.tokens, text, probes, issues)
+
+    def report(code, *grounds, defer=False):
+        issues.append(issue(code, source, *grounds, terminal=True, defer=defer))
+
+    try:
+        if isinstance(request, Parallel):
+            candidate = project(
+                prefix, source, choose, report, ordinary=request.ordinary
+            )
+        elif isinstance(request, Distribution):
+            candidate = distribute_series(
+                prefix, source, request.reading, request.series
+            )
+            if candidate is None:
+                report("SCOPE_NOT_COVERED", "distributed series", defer=True)
+        elif isinstance(request, History):
+            if decision.complete and not (
+                request.allow_nominal
+                and decision.admissible
+                and decision.reading
+                and any(a.rule == "nominal_predication" for a in decision.reading.arcs)
+            ):
+                return decision
+            if probes or any(i.code == "NO_FRAME" for i in decision.issues):
+                return decision
+            candidate = _from_history(
+                prefix, decision, turn, text, request.load, selector, probes
+            )
+            if not isinstance(candidate, Recovery):
+                return candidate
+        else:
+            raise TypeError(request)
+
+        if not candidate and not issues:
+            if len(probes) == len(decision.probes):
+                return None
+            report("NO_ALTERNATIVE", "incomplete alignment")
+        if candidate and not issues:
+            for transfer in candidate.conditional:
+                j = transfer.position
+                origin, a, b = candidate.fragments[j]
+                relation = next(
+                    (arc.label for arc in candidate.reading.arcs if arc.dependent == j),
+                    "root",
+                )
+                word = f"{candidate.tokens[j].surface} [{origin}:{a},{b})"
+                answer = transfer_choice(
+                    choose, transfer.left, transfer.right, word, (relation, None)
+                )
+                if answer != 0:
+                    if not issues:
+                        report("NO_ALTERNATIVE", "unlicensed transfer")
+                    break
+        if not issues:
+            result = _admit(
+                prefix, decision, text, selector, candidate, probes, choose, issues
+            )
+            if result.admissible:
+                return result
+            return replace(result, recovery=None, recovery_rejected=True)
+    except AnalysisBudgetExceeded as exc:
+        report("COMPUTATION_LIMIT", str(exc))
+    return replace(
+        decision,
+        recovery_rejected=True,
+        complete=False,
+        reading=None,
+        scope=None,
+        issues=tuple(issues),
+        probes=tuple(probes),
+    )
+
+
+def _from_history(prefix, decision, turn, text, load, selector, probes):
     tokens = prefix.tokens
     start = int(
         any(
@@ -37,16 +172,15 @@ def recover(prefix, decision, turn, text, history, selector):
     marked = any(t.surface in {"—", "–", "-"} for t in tokens[start:])
     if not marked and not (turn.reply_to or start):
         return decision
-    if decision.probes or any(i.code == "COMPUTATION_LIMIT" for i in decision.issues):
-        return decision
     if any(finite(f) for domain in prefix.domains for f in domain) and not (
         start or turn.reply_to
     ):
         return decision
     candidates = []
     uncertain = []
-    probes = []
-    for step in history:
+    from .gap_alignment import continuations
+
+    for step in load():
         d = step.decision
         if (
             not step.boundary
@@ -71,30 +205,13 @@ def recover(prefix, decision, turn, text, history, selector):
             ):
                 uncertain.append(label)
                 continue
-            from ah.russian_grammar.parser import AnalysisBudgetExceeded
-
-            from .gap_alignment import continuations
-
-            try:
-                rows = list(
-                    dict.fromkeys(continuations(step, prefix, decision.source, start))
-                )
-                if len(rows) == 1:
-                    candidates.append((label, rows[0]))
-                elif rows:
-                    uncertain.append(label)
-            except AnalysisBudgetExceeded as exc:
-                return replace(
-                    decision,
-                    issues=(
-                        issue(
-                            "COMPUTATION_LIMIT",
-                            decision.source,
-                            str(exc),
-                            terminal=True,
-                        ),
-                    ),
-                )
+            rows = list(
+                dict.fromkeys(continuations(step, prefix, decision.source, start))
+            )
+            if len(rows) == 1:
+                candidates.append((label, rows[0]))
+            elif rows:
+                uncertain.append(label)
     options = tuple(label for label, _ in candidates) + tuple(uncertain)
     if not options:
         return decision
@@ -122,7 +239,7 @@ def recover(prefix, decision, turn, text, history, selector):
             if answer not in (None, "0", "?"):
                 chosen = int(answer) - 1
                 if nominal and chosen == len(options) - 1:
-                    return replace(decision, probes=(*decision.probes, *probes))
+                    return replace(decision, probes=tuple(probes))
                 reason = "SCOPE_NOT_COVERED"
             elif answer != "?":
                 reason = "NO_ALTERNATIVE" if answer == "0" else "PROBE_NO_ANSWER"
@@ -135,63 +252,30 @@ def recover(prefix, decision, turn, text, history, selector):
             terminal=True,
             defer=bool(uncertain),
         )
-        return replace(decision, issues=(problem,), probes=tuple(probes))
-    candidate = candidates[chosen][1]
-    for j in candidate.conditional:
-        origin, a, b = candidate.fragments[j]
-        relation = next(
-            (arc.label for arc in candidate.reading.arcs if arc.dependent == j), "root"
+        return replace(
+            decision, recovery_rejected=True, issues=(problem,), probes=tuple(probes)
         )
-        answer = None
-        if selector:
-            probe, answer = ask(
-                selector,
-                turn.source,
-                decision.source[1:],
-                text[decision.source[1] : decision.source[2]],
-                Axis.RESTORATION,
-                (
-                    f"Restore {relation}: {candidate.tokens[j].surface} [{origin}:{a},{b})",
-                    "No transfer",
-                ),
-                slot="ellipsis",
-                offset=decision.source[1],
-                grounds=("antecedent", origin, relation),
-            )
-            probes.append(probe)
-        if answer != "1":
-            return replace(
-                decision,
-                issues=(
-                    issue(
-                        "AMBIGUOUS" if answer in {None, "?"} else "NO_ALTERNATIVE",
-                        decision.source,
-                        "transfer",
-                        terminal=True,
-                    ),
-                ),
-                probes=tuple(probes),
-            )
-    if any(a.rule == "controlled_infinitive" for a in candidate.reading.arcs):
+    return candidates[chosen][1]
+
+
+def _admit(prefix, decision, text, selector, candidate, probes, choose, issues):
+    if candidate.previous_clause and any(
+        a.rule == "controlled_infinitive" for a in candidate.reading.arcs
+    ):
         from .composition import controlled
-        from .frontier import grammar_choice
         from .prefix_pairs import PrefixPairs
         from .probe_templates import Focus
 
-        issues = []
         local = PrefixPairs()
         for token, form in zip(
             candidate.tokens, candidate.reading.morphology, strict=True
         ):
             local.append(token, (form,), evaluate=False)
-        request = grammar_choice(
-            selector, decision.source, tokens, text, probes, issues
-        )
 
         def ask_restored(lo, hi, slot, axis, options):
             phrase = " ".join(t.surface for t in candidate.tokens[lo : hi + 1])
-            return request(
-                start, len(tokens) - 1, slot, Focus(axis, target=phrase), options
+            return choose(
+                0, len(prefix.tokens) - 1, slot, Focus(axis, target=phrase), options
             )
 
         regions = []
@@ -240,7 +324,7 @@ def recover(prefix, decision, turn, text, history, selector):
         scope=None,
         roles=(),
         regions=(),
-        recovery=candidate,
+        recovery=replace(candidate, conditional=()),
     )
 
     return validate_recovery(result, text, selector, prefix)

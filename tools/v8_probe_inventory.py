@@ -71,6 +71,7 @@ def _scan():
                 route = {
                     ("frontier", "narrow"): "probes.sites",
                     ("gap_alignment", "remap"): "nesting.nested",
+                    ("ellipsis", "ask_restored"): "composition.controlled",
                     ("frontier", "choose"): "структурные вызовы choose",
                     ("slots", "choose"): "slots.validate_slots",
                     ("semantic_choices", "resolve"): "S01–S22",

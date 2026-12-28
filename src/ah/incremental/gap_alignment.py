@@ -8,7 +8,7 @@ from ah.russian_grammar.prepositions import DASHES
 from .analytic import Future
 from .compiler import Reading, compile_prefix
 from .costs import charge
-from .ellipsis import Recovery
+from .ellipsis import Recovery, Transfer, transfer_choice
 from .grammar import ADDITIVE, ALTERNATIVE
 from .nesting import nested
 from .position_lattice import ScopedReading
@@ -331,13 +331,7 @@ def select_alignment(prefix, rows, choose):
             )
             groups.setdefault(label, []).append(row)
         if len(groups) > 1:
-            options = tuple(
-                f"Restore {label}: {describe(prefix.tokens, i)}"
-                if label
-                else "No transfer"
-                for label in groups
-            )
-            ans = choose(i, i, "ellipsis", Axis.RESTORATION, options)
+            ans = transfer_choice(choose, i, i, describe(prefix.tokens, i), groups)
             if ans is None:
                 return
             rows = list(groups.values())[ans]
@@ -645,25 +639,19 @@ def project(prefix, source, choose=None, report=None, *, ordinary=False):
         if not part:
             return
         parts.append(part)
-    for _, clause, r in parts[first:]:
+    transfers = []
+    offset = 0
+    for markers, clause, _ in parts:
+        offset += len(markers)
         anchors = [w.index for w in clause if not w.inherited]
         if not anchors:
             return
-        for j, w in enumerate(clause):
-            if not w.needs_confirmation:
-                continue
-            label = next((a.label for a in r.arcs if a.dependent == j), "root")
-            decision = choose(
-                min(anchors),
-                max(anchors),
-                "ellipsis",
-                Axis.RESTORATION,
-                (f"Restore {label}: {describe(tokens, w.index)}", "No transfer"),
-            )
-            if decision != 0:
-                if decision is not None:
-                    report("NO_ALTERNATIVE", "unlicensed transfer")
-                return
+        transfers.extend(
+            Transfer(offset + j, min(anchors), max(anchors))
+            for j, w in enumerate(clause)
+            if w.needs_confirmation
+        )
+        offset += len(clause)
     regions = []
     subtrees = {}
     row, r, leaves = assemble(parts, subtrees, regions)
@@ -700,6 +688,7 @@ def project(prefix, source, choose=None, report=None, *, ordinary=False):
         scope,
         tuple(j for j, w in enumerate(row) if w.inherited),
         tuple(regions),
+        conditional=tuple(transfers),
     )
 
 
@@ -764,5 +753,9 @@ def continuations(step, prefix, source, start):
             tuple(j for j, w in enumerate(row) if w.inherited),
             regions=tuple(regions),
             previous_clause=True,
-            conditional=tuple(j for j, w in enumerate(row) if w.needs_confirmation),
+            conditional=tuple(
+                Transfer(j, 0, len(prefix.tokens) - 1)
+                for j, w in enumerate(row)
+                if w.needs_confirmation
+            ),
         )

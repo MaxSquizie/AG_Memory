@@ -6,7 +6,7 @@ from ah.russian_grammar.parser import Occurrence
 from .segmentation import internal_period, source_tokens, syntax_tokens
 
 from .dialogue import Turn
-from .ellipsis import recover
+from .ellipsis import History, resolve_recovery
 from .groups import delimit
 from .frontier import Decision, evaluate
 from .incremental_solver import IncrementalSolver
@@ -245,46 +245,27 @@ class Driver:
                         address, text,
                     )
             if (
-                boundary and not decision.complete and not decision.probes
+                boundary and not decision.recovery_rejected and not decision.complete and not decision.probes
                 and decision.issues
                 and all(i.code in {"NO_GLOBAL_PARSE", "UNRESOLVED"} for i in decision.issues)
                 and prefix.expand_spelling(review=review)
             ):
                 decision = evaluate_current()
-            if (
-                boundary
-                and boundary != "?"
-                and (
-                    not decision.complete
-                    or (
-                        self.memory
-                        and decision.admissible
-                        and decision.reading
-                        and any(
-                            a.rule == "nominal_predication"
-                            for a in decision.reading.arcs
-                        )
-                    )
+            if boundary and boundary != "?":
+                def antecedents():
+                    previous = [
+                        s for _, _, group in self.history.values()
+                        for s in group if s.boundary
+                    ]
+                    if self.memory and not replayed:
+                        previous = self.memory.antecedents(self, turn, previous)
+                    return chain(previous, steps)
+
+                decision = resolve_recovery(
+                    prefix, decision, turn, text, selector,
+                    History(antecedents, allow_nominal=bool(self.memory)),
                 )
-                and not any(i.code == "NO_FRAME" for i in decision.issues)
-            ):
-                previous = [
-                    s
-                    for _, _, group in self.history.values()
-                    for s in group
-                    if s.boundary
-                ]
-                if self.memory and not replayed:
-                    previous = self.memory.antecedents(self, turn, previous)
-                decision = recover(
-                    prefix,
-                    decision,
-                    turn,
-                    text,
-                    (*previous, *steps),
-                    playback if replayed else self.selector,
-                )
-            if boundary and boundary != "?" and view == prefix.tokens:
+            if boundary and boundary != "?" and view == prefix.tokens and not decision.recovery_rejected:
                 decision, forest = short_projection(
                     forest, decision, text, playback if replayed else self.selector, prefix=prefix
                 )

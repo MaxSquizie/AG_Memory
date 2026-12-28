@@ -12,7 +12,7 @@ from .dialogue import (
     question_constraints,
     relative_answer,
 )
-from .ellipsis import Recovery
+from .ellipsis import Distribution, Parallel, Recovery, advance_recovery, resolve_recovery
 from .expectations import Expectation, open_expectations
 from .grammar import universal
 from .groups import Region, abbreviation, detached, discourse, insertion, project
@@ -45,10 +45,13 @@ class Decision:
     roles: tuple[tuple[int, str], ...] = ()
     regions: tuple[Region, ...] = ()
 
+    recovery_rejected: bool = False
+
     @property
     def admissible(self):
         return (
             self.complete
+            and not self.recovery_rejected
             and not self.query
             and (self.reading is not None or self.answer is not None or self.recovery is not None)
             and not any(i.blocks_frontier for i in self.issues)
@@ -214,13 +217,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
             compiled = question_constraints(compiled)
         result = compiled.solve(closed_engine)
     regions = []
-    if not terminal and len(tokens) >= 4:
+    if not terminal:
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
 
-        from .gap_alignment import project as advance_positions
-
         try:
-            if advance_positions(prefix, source):
+            if advance_recovery(prefix, source):
                 continuable = True
                 waits = (
                     *waits,
@@ -262,15 +263,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 structured = None
                 ordinary_selected = True
             if not structured and not probes and not issues:
-                from .ellipsis import validate_recovery
-                from .gap_alignment import project as recover_group
-
-                restored = recover_group(prefix, source, choose, report, ordinary=result.exists)
-                if restored and not issues:
-                    decision = Decision(
-                        source, continuable, True, 1, (), (), tuple(probes), recovery=restored
-                    )
-                    return validate_recovery(decision, text, selector, prefix)
+                resolved = resolve_recovery(
+                    prefix, Decision(source, continuable, True, 0, (), ()),
+                    turn, text, selector, Parallel(result.exists),
+                )
+                if resolved is not None:
+                    return resolved
             if not result.exists and not issues and not probes and not structured:
                 structured = project_groups(
                     prefix, series_layouts(prefix), narrow, choose, regions
@@ -314,13 +312,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         structured = nested(prefix, parse, choose, regions)
     if terminal and boundary != "?" and not structured and not probes and not result.exists:
         structured = series(prefix, choose, regions)
-    distributed=next((r for r in regions if r.kind=="distributed"),None)
-    if structured and distributed:
-        from .parallel import distribute_series
-        restored=distribute_series(prefix,source,structured[0],distributed)
-        if restored:
-            return Decision(source,continuable,True,1,(),(),tuple(probes),recovery=restored)
-        structured=None
+    distributed = next((r for r in regions if r.kind == "distributed"), None)
+    if structured and distributed and not issues:
+        return resolve_recovery(
+            prefix, Decision(source, continuable, True, 0, (), (), tuple(probes)),
+            turn, text, selector, Distribution(structured[0], distributed),
+        )
     if structured and not structured[1].tree:
         reading, scope = structured
         updated, scope = distribute(reading, scope, choose, regions,tokens)
