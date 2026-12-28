@@ -98,6 +98,27 @@ class FrontierGrammar:
         }
 
     def bind_mentions(self, state, release):
+        for z in self.step.decision.regions:
+            if z.kind != "nominal_clause":
+                continue
+            from ah.formalizer.composition_tree import internalize
+
+            frames = {f.predicate_token_ref: f for f in state.frames}
+            parent = frames[state.evidence[z.parent].token_id]
+            child = frames[state.evidence[z.head].token_id]
+            index, role = z.evidence
+            host = state.evidence[index].token_id
+            parent.semantic.setdefault("nominal_args", []).append(
+                {
+                    "frame_ref": child.frame_id,
+                    "host_token_ref": host,
+                    "host_role": role,
+                }
+            )
+            internalize([child], child=child, parent=parent)
+            child.semantic["owned_token_refs"] = [
+                state.evidence[i].token_id for i in z.members
+            ]
         if self.relative_host is not None and state.frames:
             from ah.formalizer.composition_tree import internalize
 
@@ -720,7 +741,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
     grounds = [
         sid
         for sid, support in ledger.data["supports"].items()
-        if sid in live
+        if sid in live and support["kind"] == "ROOT"
         and support["source_tag"][0] == oid
         and support.get("discourse_scope", "default") == step.discourse_scope
     ]
@@ -759,6 +780,7 @@ def commit_ellipsis(driver, step, store, binding, release, selector):
             "source_revision": driver.history[source][0].source_revision,
             "discourse_scope": step.discourse_scope,
             "context_snapshot": {"user_ref": step.speaker, "self_ref": step.addressee},
+            "time_anchor": step.time_anchor,
             "entity_binding_grounds": {
                 f"tok:{t.start}:{t.end}": grounds
                 for t in recovery.tokens

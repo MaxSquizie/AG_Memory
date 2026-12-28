@@ -1,12 +1,14 @@
-from .probe_templates import Axis, form_rows
-from .grammar import modality, controllers_for
 from itertools import product
-from ah.russian_grammar.rules import subject_agrees, attribute_agrees
+
+from ah.russian_grammar.rules import attribute_agrees, subject_agrees
+
 from .compiler import Reading
-from .prefix_pairs import Arc, finite
+from .grammar import controllers_for, modality
 from .groups import Region
-from .scopes import Scope
+from .prefix_pairs import Arc, finite
+from .probe_templates import Axis, form_rows
 from .probes import describe
+from .scopes import Scope
 
 
 def indices(prefix, pos):
@@ -125,7 +127,7 @@ def dependent_regions(prefix, choose):
                     )
                     if answer is not None:
                         controllers = [controllers[answer]]
-                yield Region("converb", tuple([i, *controllers]), i, evidence=tuple(controllers))
+                yield Region("converb", (i, *controllers), i, evidence=tuple(controllers))
                 break
             if f.pos == "PRTF":
                 hosts = tuple(
@@ -145,3 +147,84 @@ def dependent_regions(prefix, choose):
                 subjects = tuple(sorted({a.dependent for a in prefix.arcs if a.label == "nsubj"}))
                 yield Region("comparison", (*subjects, i, *standards), i, evidence=(subjects, standards))
                 break
+
+
+def nominal_children(reading, regions):
+    """Project a verified nominal modifier into a dependent predicate."""
+    from dataclasses import replace
+
+    from .dependencies import concord
+    from .grammar import ROLES
+
+    roots = list(reading.roots)
+    arcs = list(reading.arcs)
+    pending = [a for a in arcs if a.label in {"acl", "acl:relcl"}]
+    while pending:
+        for link in pending:
+            host, child = link.head, link.dependent
+            parent = next(
+                (
+                    a
+                    for a in arcs
+                    if a.dependent == host and a.head in roots and a.label in ROLES
+                ),
+                None,
+            )
+            if parent:
+                break
+        else:
+            return
+        if child in roots:
+            return
+        noun, verb = link.head_reading, link.dependent_reading
+        if link.label == "acl":
+            if verb.pos != "PRTF" or not attribute_agrees(verb, noun):
+                return
+            role = {"actv": "nsubj", "pssv": "obj"}.get(verb.voice)
+        else:
+            pronouns = [
+                i
+                for i in range(host + 1, child)
+                if reading.morphology[i].lemma == "который"
+            ]
+            if len(pronouns) != 1:
+                return
+            pronoun = pronouns[0]
+            form = reading.morphology[pronoun]
+            if not concord(noun, form):
+                return
+            role = {"nomn": "nsubj", "accs": "obj"}.get(form.case)
+            if role == "nsubj" and not subject_agrees(form, verb):
+                return
+            # The relative pronoun and its boundary do not form a
+            # discontinuous name with the antecedent.
+            bound = [a for a in arcs if a.dependent == pronoun]
+            if len(bound) != 1 or bound[0].head not in {host, child}:
+                return
+            arcs.remove(bound[0])
+            arcs = [
+                a
+                for a in arcs
+                if not (a.label == "punct" and host < a.dependent < pronoun)
+            ]
+        if role is None or any(a.head == child and a.label == role for a in arcs):
+            return
+        if role == "obj" and (
+            verb.transitivity == "intr"
+            or (
+                link.label == "acl:relcl"
+                and not any(a.head == child and a.label == "nsubj" for a in arcs)
+            )
+        ):
+            return
+        arcs.remove(link)
+        arcs.append(Arc(child, host, role, verb, noun, "nominal_control"))
+        pending.remove(link)
+        roots.append(child)
+        members = tuple(
+            sorted({child, *(a.dependent for a in arcs if a.head == child)})
+        )
+        regions.append(
+            Region("nominal_clause", members, child, parent.head, (host, ROLES[role]))
+        )
+    return replace(reading, roots=tuple(roots), arcs=tuple(arcs))

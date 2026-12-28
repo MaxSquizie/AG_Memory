@@ -265,7 +265,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 from .ellipsis import validate_recovery
                 from .gap_alignment import project as recover_group
 
-                restored = recover_group(prefix, source, choose, report)
+                restored = recover_group(prefix, source, choose, report, ordinary=result.exists)
                 if restored and not issues:
                     decision = Decision(
                         source, continuable, True, 1, (), (), tuple(probes), recovery=restored

@@ -1,11 +1,10 @@
-from .probe_templates import Axis, Focus
-from .grammar import LOGICAL, JOINT, CONTRAST, ALTERNATIVE
-from .grammar import governors
-from .grammar import universal
 from dataclasses import dataclass
+
 from .compiler import Reading, compile_prefix
-from .groups import Region, project, delimit
+from .grammar import ALTERNATIVE, CONTRAST, JOINT, LOGICAL, governors, universal
+from .groups import Region, delimit, project
 from .prefix_pairs import Arc, finite
+from .probe_templates import Axis, Focus
 from .scopes import Scope, marker
 
 
@@ -17,7 +16,7 @@ class Branch:
     root: int | None = None
 
 
-def nested(prefix, parse, choose, regions, *, verified=None):
+def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
     tokens = prefix.tokens
     domains = prefix.domains
     heads = {i for i, d in enumerate(domains) if any(finite(f) and not f.correction for f in d)}
@@ -256,14 +255,26 @@ def nested(prefix, parse, choose, regions, *, verified=None):
             (forms[quant],) = variants
             if begin < quant:
                 forms[begin] = marker(domains[begin], "не", "PRCL")
-        if verified is not None and any(a.rule == "controlled_infinitive" for a in edges):
+        if subtrees and ids in subtrees:
+            embedded[n] = subtrees[ids]
+        elif verified is not None and any(a.rule == "controlled_infinitive" for a in edges):
             from .composition import controlled
 
             result = controlled(prefix, ids, choose, regions, verified=edges)
             if not result:
                 return
             selected, links, inner_roots, branch = result
-            if selected != assigned or set(links) != set(edges) or inner_roots[0] != root:
+            if selected != assigned:
+                return
+            if branch.operator in {"POSSIBLE","NECESSARY"}:
+                # The modal verb is an operator. Only its subject moves
+                # onto the infinitive; every other argument stays put.
+                if {(a.dependent,a.label) for a in links} != {(a.dependent,a.label) for a in edges}:
+                    return
+                if any(a.head == root and a.label != "nsubj" for a in edges):
+                    return
+                edges = links
+            elif set(links) != set(edges) or inner_roots[0] != root:
                 return
             embedded[n] = (branch, inner_roots)
         forms.update(assigned)

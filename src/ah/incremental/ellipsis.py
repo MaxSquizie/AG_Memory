@@ -58,13 +58,17 @@ def recover(prefix, decision, turn, text, history, selector):
         if turn.reply_to and d.source[0] != turn.reply_to:
             continue
         controlled = (
-            d.scope is not None and d.scope.operator == "EMBED"
+            d.scope is not None
+            and d.scope.tree is not None
             and any(a.rule == "controlled_infinitive" for a in d.reading.arcs)
         )
-        for root in (d.reading.roots[:1] if controlled else d.reading.roots):
+        composite = controlled or (d.scope is not None and len(d.reading.roots) > 1)
+        for root in d.reading.roots[:1] if composite else d.reading.roots:
             verb = step.tokens[root]
             label = f"{verb.surface} [{d.source[0]}:{verb.start},{verb.end})"
-            if not controlled and ((d.scope and d.scope.operator != "ATOM") or len(d.reading.roots) != 1):
+            if not composite and (
+                (d.scope and d.scope.operator != "ATOM") or len(d.reading.roots) != 1
+            ):
                 uncertain.append(label)
                 continue
             from ah.russian_grammar.parser import AnalysisBudgetExceeded
@@ -168,6 +172,62 @@ def recover(prefix, decision, turn, text, history, selector):
                 ),
                 probes=tuple(probes),
             )
+    if any(a.rule == "controlled_infinitive" for a in candidate.reading.arcs):
+        from .composition import controlled
+        from .frontier import grammar_choice
+        from .prefix_pairs import PrefixPairs
+        from .probe_templates import Focus
+
+        issues = []
+        local = PrefixPairs()
+        for token, form in zip(
+            candidate.tokens, candidate.reading.morphology, strict=True
+        ):
+            local.append(token, (form,), evaluate=False)
+        request = grammar_choice(
+            selector, decision.source, tokens, text, probes, issues
+        )
+
+        def ask_restored(lo, hi, slot, axis, options):
+            phrase = " ".join(t.surface for t in candidate.tokens[lo : hi + 1])
+            return request(
+                start, len(tokens) - 1, slot, Focus(axis, target=phrase), options
+            )
+
+        regions = []
+        proof = controlled(
+            local,
+            tuple(range(len(candidate.tokens))),
+            ask_restored,
+            regions,
+            verified=candidate.reading.arcs,
+        )
+        if issues:
+            return replace(decision, issues=tuple(issues), probes=tuple(probes))
+        if (
+            not proof
+            or proof[2] != candidate.reading.roots
+            or set(proof[1]) != set(candidate.reading.arcs)
+        ):
+            return replace(
+                decision,
+                issues=(
+                    issue(
+                        "SCOPE_NOT_COVERED",
+                        decision.source,
+                        "unverified control",
+                        terminal=True,
+                        defer=True,
+                    ),
+                ),
+                probes=tuple(probes),
+            )
+        branch = proof[3]
+        candidate = replace(
+            candidate,
+            regions=tuple(regions),
+            scope=Scope(branch.operator, branch.anchors, proof[2], tree=branch),
+        )
     result = replace(
         decision,
         complete=True,
@@ -180,7 +240,7 @@ def recover(prefix, decision, turn, text, history, selector):
         scope=None,
         roles=(),
         regions=(),
-        recovery=candidates[chosen][1],
+        recovery=candidate,
     )
 
     return validate_recovery(result, text, selector, prefix)
@@ -191,6 +251,26 @@ def validate_recovery(decision, text, selector, prefix):
     from .slots import validate_slots
 
     r = decision.recovery
+    if any(a.label in {"acl", "acl:relcl"} for a in r.reading.arcs):
+        from .dependent import nominal_children
+
+        regions = list(r.regions)
+        reading = nominal_children(r.reading, regions)
+        if reading is None:
+            return replace(
+                decision,
+                issues=(
+                    issue(
+                        "SCOPE_NOT_COVERED",
+                        decision.source,
+                        "nominal control",
+                        terminal=True,
+                        defer=True,
+                    ),
+                ),
+            )
+        r = replace(r, reading=reading, regions=tuple(regions))
+        decision = replace(decision, recovery=r)
     expanded = replace(decision, reading=r.reading, scope=r.scope, regions=r.regions)
     local = None
     if isinstance(prefix, RulePrefix):
@@ -201,10 +281,18 @@ def validate_recovery(decision, text, selector, prefix):
     if checked.admissible and not all(
         supports_dependency(checked, a) for a in checked.reading.arcs
     ):
-        checked = replace(checked, issues=(issue(
-            "SCOPE_NOT_COVERED", checked.source, "restored dependency",
-            terminal=True, defer=True,
-        ),))
+        checked = replace(
+            checked,
+            issues=(
+                issue(
+                    "SCOPE_NOT_COVERED",
+                    checked.source,
+                    "restored dependency",
+                    terminal=True,
+                    defer=True,
+                ),
+            ),
+        )
     return replace(
         checked, reading=None, scope=None, recovery=replace(r, reading=checked.reading)
     )

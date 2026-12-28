@@ -11,6 +11,7 @@ from .costs import charge
 from .ellipsis import Recovery
 from .grammar import ADDITIVE, ALTERNATIVE
 from .nesting import nested
+from .position_lattice import ScopedReading
 from .prefix_pairs import Occurrence, PrefixPairs, finite
 from .probe_templates import Axis, form_rows
 from .probes import describe
@@ -151,7 +152,16 @@ def supported_groups(prefix, words, groups, sources, *, conditional=False):
             yield base, branches
 
 
-def assemble(parts):
+def shift_branch(tree, offset):
+    return replace(
+        tree,
+        anchors=tuple(i + offset for i in tree.anchors),
+        children=tuple(shift_branch(c, offset) for c in tree.children),
+        root=None if tree.root is None else tree.root + offset,
+    )
+
+
+def assemble(parts, subtrees, regions):
     words = []
     forms = []
     arcs = []
@@ -190,6 +200,25 @@ def assemble(parts):
         arcs.extend(edges)
         roots.append(offset + reading.roots[0])
         ids = tuple(range(offset, len(words)))
+        if isinstance(reading, ScopedReading):
+            if reading.scope.tree is None:
+                raise ValueError("MISSING_SCOPE_TREE")
+            subtrees[ids] = (
+                shift_branch(reading.scope.tree, offset),
+                tuple(offset + i for i in reading.roots),
+            )
+            for z in reading.regions:
+                regions.append(
+                    replace(
+                        z,
+                        members=tuple(i + offset for i in z.members),
+                        head=z.head + offset,
+                        parent=z.parent + offset if z.parent is not None else None,
+                        evidence=tuple(
+                            None if i is None else i + offset for i in z.evidence
+                        ),
+                    )
+                )
         leaves[ids] = (
             {j: forms[j] for j in ids},
             edges,
@@ -331,7 +360,99 @@ def select_alignment(prefix, rows, choose):
     return False
 
 
-def project(prefix, source, choose=None, report=None):
+def scope_sources(candidates):
+    """Collapse the bare infinitive edge only when the same attachments
+    have a complete control analysis. Keep other object assignments."""
+    governed = {
+        (
+            r.morphology,
+            r.roots,
+            frozenset((a.head, a.dependent, a.label) for a in r.arcs),
+        )
+        for _, _, r in candidates
+        if len(r.roots) == 2
+    }
+    for candidate in candidates:
+        r = candidate[2]
+        links = [a for a in r.arcs if a.label == "xcomp"]
+        if len(links) == 1:
+            edge = links[0]
+            key = (
+                r.morphology,
+                (edge.head, edge.dependent),
+                frozenset((a.head, a.dependent, a.label) for a in r.arcs if a != edge),
+            )
+            if key in governed:
+                continue
+        yield candidate
+
+
+def definite_predicate(words):
+    for w in words:
+        forms = [f for f in w.domain if not f.correction]
+        if forms and all(finite(f) or f.pos in {"ADJS", "PRTS"} for f in forms):
+            return True
+    return False
+
+
+def unmarked_gap(remnant):
+    return not definite_predicate(remnant) and any(
+        f.case == "nomn" and f.pos in {"NOUN", "NPRO"} and not f.correction
+        for w in remnant
+        for f in w.domain
+    )
+
+
+def forest_sources(tokens):
+    from .position_lattice import derivations
+    from .syntax import Forest
+
+    yield from derivations(Forest(tokens), bounded)
+
+
+def ordered_branches(prefix, words, cuts):
+    """Match overt parallel predicates before proposing new silent heads."""
+    from .position_lattice import provider_readings
+
+    for sep, begin in cuts:
+        rest = words[begin:]
+        if not sep or len(rest) > sep or not any(w.surface in DASHES for w in rest):
+            continue
+        if not any(
+            finite(f) or f.pos in {"PRTS", "ADJS"}
+            for w in rest
+            for f in w.domain
+            if not f.correction
+        ):
+            continue
+        old = words[:sep]
+        local_tokens = tuple(materialize(old))
+
+        for candidates in (
+            bounded(
+                provider_readings(local_tokens, [w.domain for w in old], None, bounded)
+            ),
+            solve(old),
+            forest_sources(local_tokens),
+        ):
+            branches = {}
+            for base in scope_sources([((), old, r) for r in candidates]):
+                rows = tuple(
+                    dict.fromkeys(
+                        (row, r, words[sep:begin])
+                        for row, r in bounded(
+                            complete(prefix, old, base[2], rest, conditional=True)
+                        )
+                        if any(not row[i].inherited for i in r.roots)
+                    )
+                )
+                if rows:
+                    branches[base] = [rows]
+            if branches:
+                return [(0, 0, sep), (sep, begin, len(words))], branches
+
+
+def project(prefix, source, choose=None, report=None, *, ordinary=False):
     tokens = prefix.tokens
     words = tuple(
         Word(t.surface, i, d)
@@ -379,8 +500,31 @@ def project(prefix, source, choose=None, report=None):
         and any(w.surface in DASHES for w in words[groups[1][1] :])
     ):
         first = 1
-    if not marked and len(groups) == 2 and cuts[0][1] - cuts[0][0] == 2:
-        first = 1
+    if not marked:
+        # A coordinator can introduce a series of parallel remnants.
+        # A complementizer on its own does not license this operation.
+        first = next(
+            (
+                i
+                for i, (sep, lo, hi) in enumerate(groups)
+                if i
+                and any(
+                    f.pos == "CONJ" and f.lemma in ADDITIVE | ALTERNATIVE
+                    for w in words[sep:lo]
+                    for f in w.domain
+                )
+            ),
+            0,
+        )
+        if first:
+            # With an overt predicate, reopen only if an ordinary clause
+            # still leaves an orphan. Delay this check until the boundary.
+            for _, begin, end in groups[first:]:
+                rest = words[begin:end]
+                if definite_predicate(rest) and (
+                    choose is None or next(solve(rest), None) is not None
+                ):
+                    return
     if not first:
         return
     explicit = []
@@ -408,12 +552,21 @@ def project(prefix, source, choose=None, report=None):
                 _, solution = network.propagate()
                 possible |= solution.exists
         return possible
-    branches = (
-        dict(supported_groups(prefix, words, groups[first:], explicit[-1]))
-        if all(explicit[:-1])
-        else {}
-    )
-    if not branches and marked:
+    branches = {}
+    ordered = ordered_branches(prefix, words, cuts) if marked else None
+    if ordered:
+        groups, branches = ordered
+        first = 1
+        explicit = [list(branches)]
+    if not branches and all(explicit[:-1]):
+        branches = dict(supported_groups(prefix, words, groups[first:], explicit[-1]))
+    if not branches and (
+        marked
+        or (
+            not ordinary
+            and all(unmarked_gap(words[lo:hi]) for _, lo, hi in groups[first:])
+        )
+    ):
         from .position_lattice import derivations, provider_readings
         from .syntax import Forest
 
@@ -434,7 +587,11 @@ def project(prefix, source, choose=None, report=None):
             )
         branches = dict(
             supported_groups(
-                prefix, words, groups[first:], candidates, conditional=True
+                prefix,
+                words,
+                groups[first:],
+                scope_sources(candidates),
+                conditional=True,
             )
         )
         # A comma may belong to a group inside a clause. Accept a wider
@@ -457,7 +614,9 @@ def project(prefix, source, choose=None, report=None):
                 )
                 pair = [(sep, begin, len(words))]
                 branches = dict(
-                    supported_groups(prefix, words, pair, candidates, conditional=True)
+                    supported_groups(
+                        prefix, words, pair, scope_sources(candidates), conditional=True
+                    )
                 )
                 if branches:
                     groups = [(0, 0, sep), *pair]
@@ -505,19 +664,25 @@ def project(prefix, source, choose=None, report=None):
                 if decision is not None:
                     report("NO_ALTERNATIVE", "unlicensed transfer")
                 return
-    row, r, leaves = assemble(parts)
+    regions = []
+    subtrees = {}
+    row, r, leaves = assemble(parts, subtrees, regions)
     positions = tuple(materialize(row))
     local = PrefixPairs()
     for t, f in zip(positions, r.morphology, strict=True):
         local.append(t, (f,), evaluate=False)
-    regions = []
 
     def remap(l, h, *args):
         indices = [w.index for w in row[l : h + 1] if not w.inherited] or [row[l].index]
         return choose(min(indices), max(indices), *args)
 
     resolved = nested(
-        local, lambda ids: leaves.get(tuple(ids)), remap, regions, verified=leaves
+        local,
+        lambda ids: leaves.get(tuple(ids)),
+        remap,
+        regions,
+        verified=leaves,
+        subtrees=subtrees,
     )
     if not resolved:
         report("SCOPE_NOT_COVERED", "parallel scope", defer=True)
@@ -552,9 +717,24 @@ def continuations(step, prefix, source, start):
         for i, t in enumerate(prefix.tokens)
         if i >= start
     )
-    results = tuple(bounded(complete(prefix, old, prior.reading, rest)))
-    if not results and any(w.surface in DASHES for w in rest):
-        results = bounded(complete(prefix, old, prior.reading, rest, conditional=True))
+    compound = prior.scope and prior.scope.operator != "ATOM"
+    results = (
+        () if compound else tuple(bounded(complete(prefix, old, prior.reading, rest)))
+    )
+    if not results and (
+        any(w.surface in DASHES for w in rest) or (start and unmarked_gap(rest))
+    ):
+        template = prior.reading
+        if compound:
+            template = ScopedReading(
+                template.morphology,
+                template.arcs,
+                template.roots,
+                (),
+                prior.scope,
+                prior.regions,
+            )
+        results = bounded(complete(prefix, old, template, rest, conditional=True))
     for row, result in results:
         origins = tuple(
             (
@@ -565,30 +745,16 @@ def continuations(step, prefix, source, start):
             for w in row
         )
         scope, regions = None, []
-        if len(result.roots) > 1:
-            from .composition import controlled
-
-            local = PrefixPairs()
-            for token, f in zip(materialize(row), result.morphology, strict=True):
-                local.append(token, (f,), evaluate=False)
-            # Do not silently inherit control, modality or negation from
-            # another predicate. Require the exact same licensed structure.
-            proof = controlled(
-                local,
-                tuple(range(len(row))),
-                lambda *_: None,
-                regions,
-                verified=result.arcs,
-            )
-            if (
-                not proof
-                or proof[3] != prior.scope.tree
-                or set(proof[1]) != set(result.arcs)
-            ):
+        if isinstance(result, ScopedReading):
+            if result.scope != prior.scope:
                 continue
-            if tuple(regions) != prior.regions:
-                continue
+            scope, regions = result.scope, result.regions
+        elif compound and any(a.rule == "controlled_infinitive" for a in result.arcs):
+            # Decide the new attitude and controller after the user has
+            # selected a source and licensed its transfers.
             scope = prior.scope
+        elif compound:
+            continue
         yield Recovery(
             prior.source,
             origins,

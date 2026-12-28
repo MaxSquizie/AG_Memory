@@ -10,7 +10,44 @@ from itertools import chain
 
 from .compiler import Reading
 from .costs import charge
+from .groups import Region
+from .scopes import Scope
 from .syntax_selection import dependency_arc
+
+
+@dataclass(frozen=True, slots=True)
+class ScopedReading(Reading):
+    scope: Scope
+    regions: tuple[Region, ...]
+
+
+def scoped(prefix):
+    """Reuse the ordinary clause parser, never detach an embedded claim."""
+    from .nesting import nested
+    from .scopes import clause
+
+    regions = []
+    result = nested(prefix, lambda ids: clause(prefix, ids), lambda *_: None, regions)
+    if result:
+        r, scope = result
+        # These regions contain only addresses of predicates and markers.
+        if all(
+            z.kind
+            in {
+                "CONTENT",
+                "QUOTE",
+                "AND",
+                "OR",
+                "contrast",
+                "CONTRAST",
+                "CAUSAL",
+                "IMPLIES",
+            }
+            for z in regions
+        ):
+            return ScopedReading(
+                r.morphology, r.arcs, r.roots, (), scope, tuple(regions)
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +191,16 @@ def projected(prefix, old, source, remnant, bounded):
         hidden = {b.position for b in path if b.occurrence is None}
         if not hidden:
             continue
-        if len(gaps) > 1:
+        if len(gaps) > 1 or (
+            gaps
+            and len(old) == len(remnant)
+            and any(
+                f.pos in {"VERB", "PRTS", "ADJS"}
+                for w in rest
+                for f in w.domain
+                if not f.correction
+            )
+        ):
             boundaries = {i - j for j, i in enumerate(sorted(hidden))}
             if not boundaries.issuperset(gaps):
                 continue
@@ -222,10 +268,13 @@ def projected(prefix, old, source, remnant, bounded):
                 shape=(source.roots, edges),
             )
         forest = prefix.position_forests[chart_key]
-        for r in chain(
-            derivations(forest, bounded),
+        proposals = chain(
+            ()
+            if any(a.rule in {"counted_object", "counted_subject"} for a in source.arcs)
+            else derivations(forest, bounded),
             provider_readings(forest.tokens, domains, source, bounded),
-        ):
+        )
+        for r in merge_passive(proposals):
             if (
                 r.roots != source.roots
                 or {(a.head, a.dependent, a.label) for a in r.arcs} != edges
@@ -240,16 +289,45 @@ def projected(prefix, old, source, remnant, bounded):
             yield row, r
 
 
+def merge_passive(proposals):
+    """Delegate role choice only for a complete set of syntactic witnesses.
+
+    A single passive_agent proof cannot authorize a material or tool.
+    Several dependents must also preserve correlations between readings.
+    """
+    alternatives = {"passive_agent", "passive_oblique"}
+    groups = {}
+    for r in proposals:
+        labels = tuple(a.rule for a in r.arcs if a.rule in alternatives)
+        if not labels:
+            yield r
+            continue
+        key = replace(
+            r,
+            arcs=tuple(
+                replace(a, rule="short_predication") if a.rule in alternatives else a
+                for a in r.arcs
+            ),
+        )
+        groups.setdefault(key, {})[labels] = r
+    for key, proofs in groups.items():
+        if len(proofs) == 2 ** len(next(iter(proofs))):
+            yield key
+        else:
+            yield from proofs.values()
+
+
 def provider_readings(tokens, domains, source, bounded):
     """Use original group providers; the source shape filters their choices."""
     from .compiler import compile_prefix
     from .composition import controlled
     from .groups import detached, discourse, insertion
     from .prefix_pairs import PrefixPairs
-    from .scopes import clause
+    from .scopes import clause, compose
 
-    if source is not None and not any(
-        a.label == "aux"
+    multi = source is None or len(source.roots) > 1
+    if not multi and not any(
+        a.label in {"nummod", "aux"}
         or a.rule in {"detached", "detached_member", "controlled_infinitive"}
         for a in source.arcs
     ):
@@ -257,7 +335,21 @@ def provider_readings(tokens, domains, source, bounded):
     local = PrefixPairs()
     for t, domain in zip(tokens, domains, strict=True):
         local.append(t, domain)
-    if source is not None and any(a.label == "aux" for a in source.arcs):
+    if multi and any(
+        t.surface in {",", ":", ";"} or any(f.pos == "CONJ" for f in d)
+        for t, d in zip(tokens, domains, strict=True)
+    ):
+        projected_scope = scoped(local)
+        if projected_scope is not None:
+            yield projected_scope
+        if isinstance(source, ScopedReading) and source.scope.tree is None:
+            # Coordination with one subject shared by several predicates
+            # has no internal split point accepted by nested().
+            coordinated = compose(local)
+            if coordinated and len(coordinated[0].roots) > 1:
+                r, scope = coordinated
+                yield ScopedReading(r.morphology, r.arcs, r.roots, (), scope, ())
+    if source is not None and any(a.label in {"nummod", "aux"} for a in source.arcs):
         compiled = compile_prefix(local, closed=True)
         for assignment in bounded(compiled.solve().enumerate()):
             yield compiled.reading(assignment)
@@ -298,7 +390,11 @@ def provider_readings(tokens, domains, source, bounded):
                 result = controlled(local, tuple(range(len(tokens))), branch, [])
                 if result:
                     forms, arcs, roots, _ = result
-                    if len(roots) > 1:
+                    if len(roots) > 1 or (
+                        source is not None
+                        and len(source.roots) == 1
+                        and any(a.rule == "controlled_infinitive" for a in source.arcs)
+                    ):
                         yield Reading(
                             tuple(forms[i] for i in range(len(tokens))),
                             tuple(arcs),

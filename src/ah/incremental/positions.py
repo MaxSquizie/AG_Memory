@@ -43,6 +43,15 @@ def paradigm(surface, form):
             if item.tag.case != form.case and form.pos != "NOUN":
                 continue
             for f in original_readings(Occurrence(item.word, 0, len(item.word))):
+                # Inflection cannot change degree or derivational variants.
+                if (f.grammemes ^ form.grammemes) & {
+                    "Supr",
+                    "Qual",
+                    "Cmp2",
+                    "Anum",
+                    "Poss",
+                }:
+                    continue
                 if (
                     f.lemma,
                     f.pos,
