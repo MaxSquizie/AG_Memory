@@ -345,7 +345,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         and not result.exists
         and any(t.surface in {",", ";", ":"} for t in tokens)
     ):
-        structured = nested(prefix, parse, choose, regions)
+        from .dependent import relative_clause
+
+        structured = relative_clause(prefix, narrow, choose, regions)
+        if not structured and not probes and not issues:
+            structured = nested(prefix, parse, choose, regions)
     if (
         terminal
         and boundary != "?"

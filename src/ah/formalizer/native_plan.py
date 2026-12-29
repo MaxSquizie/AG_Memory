@@ -142,7 +142,9 @@ def build_plan(state,release,store):
             attributes_for_frame=attributes(state.observation["frontier_evidence"], f.predicate_token_ref)
             for attr in attributes_for_frame:
                 if attr["kind"]!="implicit_subject" or attr["values"][0] not in {"1per","2per"}:continue
-                if f.semantic.get("quoted") or "SUBJECT" in roles:raise ValueError("DEICTIC_REFERENCE_UNKNOWN")
+                # A singular speaker/addressee reference cannot stand for a group.
+                if "plur" in attr["values"] or f.semantic.get("quoted") or "SUBJECT" in roles:
+                    raise ValueError("DEICTIC_REFERENCE_UNKNOWN")
                 key="user_ref" if attr["values"][0]=="1per" else "self_ref"
                 who=state.observation.get("context_snapshot",{}).get(key)
                 if who and store.has_uid(who):roles["SUBJECT"]=who

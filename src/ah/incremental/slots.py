@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 from .diagnostics import issue
-from .grammar import ROLES, required_object
+from .grammar import ROLES, required_object, can_be_impersonal
 from .groups import Region, ranges, unit_members
 from .probe_support import project
 from .probe_templates import Axis, Focus
@@ -139,6 +139,16 @@ def validate_slots(
                     )
                 )
                 continue
+            if form.number == "plur" and form.person in {"1per", "2per"}:
+                regions.append(
+                    Region(
+                        "implicit_subject",
+                        (root,),
+                        root,
+                        evidence=(form.person, form.number),
+                    )
+                )
+                continue
             if form.number == "sing" and form.person in {"1per", "2per"}:
                 regions.append(
                     Region("implicit_subject", (root,), root, evidence=(form.person,))
@@ -147,9 +157,7 @@ def validate_slots(
             options = ["Subject omitted in context"]
             if form.number == "plur" and form.person in {"3per", None}:
                 options.append("Unspecified people")
-            if form.number == "sing" and (
-                form.gender == "neut" or form.person == "3per"
-            ):
+            if can_be_impersonal(form):
                 options.append("Impersonal predication")
             if len(options) == 1 and len(reading.roots) > 1:
                 issues.append(issue("SCOPE_NOT_COVERED", decision.source, options[0],
@@ -372,6 +380,28 @@ def validate_slots(
                         a.head_reading.lemma,
                         " ".join(reading.morphology[j].lemma for j in unit_members(reading,a.dependent)),
                     ),
+                )
+            )
+    for binding in decision.regions:
+        if binding.kind != "relative_binding" or issues:
+            continue
+        host, pronoun = binding.evidence
+        arc = next(
+            a for a in reading.arcs if a.head == binding.head and a.dependent == pronoun
+        )
+        role = ROLES.get(arc.label) or dict(roles).get(pronoun)
+        if not role:
+            issues.append(
+                issue("SLOT_UNDECIDED", source, "relative", terminal=True, defer=True)
+            )
+        else:
+            regions.append(
+                Region(
+                    "nominal_clause",
+                    (host, *binding.members),
+                    binding.head,
+                    binding.parent,
+                    (host, role),
                 )
             )
     return replace(

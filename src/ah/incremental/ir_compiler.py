@@ -256,7 +256,14 @@ class FrontierGrammar:
             nodes.append(TNode(kind, tuple(ids[i] for i in sorted(members)), head_anchor=ids[index]))
             return len(nodes) - 1
 
+        relative_hosts = {
+            z.evidence[1]: z.evidence[0]
+            for z in self.step.decision.regions
+            if z.kind == "relative_binding"
+        }
+
         def entity(index):
+            index = relative_hosts.get(index, index)
             if index not in entities:
                 entities[index] = unit("ENTITY", index)
             return entities[index]
@@ -378,7 +385,7 @@ class FrontierGrammar:
         else:
             body = (
                 parts[0]
-                if len(parts) == 1 or self.relative_host is not None
+                if len(parts) == 1 or self.relative_host is not None or relative_hosts
                 else operator(scope.operator, scope.markers, parts)
             )
         if scope and not scope.tree and scope.operator in {"POSSIBLE", "NECESSARY"}:

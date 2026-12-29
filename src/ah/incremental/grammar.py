@@ -142,3 +142,11 @@ def supports_dependency(decision, a):
     if a.label in {"obl", "advmod"}:
         return a.dependent in dict(decision.roles)
     return a.label in ROLES or a.label == "neg"
+
+
+def can_be_impersonal(form):
+    return form.pos == "VERB" and (
+        "Impe" in form.grammemes
+        or form.number == "sing"
+        and (form.gender == "neut" or form.person == "3per")
+    )

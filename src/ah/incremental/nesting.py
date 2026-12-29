@@ -2,7 +2,16 @@ from dataclasses import dataclass
 
 from .compiler import Reading, compile_prefix
 from .centres import centres, structures, state
-from .grammar import ALTERNATIVE, CONTRAST, JOINT, LOGICAL, governors, universal
+from ah.russian_grammar.prepositions import DASHES
+from .grammar import (
+    can_be_impersonal,
+    ALTERNATIVE,
+    CONTRAST,
+    JOINT,
+    LOGICAL,
+    governors,
+    universal,
+)
 from .groups import Region, delimit, project
 from .prefix_pairs import Arc
 from .probe_templates import Axis, Focus
@@ -178,6 +187,18 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
             if any(f.pos == "CONJ" for f in domains[right]):
                 return
             return join("LINK", mid, lo, mid, right, hi)
+        # Only independent predicates on both sides can license an
+        # asyndetic relation. A nominal copula or a remnant is not enough.
+        for mid in range(lo + 1, hi - 1):
+            if tokens[mid].surface not in DASHES:
+                continue
+            if not all(
+                any(start <= h < end and h == s for h, s in candidates)
+                for start, end in ((lo, mid), (mid + 1, hi))
+            ):
+                continue
+            forms[mid] = domains[mid][0]
+            return join("ASYNDETIC", mid, lo, mid, mid + 1, hi)
         cuts = [
             i
             for i in range(lo + 1, hi - 1)
@@ -248,6 +269,19 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
     roots = []
     arcs = []
     embedded = {}
+
+    # A local impersonal hypothesis must not compete away a shared
+    # subject or dependent in an unmarked coordination.
+    def independent_leaves(node):
+        if node.operator == "ATOM":
+            return set()
+        if node.operator in {"AND", "OR", "MIXED", "CONTRAST"}:
+            return set().union(*(independent_leaves(child) for child in node.children))
+        return {
+            child.root for child in node.children if child.operator == "ATOM"
+        } | set().union(*(independent_leaves(child) for child in node.children))
+
+    independent = independent_leaves(tree)
     for n, ids in enumerate(leaves):
         part = parse(ids)
         if not part:
@@ -271,6 +305,7 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
             if (
                 not state(verb, domains[root])
                 and "Impe" not in verb.grammemes
+                and not (n in independent and can_be_impersonal(verb))
                 and verb.person not in {"1per", "2per"}
             ):
                 return
@@ -337,6 +372,65 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
     if len(forms) != len(tokens):
         return
 
+    def consequence_scope(node):
+        # A leading condition may qualify any prefix of independent
+        # conjuncts. Rotate only conjunctions whose two sides are complete.
+        condition, body = node.children
+        if condition.operator != "ATOM" or body.operator != "AND":
+            return node
+        parts = []
+        joins = []
+
+        def flatten(part):
+            if part.operator == "AND":
+                flatten(part.children[0])
+                joins.append(part.anchors)
+                flatten(part.children[1])
+            else:
+                parts.append(part)
+
+        flatten(body)
+        if any(
+            part.operator != "ATOM"
+            or part.root in embedded
+            or not any(
+                a.head == roots[part.root]
+                and a.label in {"nsubj", "nsubj:pass", "csubj"}
+                for a in arcs
+            )
+            for part in parts
+        ):
+            return node
+        if condition.anchors[-1] >= parts[0].anchors[0]:
+            return node
+        limits = tuple(range(len(parts), 0, -1))
+
+        def label(n):
+            first = tokens[parts[0].anchors[0]]
+            last = tokens[parts[n - 1].anchors[-1]]
+            phrase = " ".join(
+                t.surface
+                for t in tokens[parts[0].anchors[0] : parts[n - 1].anchors[-1] + 1]
+            )
+            return f"Conditional consequence: {phrase} [{first.start},{last.end})"
+
+        options = tuple(label(n) for n in limits)
+        choice = choose(
+            node.anchors[0], parts[-1].anchors[-1], "scope", Axis.SCOPE, options
+        )
+        if choice is None:
+            return
+        n = limits[choice]
+        if n == len(parts):
+            return node
+        result = parts[0]
+        for j in range(1, n):
+            result = Branch("AND", joins[j - 1], (result, parts[j]))
+        result = Branch("IMPLIES", node.anchors, (condition, result))
+        for j in range(n, len(parts)):
+            result = Branch("AND", joins[j - 1], (result, parts[j]))
+        return result
+
     def resolve(node):
         op = node.operator
         if op == "ATOM":
@@ -354,8 +448,12 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         right = resolve(node.children[1])
         if not left or not right:
             return
-        if op in {"LINK", "TEMPORAL", "MIXED"}:
+        if op in {"LINK", "TEMPORAL", "MIXED", "ASYNDETIC"}:
             slot, options = {
+                "ASYNDETIC": (
+                    "clause",
+                    ("AND", "BEFORE", "AFTER", "DURING", "IMPLIES"),
+                ),
                 "LINK": (
                     "clause",
                     ("AND", "BEFORE", "AFTER", "DURING"),
@@ -378,7 +476,16 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                 return
             def quote(indices):
                 return " ".join(tokens[j].surface for j in sorted(indices))
-            question = Focus({"LINK":Axis.CLAUSE,"TEMPORAL":Axis.TEMPORAL,"MIXED":Axis.SCOPE}[op],pair=(quote(first),quote(second)))
+
+            question = Focus(
+                {
+                    "ASYNDETIC": Axis.CLAUSE,
+                    "LINK": Axis.CLAUSE,
+                    "TEMPORAL": Axis.TEMPORAL,
+                    "MIXED": Axis.SCOPE,
+                }[op],
+                pair=(quote(first), quote(second)),
+            )
             answer = choose(i, i, slot, question, options)
             if answer is None:
                 return
@@ -435,6 +542,10 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
             op = "AND"
         return Branch(op, node.anchors, (left, right))
 
+    if tree.operator == "IMPLIES":
+        tree = consequence_scope(tree)
+        if not tree:
+            return
     resolved = resolve(tree)
     if resolved:
         roots = [r for n, root in enumerate(roots) for r in embedded.get(n, (None, (root,)))[1]]

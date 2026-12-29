@@ -33,13 +33,15 @@
 | `dependent.py:57` | `infinitive` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(viable) |
 | `dependent.py:81` | `infinitive` | CONTROL | TARGET ← root, root | tuple((describe(tokens, i) for i in controllers)) |
 | `dependent.py:121` | `dependent_regions` | CONTROL | TARGET ← i, i | tuple((describe(tokens, c) for c in controllers)) |
+| `dependent.py:305` | `relative_clause` | ATTACHMENT | TARGET ← pos, pos | tuple((describe(tokens, i) for i in heads)) |
+| `dependent.py:339` | `relative_clause` | REFERENCE | TARGET ← pos, pos | (describe(tokens, host),) |
 | `ellipsis.py:69` | `transfer_choice` | RESTORATION | TARGET ← left, right | подписи ← кандидаты восстановления |
 | `ellipsis.py:228` | `_from_history` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
 | `ellipsis.py:278` | `ask_restored` | composition.controlled | передача исходной схемы | без изменений |
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:91` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:165` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:478` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `frontier.py:482` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
 | `gap_alignment.py:256` | `select_alignment` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(tuple(groups)) |
 | `gap_alignment.py:282` | `select_alignment` | ATTACHMENT | TARGET ← i, i | tuple((describe(prefix.tokens, j) for j in groups)) |
 | `gap_alignment.py:308` | `select_alignment` | STRUCTURE | TARGET ← i, i | tuple(({'dependency': label} for label in groups)) |
@@ -51,8 +53,9 @@
 | `groups.py:251` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | options |
 | `groups.py:274` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
 | `groups.py:326` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
-| `nesting.py:382` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
-| `nesting.py:415` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
+| `nesting.py:418` | `consequence_scope` | SCOPE | TARGET ← node.anchors[0], parts[-1].anchors[-1] | options |
+| `nesting.py:489` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
+| `nesting.py:522` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
 | `nominal_projection.py:454` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
 | `nominal_projection.py:490` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
 | `nominal_projection.py:587` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
@@ -68,8 +71,8 @@
 | `semantic_choices.py:190` | `resolve` | S01–S22 | передача исходной схемы | без изменений |
 | `slots.py:62` | `choose` | slots.validate_slots | передача исходной схемы | без изменений |
 | `slots.py:95` | `validate_slots` | SPELLING | TARGET ← i | предложенное исправление ← form.correction |
-| `slots.py:158` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
-| `slots.py:301` | `validate_slots` | ROLE | TARGET ← target + GOVERNOR ← f'{head.surface} [{address}' | роли ← Solution.supports()[slot] |
+| `slots.py:166` | `validate_slots` | SUBJECT | TARGET ← root | tuple(options) |
+| `slots.py:309` | `validate_slots` | ROLE | TARGET ← target + GOVERNOR ← f'{head.surface} [{address}' | роли ← Solution.supports()[slot] |
 | `speech.py:164` | `separate` | BOUNDARY | TARGET ← f'{tokens[i].surface} [{tokens[i].start},{tokens[i].end})' | фиксированные подписи (2) |
 | `syntax_selection.py:48` | `choose_dependencies` | MORPHOLOGY | TARGET ← describe(forest.tokens, i) | поля формы ← tuple((f.lemma for f in variants)) |
 | `syntax_selection.py:79` | `choose_dependencies` | STRUCTURE | TARGET ← describe(forest.tokens, i) | поля dependency, governing_word ← forest.options |

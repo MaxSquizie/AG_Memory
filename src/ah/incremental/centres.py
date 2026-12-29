@@ -426,6 +426,45 @@ def explicit_nominal(prefix):
     return False
 
 
+def narrow_overlapping(prefix, rows, narrow):
+    """Project one real choice at a time and propagate it in each original CSP.
+
+    Independent unions of several columns would admit combinations that
+    never coexisted in any model. Recompute support after every restriction.
+    """
+    from .compiler import Compiled
+    from .probes import restrict, sites
+
+    while len(rows) > 1:
+        support = {}
+        for _, _, result in rows:
+            for k, values in result.supports().items():
+                if k[0] in {"head", "morph"}:
+                    support.setdefault(k, set()).update(values)
+        candidates = sites(prefix.tokens, support)
+        site = min(candidates, key=lambda x: (x[0], len(x[-1])), default=None)
+        if not site:
+            return
+        k = site[1]
+        compiled = Compiled({k: tuple(support[k])}, (), prefix.versions, ())
+        selected = narrow(prefix.tokens, compiled, compiled.solve())
+        values = selected.supports().get(k, ())
+        if not values or len(values) >= len(support[k]):
+            return
+        kept = []
+        for model, c, r in rows:
+            previous = r.supports()[k]
+            if not previous.intersection(values):
+                continue
+            if not previous.issubset(values):
+                c = restrict(c, k, values)
+                r = c.solve()
+            if r.exists:
+                kept.append((model, c, r))
+        rows = kept
+    return next(iter(rows), None)
+
+
 def select_centre(prefix, rows, narrow):
     """Expose only differences fixed within each complete model.
 
@@ -455,8 +494,16 @@ def select_centre(prefix, rows, narrow):
             factors.append(TableFactor((key, k), enumerate(values)))
     compiled = Compiled(domains, tuple(factors), prefix.versions, ())
     selected = narrow(prefix.tokens, compiled, compiled.solve())
+    remaining = selected.supports()
     if selected.count == 1:
-        return rows[next(iter(selected.supports()[key]))]
+        return rows[next(iter(remaining[key]))]
+    from .probes import sites
+
+    # A refused probe must never trigger the same question on another view.
+    if selected.exists and not next(sites(prefix.tokens, remaining), None):
+        return narrow_overlapping(
+            prefix, [rows[i] for i in sorted(remaining[key])], narrow
+        )
 
 
 def complete_centre(prefix, narrow=None):

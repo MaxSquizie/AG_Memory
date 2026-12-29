@@ -228,3 +228,132 @@ def nominal_children(reading, regions):
             Region("nominal_clause", members, child, parent.head, (host, ROLES[role]))
         )
     return replace(reading, roots=tuple(roots), arcs=tuple(arcs))
+
+
+def relative_clause(prefix, narrow, choose, regions):
+    """Project the antecedent and relative separately, retaining the relative's case."""
+    from dataclasses import replace
+    from .compiler import Attachment, compile_prefix
+    from .dependencies import concord
+    from .grammar import ROLES
+    from .groups import project, unit_members
+    from .probes import restrict
+    from .scopes import restore_clause
+
+    tokens, domains = prefix.tokens, prefix.domains
+    commas = [i for i, t in enumerate(tokens) if t.surface == ","]
+    if len(commas) not in (1, 2):
+        return
+    start = commas[0] + 1
+    end = commas[-1] if len(commas) == 2 else len(tokens)
+    if start == 1 or start >= end:
+        return
+    pos = start + int(any(f.pos == "PREP" and not f.correction for f in domains[start]))
+    if pos >= end:
+        return
+    relatives = {
+        replace(f, pos="NPRO"): f
+        for f in domains[pos]
+        if f.pos == "ADJF" and f.lemma == "который" and not f.correction
+    }
+    if not relatives:
+        return
+    main = (*range(start - 1), *range(end + 1, len(tokens)))
+    sub = tuple(range(start, end))
+    parent = project(prefix, main)
+    child = project(prefix, sub)
+    child.replace_readings(pos - start, relatives)
+    pc, cc = (compile_prefix(p, closed=True) for p in (parent, child))
+    ps, cs = pc.solve().supports(), cc.solve().supports()
+    if not ps or not cs:
+        return
+    # Match the antecedent's agreement features to the form licensed by
+    # the child predicate. The two cases have independent governors.
+    relkey = ("morph", pos - start)
+    choices = tuple(
+        c
+        for c in cs["head", pos - start]
+        if isinstance(c, Attachment) and c.arc.label in {*ROLES, "obl"}
+    )
+    cc = restrict(cc, ("head", pos - start), choices)
+    cs = cc.solve().supports()
+    if not cs:
+        return
+    heads = {}
+    for i in range(start - 1):
+        choices = tuple(
+            c
+            for c in ps["head", i]
+            if isinstance(c, Attachment)
+            and c.arc.label in {*ROLES, "obl"}
+            and c.arc.dependent_reading.pos == "NOUN"
+            and all(
+                any(
+                    isinstance(e, Attachment)
+                    and e.arc.label in {"nmod", "amod", "case", "flat", "appos"}
+                    for e in ps["head", j]
+                )
+                for j in range(i + 1, start - 1)
+            )
+            and any(concord(c.arc.dependent_reading, f) for f in cs[relkey])
+        )
+        if choices:
+            heads[i] = choices
+    if not heads:
+        return
+    if len(heads) > 1:
+        picked = choose(
+            pos,
+            pos,
+            "attachment",
+            Axis.ATTACHMENT,
+            tuple(describe(tokens, i) for i in heads),
+        )
+        if picked is None:
+            return
+        host = tuple(heads)[picked]
+    else:
+        host = next(iter(heads))
+    pc = restrict(pc, ("head", host), heads[host])
+    solved = narrow(parent.tokens, pc, pc.solve(), indices=main)
+    if solved.count != 1:
+        return
+    forms, edges, root = restore_clause(pc, solved, main)
+    if not any(a.head == root and a.dependent == host for a in edges):
+        return
+    cc = restrict(cc, relkey, [f for f in cs[relkey] if concord(forms[host], f)])
+    solved = narrow(child.tokens, cc, cc.solve(), indices=sub)
+    if solved.count != 1:
+        return
+    nested, links, child_root = restore_clause(cc, solved, sub)
+    if not any(a.head == child_root and a.dependent == pos for a in links):
+        return
+    nested[pos] = relatives[nested[pos]]
+    # Accusative animacy can follow the referent of a collective rather
+    # than the noun's lexical class. Require evidence before binding.
+    if nested[pos].case == "accs":
+        classes = {"anim", "inan"}
+        noun_class = forms[host].grammemes & classes
+        relative_class = nested[pos].grammemes & classes
+        if noun_class and relative_class and noun_class.isdisjoint(relative_class):
+            if choose(
+                pos, pos, "reference", Axis.REFERENCE, (describe(tokens, host),)
+            ) is None:
+                return
+    forms.update(nested)
+    for i in commas:
+        forms[i] = domains[i][0]
+    links = tuple(
+        replace(a, head_reading=forms[a.head], dependent_reading=forms[a.dependent])
+        for a in links
+    )
+    reading = Reading(
+        tuple(forms[i] for i in range(len(tokens))),
+        (*edges, *links),
+        (root, child_root),
+        (),
+    )
+    if not set(range(host, start - 1)).issubset(unit_members(reading, host)):
+        return
+    regions.append(Region("relative_binding", sub, child_root, root, (host, pos)))
+    return reading, Scope("ATOM", tuple(commas), (root,))
