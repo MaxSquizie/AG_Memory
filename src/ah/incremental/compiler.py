@@ -141,6 +141,8 @@ def _different_slots(first, second, slot):
 def _case_has_host(case, host, selected, closed):
     if case not in selected:
         return True
+    if host is Anchor.ROOT and case.arc.rule == "predicate_case":
+        return True
     if host is Anchor.PENDING:
         return not closed
     return isinstance(host, Attachment) and host.marker == case.arc

@@ -126,7 +126,11 @@ class PrefixPairs:
         self._pairs: dict[tuple[int, int], tuple[Arc, ...]] = {}
         self._predications = {}
         self.centre_solver = None
+        self.governed_links = []
         self.centre_proofs = None
+        self.group_prefixes = {}
+        self.group_proofs = {}
+        self.group_links = ()
         self.analytic_pairs = {}
         self._trial = None
         self.witnesses = set()
@@ -167,6 +171,11 @@ class PrefixPairs:
         if evaluate:
             self._update(index, domain)
         self.centre_proofs = None
+        self.group_prefixes = {
+            k: v for k, v in self.group_prefixes.items() if v[0] == index
+        }
+        self.group_proofs = {}
+        self.group_links = ()
         self._tokens.append(token)
         self._domains.append(domain)
         self._versions.append(0)
@@ -224,7 +233,11 @@ class PrefixPairs:
         self._update(index, domain)
         self._domains[index] = domain
         self._versions[index] += 1
+        self.governed_links = []
         self.centre_proofs = None
+        self.group_prefixes = {}
+        self.group_proofs = {}
+        self.group_links = ()
         self.position_networks.clear()
         self.position_charts.clear()
         self.position_forests.clear()

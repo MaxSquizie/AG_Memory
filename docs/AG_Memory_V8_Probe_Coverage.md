@@ -39,7 +39,7 @@
 | `event_links.py:108` | `propose` | CAUSAL_HYPOTHESIS | TARGET ← (0, len(text)) | подписи из alternatives |
 | `frontier.py:91` | `choose` | структурные вызовы choose | передача исходной схемы | без изменений |
 | `frontier.py:165` | `narrow` | probes.sites | передача исходной схемы | без изменений |
-| `frontier.py:444` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
+| `frontier.py:478` | `evaluate` | DIALOGUE | TARGET ← source[1:] | подписи ← match_answer |
 | `gap_alignment.py:256` | `select_alignment` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(tuple(groups)) |
 | `gap_alignment.py:282` | `select_alignment` | ATTACHMENT | TARGET ← i, i | tuple((describe(prefix.tokens, j) for j in groups)) |
 | `gap_alignment.py:308` | `select_alignment` | STRUCTURE | TARGET ← i, i | tuple(({'dependency': label} for label in groups)) |
@@ -53,9 +53,9 @@
 | `groups.py:326` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
 | `nesting.py:382` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
 | `nesting.py:415` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
-| `nominal_projection.py:304` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
-| `nominal_projection.py:334` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
-| `nominal_projection.py:418` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
+| `nominal_projection.py:454` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
+| `nominal_projection.py:490` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
+| `nominal_projection.py:587` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |
 | `pragmatics.py:80` | `interpret` | SPEECH_ACT | TARGET ← (start, end) + PREVIOUS ← context | подписи ← FUNCTIONS |
 | `probes.py:119` | `sites` | MORPHOLOGY, SPELLING | TARGET ← address | поля формы ← формы из supports[morph] |
 | `probes.py:135` | `sites` | ATTACHMENT | TARGET ← address | головы из supports[head] |

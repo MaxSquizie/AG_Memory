@@ -286,7 +286,12 @@ class Driver:
                     turn.event_point,
                     turn.scope,
                     prefix.domains,
-                    (*prefix.arcs, *prefix.predications),
+                    (
+                        *prefix.arcs,
+                        *prefix.predications,
+                        *prefix.group_links,
+                        *(a for row in prefix.governed_links for a, _ in row),
+                    ),
                     prefix.pair_checks,
                     prefix.reading_checks,
                     (opened.last_metrics, closed.last_metrics),

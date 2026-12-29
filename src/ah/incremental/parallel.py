@@ -13,7 +13,11 @@ from .scopes import Scope, clause
 
 def agreement_word(token, verb, subject):
     tags = {subject.number}
-    if verb.tense == "past":
+    if verb.pos == "NOUN":
+        tags.add(verb.case)
+    elif verb.pos == "ADJF" or verb.pos in {"ADJS", "PRTS"} or verb.tense == "past":
+        if verb.pos == "ADJF":
+            tags.add(verb.case)
         if subject.number == "sing":
             tags.add(subject.gender)
     else:
@@ -23,7 +27,7 @@ def agreement_word(token, verb, subject):
     for p in analyzer().parse(token.surface):
         if (
             p.normal_form != verb.lemma
-            or p.tag.POS != "VERB"
+            or p.tag.POS != verb.pos
             or p.tag.tense != verb.tense
         ):
             continue
@@ -60,18 +64,32 @@ def distribute_series(prefix, source, reading, series):
     (root,) = reading.roots
     forms = reading.morphology
     verb = forms[root]
-    if verb.pos != "VERB" or verb.mood != "indc":
+    nominal = verb.pos in {"ADJS", "PRTS", "ADJF", "NOUN"}
+    if not nominal and (verb.pos != "VERB" or verb.mood != "indc"):
         return
     if any(
-        a.label not in {"cc", "conj", "punct", "obj", "nsubj", "amod", "flat", "nmod"}
+        a.label
+        not in {
+            "cc",
+            "conj",
+            "punct",
+            "obj",
+            "nsubj",
+            "nsubj:pass",
+            "amod",
+            "flat",
+            "nmod",
+        }
         for a in reading.arcs
     ):
         return
     clauses = [a for a in reading.arcs if a.head == root]
-    if not any(a.label == "nsubj" for a in clauses):
+    if not any(a.label in {"nsubj", "nsubj:pass"} for a in clauses):
         return
     role = next((a.label for a in clauses if a.dependent == series.head), None)
-    if role not in {"nsubj", "obj"}:
+    if role not in {"nsubj", "nsubj:pass", "obj"} or (
+        nominal and any(a.label != role for a in clauses)
+    ):
         return
     parts = [
         series.head,
@@ -93,7 +111,7 @@ def distribute_series(prefix, source, reading, series):
     for part in parts:
         actor = (
             part
-            if role == "nsubj"
+            if role in {"nsubj", "nsubj:pass"}
             else next(a.dependent for a in clauses if a.label == "nsubj")
         )
         word = next(agreement_word(prefix.tokens[root], verb, forms[actor]), None)
@@ -116,6 +134,7 @@ def distribute_series(prefix, source, reading, series):
                     f
                     for f in original_readings(t)
                     if f.lemma == verb.lemma
+                    and f.pos == verb.pos
                     and f.tense == verb.tense
                     and f.transitivity == verb.transitivity
                 )
@@ -124,7 +143,15 @@ def distribute_series(prefix, source, reading, series):
                 local.append(t, variants)
             else:
                 local.append(t, (forms[j],))
-        parsed = clause(local, range(len(original)))
+        if nominal:
+            from .centres import complete_centre
+
+            projected = complete_centre(local)
+            if not projected:
+                return
+            parsed = projected.morphology, projected.arcs, projected.roots[0]
+        else:
+            parsed = clause(local, range(len(original)))
         if not parsed:
             return
         chosen, edges, r = parsed

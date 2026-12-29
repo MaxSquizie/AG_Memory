@@ -97,12 +97,58 @@ def centres(prefix):
             for f in forms
         ):
             yield i, i
+    for subject, _ in prepositional_links(prefix):
+        # A noun followed by a PP can be one conjunct ("... и войны
+        # в небесах"). Do not use it as the sole evidence of a split.
+        # Leave unmarked noun groups to the structure choice.
+        if subject.dependent_reading.pos == "NPRO" or any(
+            t.surface in DASHES
+            for t in prefix.tokens[subject.dependent + 1 : subject.head]
+        ):
+            yield subject.head, subject.dependent
     for a in prefix.predications:
         if (
             a.head_reading.case == "nomn"
             or a.rule in {"locative_predication", "infinitival_predication"}
         ) and a.head > a.dependent:
             yield a.head, a.dependent
+
+
+def prepositional_links(prefix):
+    # The governed noun follows both its subject and the preposition.
+    # An append can only complete new triples at a new right endpoint.
+    domains = prefix.domains
+    cache = prefix.governed_links
+    for head in range(len(cache), len(domains)):
+        cache.append(tuple(_governed_links(prefix, domains, head)))
+    return (pair for row in cache for pair in row)
+
+
+def _governed_links(prefix, domains, head):
+    if not any(f.pos == "NOUN" for f in domains[head]):
+        return
+    cases = (
+        a
+        for j in range(1, head)
+        for a in prefix._pairs.get((j, head), ())
+        if a.label == "case" and a.head == head and a.head_reading.pos == "NOUN"
+    )
+    for case in cases:
+        for i in range(case.dependent):
+            for f in domains[i]:
+                if f.pos not in NOMINAL or f.case != "nomn" or f.correction or f.opaque:
+                    continue
+                yield (
+                    Arc(
+                        case.head,
+                        i,
+                        "nsubj",
+                        case.head_reading,
+                        f,
+                        "prepositional_predication",
+                    ),
+                    replace(case, rule="predicate_case"),
+                )
 
 
 def state_edges(prefix, root, form):
@@ -256,6 +302,12 @@ def models(prefix):
         for forms in domains
     ):
         return
+    for subject, case in prepositional_links(prefix):
+        if not all(subject.dependent < m < case.dependent for m in markers):
+            continue
+        model = Centre(prefix, case.head, case.head_reading, subject, None, markers)
+        model.fixed[case.dependent] = case
+        yield model
     for a in prefix.predications:
         if (
             a.dependent_reading.open_nominal
@@ -395,15 +447,12 @@ def select_centre(prefix, rows, narrow):
         for kind in ("morph", "head"):
             k = kind, i
             if any(len(s[k]) != 1 for s in supports):
-                if kind == "morph":
-                    domains[k] = ()
+                # This column varies inside a model. Keep its original
+                # constraints there, and select on fixed columns first.
                 continue
             values = tuple(next(iter(s[k])) for s in supports)
             domains[k] = tuple(dict.fromkeys(values))
             factors.append(TableFactor((key, k), enumerate(values)))
-    # An empty morphology domain is not a license to project a partial row.
-    if not all(domains.values()):
-        return
     compiled = Compiled(domains, tuple(factors), prefix.versions, ())
     selected = narrow(prefix.tokens, compiled, compiled.solve())
     if selected.count == 1:
@@ -445,7 +494,9 @@ def simple_centre(prefix, narrow, choose, function, ordinary):
     if function != "ASSERTION" and all(
         not model.markers
         and all(
-            a.rule == "nominal_predication" and a.dependent_reading.pos == "NOUN"
+            a.rule == "predicate_case"
+            or a.rule in {"nominal_predication", "prepositional_predication"}
+            and a.dependent_reading.pos == "NOUN"
             for a in model.fixed.values()
         )
         and model.fixed

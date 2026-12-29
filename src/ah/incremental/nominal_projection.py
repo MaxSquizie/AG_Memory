@@ -233,7 +233,85 @@ def count_layouts(prefix):
                         )
 
 
-def project_groups(prefix, candidates, narrow, choose, regions):
+def collective_layouts(prefix):
+    from ah.russian_grammar.collective_agreement import head_lemmas
+
+    domains = prefix.domains
+    heads = head_lemmas()
+    if not any(
+        f.pos == "NOUN" and f.lemma in heads and f.case == "nomn"
+        for d in domains
+        for f in d
+    ):
+        return
+    for a in prefix.arcs:
+        noun, members = a.head_reading, a.dependent_reading
+        if not (
+            a.label == "nmod"
+            and a.head < a.dependent
+            and noun.case == "nomn"
+            and noun.number == "sing"
+            and noun.lemma in heads
+            and members.pos == "NOUN"
+            and members.case == "gent"
+            and members.number == "plur"
+            and not noun.correction
+            and not members.correction
+        ):
+            continue
+        variants = {a.head: (noun,), a.dependent: (members,)}
+        edges = [(a.head, "nmod", a.dependent)]
+        for i in range(a.head + 1, a.dependent):
+            variants[i] = tuple(
+                f
+                for f in domains[i]
+                if f.pos in {"ADJF", "PRTF"}
+                and not f.correction
+                and attribute_agrees(f, members)
+            )
+            edges.append((a.dependent, "amod", i))
+        yield from layouts(
+            prefix,
+            a.head,
+            replace(noun, number="plur", gender=None),
+            variants,
+            edges,
+            "collective",
+        )
+
+
+def centre_rows(local, indices, options):
+    from .centres import structures
+
+    # Nominal predicates impose no number agreement. Two external
+    # numbers for exactly the same internal readings are one analysis.
+    seen = set()
+    for model, compiled, solution in structures(local):
+        a = model.subject
+        if indices[model.root] not in options and not (
+            a and indices[a.dependent] in options
+        ):
+            continue
+        if (
+            a
+            and a.rule == "nominal_predication"
+            and indices[a.dependent] in options
+            and not any(e.rule == "auxiliary" for e in model.fixed.values())
+        ):
+            variants = options[indices[a.dependent]][a.dependent_reading]
+            key = (
+                a.head,
+                a.head_reading,
+                a.dependent,
+                frozenset(v.forms for v in variants),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+        yield model, compiled, solution
+
+
+def prepare_groups(prefix, candidates):
     # The internal readings never replace the original token domains.
     # Check every external layout with the ordinary sentence constraints first.
     domains = prefix.domains
@@ -263,37 +341,109 @@ def project_groups(prefix, candidates, narrow, choose, regions):
         hidden = {j for m, h in group for j in m if j != h}
         options = {h: by_span[m, h] for m, h in group}
         indices = tuple(i for i in range(len(domains)) if i not in hidden)
-        local = PrefixPairs()
-        for i in indices:
-            local.append(
-                prefix.tokens[i], tuple(options[i]) if i in options else domains[i]
-            )
+        # A stable span only needs pairs for the newly appended token.
+        key = (group, tuple((i, tuple(d)) for i, d in options.items()))
+        cached = prefix.group_prefixes.get(key)
+        local = cached[1] if cached else PrefixPairs()
+        tokens = prefix.tokens
+        for i in indices[len(local.tokens) :]:
+            local.append(tokens[i], tuple(options[i]) if i in options else domains[i])
+        prefix.group_prefixes[key] = (len(domains), local)
         compiled = compile_prefix(local, closed=True)
         solved = compiled.solve()
-        if not solved.exists:
-            from .centres import structures
-
-            proofs = tuple(structures(local))
-            if len(proofs) == 1:
-                model, candidate, support = proofs[0]
-                # Only collapse a group participating in this predication.
-                # Other groups need the complete attachment alternatives.
-                if indices[model.root] in options or (
-                    model.subject and indices[model.subject.dependent] in options
-                ):
-                    compiled, solved = candidate, support
         if solved.exists:
-            viable.append((group, indices, local, compiled, solved))
+            proofs = ((None, compiled, solved),)
+        else:
+            proofs = tuple(centre_rows(local, indices, options))
+        if candidates_kind == "collective":
+            # The synthetic plural is licensed only at a subject position.
+            proofs = tuple(
+                row
+                for row in proofs
+                if all(
+                    isinstance(c, Attachment) and c.arc.label in {"nsubj", "nsubj:pass"}
+                    for h in options
+                    for c in row[2].supports()["head", indices.index(h)]
+                )
+            )
+        if proofs:
+            viable.append((group, indices, local, proofs))
     if not viable:
         return
     if candidates_kind == "series":
-        rows = [(m, h, by_span[m, h], *rest) for ((m, h),), *rest in viable]
+        rows = [
+            (m, h, by_span[m, h], indices, local, *proofs[0][1:])
+            for ((m, h),), indices, local, proofs in viable
+        ]
         viable = [
-            v for row, v in zip(rows, viable, strict=True) if not redundant(row, rows)
+            v
+            for row, v in zip(rows, viable, strict=True)
+            if len(v[-1]) > 1 or not redundant(row, rows)
         ]
     if not viable:
         return
-    for pos in range(len(variants)):
+    return by_span, viable
+
+
+def prepared(prefix, factory):
+    if factory not in prefix.group_proofs:
+        prefix.group_proofs[factory] = prepare_groups(prefix, factory(prefix))
+    return prefix.group_proofs[factory]
+
+
+def open_groups(prefix):
+    from .prefix_pairs import finite
+
+    if len(prefix.tokens) < 3 or not any(
+        (f.number == "plur" and (finite(f) or f.pos in {"ADJS", "ADJF", "PRTS"}))
+        or (f.pos == "NOUN" and f.case == "nomn")
+        for d in prefix.domains
+        for f in d
+    ):
+        return
+    links = set()
+    count = 0
+    for factory in (series_layouts, count_layouts, collective_layouts):
+        data = prepared(prefix, factory)
+        if not data:
+            continue
+        spans, viable = data
+        for group, indices, _, proofs in viable:
+            for _, _, solution in proofs:
+                support = solution.supports()
+                found = False
+                for members, h in group:
+                    for c in support["head", indices.index(h)]:
+                        if not isinstance(c, Attachment) or c.arc.label not in {
+                            "nsubj",
+                            "nsubj:pass",
+                        }:
+                            continue
+                        for layout in spans[members, h][c.arc.dependent_reading]:
+                            found = True
+                            links.add(
+                                replace(
+                                    c.arc,
+                                    head=indices[c.arc.head],
+                                    dependent=h,
+                                    dependent_reading=dict(layout.forms)[h],
+                                )
+                            )
+                if found:
+                    count += solution.count
+    prefix.group_links = tuple(sorted(links, key=repr))
+    return count
+
+
+def project_groups(prefix, factory, narrow, choose, regions):
+    from .centres import select_centre
+
+    data = prepared(prefix, factory)
+    if not data:
+        return
+    by_span, viable = data
+    domains = prefix.domains
+    for pos in range(len(viable[0][0])):
         alternatives = tuple(dict.fromkeys(v[0][pos] for v in viable))
         if len(alternatives) < 2:
             continue
@@ -311,7 +461,13 @@ def project_groups(prefix, candidates, narrow, choose, regions):
         if selected is None:
             return
         viable = [v for v in viable if v[0][pos] == alternatives[selected]]
-    ((group, indices, local, compiled, solved),) = viable
+    ((group, indices, local, proofs),) = viable
+    selected = select_centre(
+        local, proofs, lambda ts, c, r: narrow(ts, c, r, indices=indices)
+    )
+    if not selected:
+        return
+    _, compiled, solved = selected
     solved = narrow(local.tokens, compiled, solved, indices=indices)
     if solved.count != 1:
         return
@@ -329,10 +485,15 @@ def project_groups(prefix, candidates, narrow, choose, regions):
         choice = resolve_forms(choices, choose)
         if not choice:
             return
-        distribution=0
-        if choice.kind=="series":
-            distribution=choose(members[0],members[-1],"group",Axis.COLLECTIVE,
-                              ("One group in one event","Separate assertions"))
+        distribution = 0
+        if choice.kind == "series":
+            distribution = choose(
+                members[0],
+                members[-1],
+                "group",
+                Axis.COLLECTIVE,
+                ("One group in one event", "Separate assertions"),
+            )
             if distribution is None:
                 return
         external.update(choice.forms)
@@ -352,7 +513,15 @@ def project_groups(prefix, candidates, narrow, choose, regions):
                     )
                 )
         if choice.kind == "series":
-            regions.append(Region("distributed" if distribution else "series", members, head, root, ("NOUN",)))
+            regions.append(
+                Region(
+                    "distributed" if distribution else "series",
+                    members,
+                    head,
+                    root,
+                    ("NOUN",),
+                )
+            )
     mapped = [
         replace(
             a, head_reading=external[a.head], dependent_reading=external[a.dependent]

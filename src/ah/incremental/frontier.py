@@ -232,6 +232,23 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
 
         try:
+            if not result.exists:
+                from .nominal_projection import open_groups
+
+                count = open_groups(prefix)
+                if count:
+                    return Decision(
+                        source,
+                        True,
+                        True,
+                        count,
+                        (
+                            Expectation(
+                                len(tokens) - 1, "group_predication", "1", "boundary"
+                            ),
+                        ),
+                        (),
+                    )
             if not result.exists and next(structures(prefix), None):
                 # The prefix has a complete non-verbal analysis, but a later
                 # word may still turn the same group into an argument.
@@ -275,7 +292,12 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
     ):
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
 
-        from .nominal_projection import count_layouts, project_groups, series_layouts
+        from .nominal_projection import (
+            count_layouts,
+            project_groups,
+            series_layouts,
+            collective_layouts,
+        )
 
         try:
             from .degrees import parallel_comparison
@@ -293,7 +315,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                     return resolved
             if not result.exists and not issues and not probes and not structured:
                 structured = project_groups(
-                    prefix, series_layouts(prefix), narrow, choose, regions
+                    prefix, series_layouts, narrow, choose, regions
                 )
             if (
                 not structured
@@ -305,7 +327,11 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
                 )
             ):
                 structured = project_groups(
-                    prefix, count_layouts(prefix), narrow, choose, regions
+                    prefix, count_layouts, narrow, choose, regions
+                )
+            if not result.exists and not structured and not probes and not issues:
+                structured = project_groups(
+                    prefix, collective_layouts, narrow, choose, regions
                 )
         except AnalysisBudgetExceeded as exc:
             report("COMPUTATION_LIMIT", str(exc))
@@ -328,7 +354,17 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         and not probes
         and not issues
     ):
-        structured = simple_centre(prefix, narrow, choose, turn.function, result.exists)
+        # A comparative homonymous with a preposition must keep both readings.
+        if not result.exists and any(
+            f.pos == "COMP" and not f.correction for d in prefix.domains for f in d
+        ):
+            from .degrees import compare
+
+            structured = compare(prefix, choose, regions)
+        if not structured and not issues:
+            structured = simple_centre(
+                prefix, narrow, choose, turn.function, result.exists
+            )
     if terminal and boundary != "?" and not structured and not regions and not probes and not issues:
         structured = compose(prefix, narrow, choose if selector and not result.exists else None)
     if (
@@ -354,9 +390,7 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         updated, scope = distribute(reading, scope, choose, regions,tokens)
         structured = (updated, scope) if updated else None
     if terminal and boundary != "?" and not structured and not probes and not result.exists and not regions:
-        from .degrees import compare
-        structured = compare(prefix, choose, regions)
-        if not structured and not probes and not issues:
+        if not issues:
             structured = short_predicate(prefix, narrow)
     if terminal and boundary != "?" and not structured and not probes and not result.exists:
         from .composition import composition

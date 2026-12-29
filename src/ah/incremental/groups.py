@@ -51,7 +51,7 @@ def connected_members(arcs, index):
                     "conj",
                     "cc",
                 }
-                or a.rule in {"attribute_degree", "infinitive_object"}
+                or a.rule in {"attribute_degree", "infinitive_object", "predicate_case"}
                 or (a.label == "punct" and a.rule in {"series", "detached_member"})
                 or (a.label == "case" and a.head != index)
             )

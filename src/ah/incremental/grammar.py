@@ -130,6 +130,8 @@ def supports_dependency(decision, a):
             "ADVB",
         }
     if a.label == "case":
+        if a.rule == "predicate_case":
+            return a.head in reading.roots
         return a.head in dict(decision.roles) or any(
             b.label in {"nmod","clarification"} and b.dependent == a.head for b in reading.arcs
         )

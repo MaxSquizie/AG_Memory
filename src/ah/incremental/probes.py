@@ -89,7 +89,7 @@ def sites(tokens, supports):
     for index, token in enumerate(tokens):
         address = describe(tokens, index)
         key = "morph", index
-        forms = supports[key]
+        forms = supports.get(key, ())
         for lemma in (True, False):
             grouped = {}
             for form in forms:
