@@ -1,5 +1,7 @@
 from dataclasses import dataclass, replace
 
+from .centres import LINKS, complete_centre, simple_centre, structures
+from .prefix_pairs import finite
 from .compiler import Attachment, Reading, compile_prefix
 from .coordination import distribute, series
 from .dependent import dependent_regions, infinitive
@@ -21,7 +23,7 @@ from .nesting import nested
 from .predication import modal_regions, short_predicate
 from .probe_templates import Axis
 from .probes import Probe, ask, best_site, restrict
-from .scopes import Scope, clause, compose, nominal_clause
+from .scopes import Scope, clause, compose
 from .slots import validate_slots
 from .valency import with_valency
 
@@ -196,10 +198,19 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
 
     def parse(indices):
         local = project(prefix, indices)
-        nominal = nominal_clause(local, lambda ts, c, r: narrow(ts, c, r, indices=indices))
-        if not nominal:
+        if any(
+            finite(f) and not f.correction and f.lemma not in LINKS
+            for d in local.domains
+            for f in d
+        ):
+            ordinary = clause(prefix, indices, narrow)
+            if ordinary or issues:
+                return ordinary
+        reading = complete_centre(
+            local, lambda ts, c, r: narrow(ts, c, r, indices=indices)
+        )
+        if not reading:
             return clause(prefix, indices, narrow)
-        reading, _ = nominal
         return (
             dict(zip(indices, reading.morphology)),
             tuple(replace(a, head=indices[a.head], dependent=indices[a.dependent]) for a in reading.arcs),
@@ -221,6 +232,17 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         from ah.russian_grammar.parser import AnalysisBudgetExceeded
 
         try:
+            if not result.exists and next(structures(prefix), None):
+                # The prefix has a complete non-verbal analysis, but a later
+                # word may still turn the same group into an argument.
+                return Decision(
+                    source,
+                    True,
+                    True,
+                    sum(s.count for _, _, s in structures(prefix)),
+                    (Expectation(len(tokens) - 1, "predication", "1", "boundary"),),
+                    (),
+                )
             if advance_recovery(prefix, source):
                 continuable = True
                 waits = (
@@ -298,6 +320,15 @@ def evaluate(prefix, engine, closed_engine, turn, text, questions, selector, *, 
         and any(t.surface in {",", ";", ":"} for t in tokens)
     ):
         structured = nested(prefix, parse, choose, regions)
+    if (
+        terminal
+        and boundary != "?"
+        and not structured
+        and not regions
+        and not probes
+        and not issues
+    ):
+        structured = simple_centre(prefix, narrow, choose, turn.function, result.exists)
     if terminal and boundary != "?" and not structured and not regions and not probes and not issues:
         structured = compose(prefix, narrow, choose if selector and not result.exists else None)
     if (

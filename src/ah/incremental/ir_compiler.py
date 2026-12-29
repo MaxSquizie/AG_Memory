@@ -310,9 +310,21 @@ class FrontierGrammar:
             parts.append(body)
         if any(
             a.head not in reading.roots
-            and a.rule != "attribute_degree"
-            and not (a.label == "punct" and a.rule in {"series","detached_member"})
-            and a.label not in {"case", "amod", "nmod", "appos", "clarification", "nummod", "compound", "flat", "conj", "cc"}
+            and a.rule not in {"attribute_degree", "infinitive_object"}
+            and not (a.label == "punct" and a.rule in {"series", "detached_member"})
+            and a.label
+            not in {
+                "case",
+                "amod",
+                "nmod",
+                "appos",
+                "clarification",
+                "nummod",
+                "compound",
+                "flat",
+                "conj",
+                "cc",
+            }
             for a in reading.arcs
         ):
             raise ProtocolError("UNSUPPORTED_NESTING")

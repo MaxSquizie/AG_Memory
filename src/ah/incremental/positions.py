@@ -218,6 +218,7 @@ class Positions:
         # A virtual host may go before or after an overt dependent. The
         # selected linear order is checked once, after absent slots vanish.
         from .predication import short_link
+        from .centres import predicative_link
         from .prefix_pairs import Arc
 
         edges = dict.fromkeys(arcs)
@@ -231,18 +232,13 @@ class Positions:
             self.predicates.add((self.root, form))
             for j in range(len(self.virtual), len(forms)):
                 for dep in forms[j]:
-                    if short:
-                        label = short_link(form, dep)
-                        rule = "short_predication"
-                    else:
-                        label = (
-                            "nsubj"
-                            if dep.pos in {"NOUN", "NPRO"} and dep.case == "nomn"
-                            else None
-                        )
-                        rule = "nominal_predication"
-                    if label:
-                        edges[Arc(self.root, j, label, form, dep, rule)] = None
+                    link = predicative_link(self.root, j, form, dep)
+                    if link and link.label != "csubj":
+                        edges[link] = None
+                    elif short and (label := short_link(form, dep)):
+                        edges[
+                            Arc(self.root, j, label, form, dep, "short_predication")
+                        ] = None
         for i in sorted(self.virtual):
             for j in range(len(self.virtual), len(forms)):
                 for a in evaluate_pair(0, 1, forms[j], forms[i]):

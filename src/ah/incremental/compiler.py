@@ -115,6 +115,8 @@ def _slot(value: Head) -> tuple | None:
         return ("root",)
     if isinstance(value, Attachment):
         arc = value.arc
+        if arc.label in {"nsubj:pass", "csubj"}:
+            return arc.head, "nsubj"
         if arc.label in {"nsubj", "obj", "iobj", "case", "aux"}:
             return arc.head, arc.label
     return None
@@ -367,7 +369,7 @@ def compile_prefix(prefix: PrefixPairs, *, closed: bool = False, projection=None
             ))
         # Virtual positions have no surface order until their hosts are known.
         # Apply the same interval constraints after compacting the selected tree.
-        if not projection:
+        if not virtual:
             factors.extend(_case_constraints(index, domain, closed=closed))
             factors.extend(_nominal_group_constraints(index, domain))
         else:

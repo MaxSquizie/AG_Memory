@@ -2,6 +2,7 @@ from dataclasses import replace
 from functools import lru_cache
 
 from ah.russian_grammar.predication import _copula_agrees
+from ah.russian_grammar.prepositions import DASHES
 
 from .compiler import Reading
 from .diagnostics import issue
@@ -404,9 +405,7 @@ def project_infinitive(prefix, reading, choose, regions):
 
 def nominal_trees(forest):
     """A dash divides two intact groups. Only the subject crosses it."""
-    markers = [
-        i for i, token in enumerate(forest.tokens) if token.surface in {"—", "–", "--"}
-    ]
+    markers = [i for i, token in enumerate(forest.tokens) if token.surface in DASHES]
     if len(markers) != 1:
         return
     (mark,) = markers

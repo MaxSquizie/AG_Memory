@@ -40,12 +40,12 @@ def solve(words):
             return
         local.append(t, w.domain)
     from .predication import short_predicate
-    from .scopes import nominal_clause
+    from .centres import complete_centre
 
     if any(w.surface in DASHES for w in words):
-        nominal = nominal_clause(local, None)
-        if nominal:
-            yield nominal[0]
+        nominal = complete_centre(local)
+        if nominal and nominal.morphology[nominal.roots[0]].pos == "NOUN":
+            yield nominal
     short = short_predicate(local, lambda ts, c, r: r)
     if short:
         yield short[0]
@@ -453,7 +453,11 @@ def project(prefix, source, choose=None, report=None, *, ordinary=False):
         for i, (t, d) in enumerate(zip(tokens, prefix.domains, strict=True))
     )
     marked = any(w.surface in DASHES for w in words)
-    if not marked and not any(w.surface == "," for w in words):
+    if not marked and not any(
+        w.surface == ","
+        or any(f.pos == "CONJ" and f.lemma in ADDITIVE | ALTERNATIVE for f in w.domain)
+        for w in words
+    ):
         return
     # Isolate all clausal boundaries before solving the first parallel pair.
     cuts = []
@@ -468,7 +472,21 @@ def project(prefix, source, choose=None, report=None, *, ordinary=False):
         ):
             if cuts and cuts[-1][1] == i:
                 cuts[-1] = (i - 1, i + 1)
-            elif marked and any(z.surface in DASHES for z in words[i + 1 :]):
+            elif (marked and any(z.surface in DASHES for z in words[i + 1 :])) or (
+                not marked
+                and len(words) - i >= 3
+                and unmarked_gap(words[i + 1 :])
+                and any(
+                    any(not f.correction for f in w.domain)
+                    and all(
+                        f.case == "nomn" and f.pos in {"NOUN", "NPRO"}
+                        for f in w.domain
+                        if not f.correction
+                    )
+                    for w in words[i + 1 :]
+                )
+                and not any(f.pos == "INFN" for w in words[i + 1 :] for f in w.domain)
+            ):
                 cuts.append((i, i + 1))
     if not cuts:
         return
@@ -521,6 +539,13 @@ def project(prefix, source, choose=None, report=None, *, ordinary=False):
                     return
     if not first:
         return
+    if len(groups) == first + 1:
+        from .centres import explicit_nominal
+        from .groups import project as local_prefix
+
+        _, lo, hi = groups[first]
+        if explicit_nominal(local_prefix(prefix, range(lo, hi))):
+            return
     explicit = []
     for sep, lo, hi in groups[:first]:
         row = words[lo:hi]

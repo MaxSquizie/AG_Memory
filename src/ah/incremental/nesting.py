@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 
 from .compiler import Reading, compile_prefix
+from .centres import centres, structures, state
 from .grammar import ALTERNATIVE, CONTRAST, JOINT, LOGICAL, governors, universal
 from .groups import Region, delimit, project
-from .prefix_pairs import Arc, finite
+from .prefix_pairs import Arc
 from .probe_templates import Axis, Focus
 from .scopes import Scope, marker
 
@@ -19,10 +20,16 @@ class Branch:
 def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
     tokens = prefix.tokens
     domains = prefix.domains
-    heads = {i for i, d in enumerate(domains) if any(finite(f) and not f.correction for f in d)}
-    if verified is not None:
-        heads = {leaf[2] for leaf in verified.values()}
-    if len(heads) < 2:
+    candidates = (
+        tuple(centres(prefix))
+        if verified is None
+        else tuple((leaf[2], leaf[2]) for leaf in verified.values())
+    )
+
+    def has_centre(lo, hi):
+        return any(lo <= h < hi and lo <= s < hi for h, s in candidates)
+
+    if len({h for h, _ in candidates}) < 2:
         return
     forms = {}
     leaves = []
@@ -34,7 +41,7 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         return marker(domains[i], lemma, "CONJ")
 
     def split(lo, hi):
-        if lo >= hi or not any(lo <= i < hi for i in heads):
+        if lo >= hi or not has_centre(lo, hi):
             return
         if verified is not None and tuple(range(lo, hi)) in verified:
             ids = tuple(range(lo, hi))
@@ -69,7 +76,7 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                 principal, subordinate = (main, hi), (stop, cut)
                 forms[cut] = domains[cut][0]
             elif not stops or (stops[0] == start and start < mid):
-                if not any(lo <= h < start for h in heads):
+                if not has_centre(lo, start):
                     continue
                 principal, subordinate = (lo, start), (stop, hi)
                 if start < mid:
@@ -112,7 +119,7 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                 )
                 regions.append(Region("relative", tuple(range(right, hi)), right, evidence=hosts))
                 return
-            if tokens[mid].surface == "," and any(right <= j < hi for j in heads):
+            if tokens[mid].surface == "," and has_centre(right, hi):
                 polar = tuple(j for j in range(right, hi) if marker(domains[j], "ли", "PRCL"))
                 wh = any(
                     not v.correction
@@ -128,8 +135,14 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                     for v in domains[right]
                 )
                 if conj(right, "что") and not any(
-                    a.label == "nsubj" and right < a.dependent < hi and right < a.head < hi
-                    for a in (prefix.arcs if verified is None else (arc for _, edges, _ in verified.values() for arc in edges))
+                    a.label in {"nsubj", "nsubj:pass", "csubj"}
+                    and right < a.dependent < hi
+                    and right < a.head < hi
+                    for a in (
+                        (*prefix.arcs, *prefix.predications)
+                        if verified is None
+                        else (arc for _, edges, _ in verified.values() for arc in edges)
+                    )
                 ):
                     wh = True
                 if polar or wh:
@@ -168,14 +181,22 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         cuts = [
             i
             for i in range(lo + 1, hi - 1)
-            if any(conj(i, m) for m in LOGICAL)
-            and any(lo <= j < i for j in heads)
-            and any(i < j < hi for j in heads)
+            if any(conj(i, m) for m in LOGICAL | CONTRAST)
+            and has_centre(lo, i)
+            and has_centre(i + 1, hi)
         ]
         if cuts:
             mid = next((i for i in cuts if not conj(i, "и")), cuts[0])
-            forms[mid] = next(conj(mid, m) for m in sorted(LOGICAL) if conj(mid, m))
-            op = "AND" if conj(mid, "и") else "OR"
+            forms[mid] = next(
+                conj(mid, m) for m in sorted(LOGICAL | CONTRAST) if conj(mid, m)
+            )
+            op = (
+                "CONTRAST"
+                if forms[mid].lemma in CONTRAST
+                else "AND"
+                if forms[mid].lemma in JOINT
+                else "OR"
+            )
             if len(cuts) > 1 and any(conj(i, "и") for i in cuts) and op == "OR":
                 op = "MIXED"
             return join(op, mid, lo, mid, mid + 1, hi)
@@ -201,8 +222,12 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         if verified is not None:
             if kept not in verified:
                 return
-        elif not compile_prefix(project(prefix, kept), closed=True).solve().exists:
-            return
+        else:
+            local = project(prefix, kept)
+            if not compile_prefix(local, closed=True).solve().exists and not next(
+                structures(local), None
+            ):
+                return
         leaves.append(kept)
         return Branch("ATOM", ids, root=len(leaves) - 1)
 
@@ -228,9 +253,26 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         if not part:
             return
         assigned, edges, root = part
-        if not any(a.label in {"nsubj", "nsubj:pass"} for a in edges):
+        if verified is None:
+            # Animacy is a cue for metaphor or a fragment, never a veto.
+            subject = next((a for a in edges if a.rule == "nominal_predication"), None)
+            if (
+                subject
+                and subject.dependent_reading.animacy == "anim"
+                and subject.head_reading.animacy == "inan"
+                and not any(a.label == "cop" for a in edges)
+            ):
+                from .scopes import nominal_assertion
+
+                if nominal_assertion(choose, ids[-1], left=ids[0]) != 0:
+                    return
+        if not any(a.label in {"nsubj", "nsubj:pass", "csubj"} for a in edges):
             verb = assigned[root]
-            if "Impe" not in verb.grammemes and not (verb.number == "sing" and verb.person in {"1per", "2per"}):
+            if (
+                not state(verb, domains[root])
+                and "Impe" not in verb.grammemes
+                and verb.person not in {"1per", "2per"}
+            ):
                 return
         if n in binders:
             from ah.russian_grammar.rules import attribute_agrees

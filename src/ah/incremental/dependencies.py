@@ -1,4 +1,5 @@
 from .grammar import COORDINATORS
+from .centres import predicative_link
 from dataclasses import dataclass
 
 from ah.russian_grammar.rules import attribute_agrees
@@ -260,17 +261,14 @@ def predication(tokens, h, d, a, b, coordinators, has_predicate):
         )
     ):
         yield "acl:relcl", "relative_clause", ""
-    if not has_predicate and (
-        a.pos == "NOUN" and a.case == "nomn" or a.pos == "ADJF" and a.case == "nomn"
+    if (
+        d < h
+        and not separated
+        and a.case == "nomn"
+        and nominal(b)
+        and predicative_link(h, d, a, b)
     ):
-        if nominal(b) and b.case == "nomn" and d < h:
-            if (
-                a.pos == "NOUN"
-                and any(t.surface in {"—", "–", "--", ":", "-"} for t in between)
-                or a.pos == "ADJF"
-                and concord(a, b)
-            ):
-                yield "nsubj", "zero_copula", "bare"
+        yield "nsubj", "zero_copula", "bare"
     if a.pos == "ADJF" and has_predicate and a.case in {"nomn", "ablt"} and "Apro" not in a.grammemes:
         if finite(b) and concord(a, b) and (
             b.lemma == "быть" or a.case == "ablt" and b.lemma in INSTRUMENTAL_COPULAS
@@ -290,7 +288,7 @@ def predication(tokens, h, d, a, b, coordinators, has_predicate):
     ):
         yield "advmod", "predicate_modifier", ""
     if nominal(b):
-        if short and (b.case == "nomn" or b.open_nominal) and concord(a, b):
+        if short and (predicative_link(h, d, a, b) or b.open_nominal and concord(a, b)):
             yield (
                 ("nsubj:pass" if a.pos == "PRTS" else "nsubj"),
                 "short_subject",
@@ -415,7 +413,24 @@ def designations(tokens, domains):
                         continue
                     if b.grammemes & PROPER_NAME and a.case != b.case:
                         continue
-                    if ("appos", "nominal_designation", "bare") in local(tokens, h, d, a, b):
-                        yield Arc(h, d, "appos", a, b, "nominal_designation")
+                    if (
+                        b.grammemes & PROPER_NAME
+                        and a.case == b.case
+                        and matching(a, b)
+                    ) or ("appos", "nominal_designation", "bare") in local(
+                        tokens, h, d, a, b
+                    ):
+                        if (
+                            b.grammemes & PROPER_NAME
+                            and a.case == "nomn"
+                            and matching(a, b)
+                            and a.animacy == b.animacy == "anim"
+                            and a.gender
+                            and b.gender
+                            and a.gender != b.gender
+                        ):
+                            yield Arc(d, h, "appos", b, a, "nominal_designation")
+                        else:
+                            yield Arc(h, d, "appos", a, b, "nominal_designation")
                 if not any(f.pos == "ADJF" and attribute_agrees(f, b) for f in domains[h]):
                     break

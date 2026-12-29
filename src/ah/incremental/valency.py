@@ -251,6 +251,8 @@ ADVERB_ROLES = frozenset(
 
 
 def _options(reading, arc):
+    if arc.rule == "state_dative":
+        return ("EXPERIENCER",), True
     if arc.rule == "obl:calendar":
         return ("TIME",), True
     if arc.rule in {"comparison_standard", "comparison_degree"}:

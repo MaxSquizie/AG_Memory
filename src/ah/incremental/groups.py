@@ -1,5 +1,5 @@
 from .probe_templates import Axis, form_rows
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .prefix_pairs import PrefixPairs, Arc
 from .morphology import Morph, discourse_form
@@ -39,9 +39,20 @@ def connected_members(arcs, index):
             for a in arcs
             if a.head in members
             and (
-                a.label in {"amod", "nmod", "appos", "clarification", "nummod", "flat", "compound", "conj", "cc"}
-                or a.rule == "attribute_degree"
-                or (a.label == "punct" and a.rule in {"series","detached_member"})
+                a.label
+                in {
+                    "amod",
+                    "nmod",
+                    "appos",
+                    "clarification",
+                    "nummod",
+                    "flat",
+                    "compound",
+                    "conj",
+                    "cc",
+                }
+                or a.rule in {"attribute_degree", "infinitive_object"}
+                or (a.label == "punct" and a.rule in {"series", "detached_member"})
                 or (a.label == "case" and a.head != index)
             )
         )
@@ -65,8 +76,25 @@ def delimit(stack, surface):
 
 def project(prefix, indices):
     local = PrefixPairs()
-    for i in indices:
-        local.append(prefix.tokens[i], prefix.domains[i])
+    indices = tuple(indices)
+    tokens, domains = prefix.tokens, prefix.domains
+    contiguous = bool(indices) and indices[-1] - indices[0] == len(indices) - 1
+    for j, i in enumerate(indices):
+        if not contiguous or any((k, i) not in prefix._pairs for k in indices[:j]):
+            local.append(tokens[i], domains[i])
+            continue
+        local.append(tokens[i], domains[i], evaluate=False)
+        for k in indices[:j]:
+            for dest, src in (
+                (local._pairs, prefix._pairs),
+                (local._predications, prefix._predications),
+            ):
+                dest[k - indices[0], j] = tuple(
+                    replace(
+                        a, head=a.head - indices[0], dependent=a.dependent - indices[0]
+                    )
+                    for a in src[k, i]
+                )
     return local
 
 

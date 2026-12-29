@@ -221,7 +221,7 @@ class Forest:
         flags = head[3]
         for link in outgoing.get((head[2], dep[2]), ()):
             if (
-                self.forms[dep[2]][1].pos == "ADJF"
+                self.forms[dep[2]][1].pos in {"ADJF", "NOUN"}
                 and dep[3] & (1 | 32)
                 and link.label != "conj"
             ):

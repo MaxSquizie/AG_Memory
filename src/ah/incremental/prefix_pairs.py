@@ -77,6 +77,15 @@ def relations(head: Morph, dependent: Morph):
     if head.pos in NOMINAL:
         if dependent.pos == "ADJF" and attribute_agrees(dependent, head):
             yield "amod", "attribute_agreement"
+        elif (
+            dependent.pos == "ADJF"
+            and head.pos == "NOUN"
+            and {"Fixd", "Apro"} <= dependent.grammemes
+            and head.case in dependent.grammemes
+            and head.number in dependent.grammemes
+            and (head.number == "plur" or head.gender in dependent.grammemes)
+        ):
+            yield "amod", "fixed_possessive"
         if dependent.pos in NOMINAL:
             if (head.pos == "NOUN" and head.grammemes.isdisjoint(PROPER_NAME)
                     and dependent.case in {"gent", "gen2"}):
@@ -115,6 +124,9 @@ class PrefixPairs:
         self._domains: list[tuple[Morph, ...]] = []
         self._versions: list[int] = []
         self._pairs: dict[tuple[int, int], tuple[Arc, ...]] = {}
+        self._predications = {}
+        self.centre_solver = None
+        self.centre_proofs = None
         self.analytic_pairs = {}
         self._trial = None
         self.witnesses = set()
@@ -141,6 +153,10 @@ class PrefixPairs:
     def arcs(self) -> tuple[Arc, ...]:
         return tuple(arc for pair in self._pairs.values() for arc in pair)
 
+    @property
+    def predications(self):
+        return tuple(a for row in self._predications.values() for a in row)
+
     def append(self, token: Occurrence, readings: Iterable[Morph] | None = None, *, evaluate=True) -> int:
         if token.start < 0 or not token.surface or token.end - token.start != len(token.surface):
             raise ValueError("Invalid source occurrence")
@@ -150,6 +166,7 @@ class PrefixPairs:
         index = len(self._tokens)
         if evaluate:
             self._update(index, domain)
+        self.centre_proofs = None
         self._tokens.append(token)
         self._domains.append(domain)
         self._versions.append(0)
@@ -166,7 +183,13 @@ class PrefixPairs:
             for other in range(index):
                 if index not in edits and other not in edits:
                     trial._pairs[other, index] = self._pairs[other, index]
+                    trial._predications[other, index] = self._predications[other, index]
                 else:
+                    from .centres import pair_links
+
+                    trial._predications[other, index] = tuple(
+                        pair_links(other, index, trial._domains[other], forms)
+                    )
                     trial._pairs[other, index] = trial._check_pair(
                         other, index, trial._domains[other], forms
                     )
@@ -201,6 +224,7 @@ class PrefixPairs:
         self._update(index, domain)
         self._domains[index] = domain
         self._versions[index] += 1
+        self.centre_proofs = None
         self.position_networks.clear()
         self.position_charts.clear()
         self.position_forests.clear()
@@ -230,6 +254,14 @@ class PrefixPairs:
             )
             updated[left, right] = self._check_pair(left, right, first, second)
             checks += 2 * len(first) * len(second)
+        from .centres import pair_links
+
+        for left, right in updated:
+            first = domain if left == index else self._domains[left]
+            second = domain if right == index else self._domains[right]
+            self._predications[left, right] = tuple(
+                pair_links(left, right, first, second)
+            )
         self._pairs.update(updated)
         self.pair_checks += len(updated)
         self.reading_checks += checks

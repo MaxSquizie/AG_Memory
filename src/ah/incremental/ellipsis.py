@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ah.russian_grammar.parser import AnalysisBudgetExceeded, Occurrence
+from ah.russian_grammar.prepositions import DASHES
 
 if TYPE_CHECKING:
     from .driver import Step
@@ -169,7 +170,7 @@ def _from_history(prefix, decision, turn, text, load, selector, probes):
     )
     if len(tokens) < start + 2:
         return decision
-    marked = any(t.surface in {"—", "–", "-"} for t in tokens[start:])
+    marked = any(t.surface in DASHES for t in tokens[start:])
     if not marked and not (turn.reply_to or start):
         return decision
     if any(finite(f) for domain in prefix.domains for f in domain) and not (

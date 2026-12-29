@@ -2,10 +2,9 @@ from dataclasses import dataclass, replace
 
 from ah.russian_grammar.rules import attribute_agrees
 
-from .compiler import Compiled, Reading, compile_prefix
-from .constraints import TableFactor
+from .compiler import Reading, compile_prefix
 from .grammar import ALTERNATIVE, JOINT, LOGICAL, universal
-from .prefix_pairs import Arc, PrefixPairs, finite
+from .prefix_pairs import PrefixPairs, finite
 from .probe_templates import Axis
 
 
@@ -26,9 +25,13 @@ def marker(forms, lemma, pos):
 
 
 def clause(prefix, indices, narrow=None, fixed=None):
-    local = PrefixPairs()
-    for i in indices:
-        local.append(prefix.tokens[i], (fixed[i],) if fixed and i in fixed else prefix.domains[i])
+    from .groups import project
+
+    local = project(prefix, indices)
+    if fixed:
+        for j, i in enumerate(indices):
+            if i in fixed:
+                local.replace_readings(j, (fixed[i],))
     compiled = compile_prefix(local, closed=True)
     solved = compiled.solve()
     if narrow:
@@ -52,78 +55,14 @@ def restore_clause(compiled, solved, indices):
     return dict(zip(indices, forms, strict=True)), arcs, indices[reading.roots[0]]
 
 
-def nominal_assertion(choose, root):
-    return choose(0, root, "predication", Axis.PREDICATION,
-                  ("Nominal assertion", "Single noun phrase or fragment"))
-
-
-def nominal_clause(prefix, narrow, choose=None):
-    domains = prefix.domains
-    if len(domains) < 2:
-        return None
-    left = tuple(
-        f
-        for f in domains[0]
-        if not f.correction and ((f.case == "nomn" and f.pos in {"NOUN", "NPRO"}) or f.open_nominal)
+def nominal_assertion(choose, root, *, left=0):
+    return choose(
+        left,
+        root,
+        "predication",
+        Axis.PREDICATION,
+        ("Nominal assertion", "Single noun phrase or fragment"),
     )
-    if not left:
-        return None
-    chosen = {("morph", 0): left}
-    start = 1
-    if prefix.tokens[start].surface in {"—", "–", "-"}:
-        chosen["morph", start] = domains[start]
-        start += 1
-    if start < len(domains) and (particle := marker(domains[start], "это", "PRCL")):
-        chosen["morph", start] = (particle,)
-        start += 1
-    elif start == 1:
-        if any(finite(f) for group in domains[1:] for f in group):
-            return None
-        chosen["morph", 0] = tuple(
-            f
-            for f in left
-            if f.pos == "NPRO"
-            and f.person in {"1per", "2per", "3per"}
-            and f.grammemes.intersection({"1per", "2per", "3per"})
-        )
-    implicit = start == 1 and not chosen["morph", 0]
-    if implicit and choose:
-        chosen["morph", 0] = tuple(f for f in left if f.pos == "NOUN")
-    root = len(domains) - 1
-    if start > root or not chosen["morph", 0]:
-        return None
-    chosen["morph", root] = tuple(
-        f for f in domains[root] if f.pos == "NOUN" and f.case == "nomn" and not f.correction
-    )
-    factors = []
-    for i in range(start, root):
-        chosen["morph", i] = tuple(f for f in domains[i] if f.pos in {"ADJF", "PRTF"} and not f.correction)
-        factors.append(
-            TableFactor(
-                (("morph", i), ("morph", root)),
-                ((a, b) for a in chosen["morph", i] for b in chosen["morph", root] if attribute_agrees(a, b)),
-            )
-        )
-    if not all(chosen.values()):
-        return None
-    if implicit and nominal_assertion(choose, root) != 0:
-        return
-    compiled = Compiled(chosen, tuple(factors), prefix.versions, ())
-    solved = compiled.solve()
-    if solved.count > 1 and narrow:
-        solved = narrow(prefix.tokens, compiled, solved)
-    if solved.count != 1:
-        return None
-    supports = solved.supports()
-    forms = tuple(next(iter(supports["morph", i])) for i in range(len(domains)))
-    edges = [Arc(root, 0, "nsubj", forms[root], forms[0], "nominal_predication")]
-    edges.extend(
-        Arc(root, i, "cop", forms[root], forms[i], "nominal_link")
-        for i in range(1, start)
-        if forms[i].pos == "PRCL"
-    )
-    edges.extend(Arc(root, i, "amod", forms[root], forms[i], "attribute_agreement") for i in range(start, root))
-    return Reading(forms, tuple(edges), (root,), ()), Scope("ATOM", tuple(range(1, start)), (root,))
 
 
 def next_clause(prefix, indices, subject, forms, narrow, choose, inherited_only):
@@ -222,9 +161,6 @@ def compose(prefix, narrow=None, choose=None):
             local, edges, root = part
             if any(a.label == "nsubj" for a in edges):
                 return Reading((conjunction, *local.values()), edges, (root,), ()), Scope("ATOM", (0,), (root,))
-    nominal = nominal_clause(prefix, narrow, choose)
-    if nominal:
-        return nominal
     forms = {}
     start = 0
     binder = subject = negation = None

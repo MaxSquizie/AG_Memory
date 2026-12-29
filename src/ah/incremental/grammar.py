@@ -16,6 +16,7 @@ COORDINATORS = ADDITIVE | ALTERNATIVE | CONTRAST | {"да", "ни"}
 ROLES = {
     "nsubj:pass": "OBJECT",
     "nsubj": "SUBJECT",
+    "csubj": "SUBJECT",
     "obj": "OBJECT",
     "iobj": "RECIPIENT",
 }
@@ -120,7 +121,14 @@ def supports_dependency(decision, a):
     if a.label == "aux":
         return a.rule == "analytic_future" and a.head in reading.roots
     if a.label in {"cop", "aux:pass"}:
-        return a.head in reading.roots and a.head_reading.pos in {"NOUN", "ADJS", "ADJF", "PRTS"}
+        return a.head in reading.roots and a.head_reading.pos in {
+            "NOUN",
+            "ADJS",
+            "ADJF",
+            "PRTS",
+            "PRED",
+            "ADVB",
+        }
     if a.label == "case":
         return a.head in dict(decision.roles) or any(
             b.label in {"nmod","clarification"} and b.dependent == a.head for b in reading.arcs

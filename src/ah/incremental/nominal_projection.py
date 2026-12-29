@@ -270,6 +270,18 @@ def project_groups(prefix, candidates, narrow, choose, regions):
             )
         compiled = compile_prefix(local, closed=True)
         solved = compiled.solve()
+        if not solved.exists:
+            from .centres import structures
+
+            proofs = tuple(structures(local))
+            if len(proofs) == 1:
+                model, candidate, support = proofs[0]
+                # Only collapse a group participating in this predication.
+                # Other groups need the complete attachment alternatives.
+                if indices[model.root] in options or (
+                    model.subject and indices[model.subject.dependent] in options
+                ):
+                    compiled, solved = candidate, support
         if solved.exists:
             viable.append((group, indices, local, compiled, solved))
     if not viable:
@@ -304,6 +316,12 @@ def project_groups(prefix, candidates, narrow, choose, regions):
     if solved.count != 1:
         return
     external, arcs, root = restore_clause(compiled, solved, indices)
+    markers = tuple(a.dependent for a in arcs if a.rule == "nominal_link")
+    arcs = tuple(
+        a
+        for a in arcs
+        if a.dependent not in markers or a.dependent_reading.pos == "PRCL"
+    )
     internal = []
     for members, head in group:
         outer = external[head]
@@ -346,7 +364,7 @@ def project_groups(prefix, candidates, narrow, choose, regions):
         tuple(mapped + internal),
         (root,),
         (),
-    ), Scope("ATOM", (), (root,))
+    ), Scope("ATOM", markers, (root,))
 
 
 # Avoid a boundary question for the same adjective attached to the same

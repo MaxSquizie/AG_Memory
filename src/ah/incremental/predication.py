@@ -1,18 +1,9 @@
-from dataclasses import replace
+from .centres import agrees
 from .compiler import Compiled, Reading
 from .constraints import TableFactor
-from .diagnostics import issue
 from .groups import Region
 from .prefix_pairs import Arc, finite
 from .scopes import Scope
-
-
-def agrees(subject, predicate):
-    return subject.number == predicate.number and (
-        subject.number == "plur"
-        or not predicate.gender
-        or subject.gender == predicate.gender
-    )
 
 
 def short_link(predicate, dependent):
