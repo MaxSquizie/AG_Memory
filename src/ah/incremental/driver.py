@@ -278,6 +278,8 @@ class Driver:
                     from .diagnostics import issue
                     decision = replace(decision, complete=False, reading=None,
                         issues=(*decision.issues, issue("COMPUTATION_LIMIT", address, "SyntaxRules", terminal=bool(boundary), defer=True)))
+            from .dependent import relative_candidates
+
             steps.append(
                 Step(
                     prefix.tokens,
@@ -289,6 +291,7 @@ class Driver:
                     (
                         *prefix.arcs,
                         *prefix.predications,
+                        *relative_candidates(prefix),
                         *prefix.group_links,
                         *(a for row in prefix.governed_links for a, _ in row),
                     ),

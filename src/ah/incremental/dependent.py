@@ -230,15 +230,10 @@ def nominal_children(reading, regions):
     return replace(reading, roots=tuple(roots), arcs=tuple(arcs))
 
 
-def relative_clause(prefix, narrow, choose, regions):
-    """Project the antecedent and relative separately, retaining the relative's case."""
+def relative_projection(prefix):
+    """Keep local pronoun readings out of the parent clause's domains."""
     from dataclasses import replace
-    from .compiler import Attachment, compile_prefix
-    from .dependencies import concord
-    from .grammar import ROLES
-    from .groups import project, unit_members
-    from .probes import restrict
-    from .scopes import restore_clause
+    from .groups import project
 
     tokens, domains = prefix.tokens, prefix.domains
     commas = [i for i, t in enumerate(tokens) if t.surface == ","]
@@ -251,18 +246,64 @@ def relative_clause(prefix, narrow, choose, regions):
     pos = start + int(any(f.pos == "PREP" and not f.correction for f in domains[start]))
     if pos >= end:
         return
+    # Third person is an agreement feature of the nominative subject here.
+    # Oblique relatives are not personal pronouns with a prepositional н- form.
     relatives = {
-        replace(f, pos="NPRO"): f
+        replace(f, pos="NPRO", person="3per" if f.case == "nomn" else f.person): f
         for f in domains[pos]
         if f.pos == "ADJF" and f.lemma == "который" and not f.correction
     }
     if not relatives:
         return
+    # Reuse the unchanged pairs. Only pairs touching the pronoun need
+    # a different grammatical check. A domain revision invalidates its row.
+    cached = prefix.relative_projection
+    previous = cached[-1] if cached and cached[:2] == (start, pos) else None
+    child = project(
+        prefix, range(start, end), previous=previous, overrides={pos: tuple(relatives)}
+    )
+    prefix.relative_projection = start, pos, child
+    return commas, start, end, pos, relatives, child
+
+
+def relative_candidates(prefix):
+    from dataclasses import replace
+
+    projection = relative_projection(prefix)
+    if not projection:
+        return ()
+    _, start, _, pos, relatives, child = projection
+    return tuple(
+        replace(
+            a,
+            head=a.head + start,
+            dependent=a.dependent + start,
+            dependent_reading=relatives[a.dependent_reading],
+            rule="relative_" + a.rule,
+        )
+        for a in child.arcs
+        if a.dependent == pos - start and a.label in {"nsubj", "obj", "iobj", "obl"}
+    )
+
+
+def relative_clause(prefix, narrow, choose, regions):
+    """Project the antecedent and relative separately, retaining the relative's case."""
+    from dataclasses import replace
+    from .compiler import Attachment, compile_prefix
+    from .dependencies import concord
+    from .grammar import ROLES
+    from .groups import project, unit_members
+    from .probes import restrict
+    from .scopes import restore_clause
+
+    tokens, domains = prefix.tokens, prefix.domains
+    projection = relative_projection(prefix)
+    if not projection:
+        return
+    commas, start, end, pos, relatives, child = projection
     main = (*range(start - 1), *range(end + 1, len(tokens)))
     sub = tuple(range(start, end))
     parent = project(prefix, main)
-    child = project(prefix, sub)
-    child.replace_readings(pos - start, relatives)
     pc, cc = (compile_prefix(p, closed=True) for p in (parent, child))
     ps, cs = pc.solve().supports(), cc.solve().supports()
     if not ps or not cs:
@@ -336,9 +377,10 @@ def relative_clause(prefix, narrow, choose, regions):
         noun_class = forms[host].grammemes & classes
         relative_class = nested[pos].grammemes & classes
         if noun_class and relative_class and noun_class.isdisjoint(relative_class):
-            if choose(
-                pos, pos, "reference", Axis.REFERENCE, (describe(tokens, host),)
-            ) is None:
+            if (
+                choose(pos, pos, "reference", Axis.REFERENCE, (describe(tokens, host),))
+                is None
+            ):
                 return
     forms.update(nested)
     for i in commas:

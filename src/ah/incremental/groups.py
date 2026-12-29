@@ -74,22 +74,54 @@ def delimit(stack, surface):
         stack.append(pairs[surface])
 
 
-def project(prefix, indices):
-    local = PrefixPairs()
+def project(prefix, indices, *, previous=None, overrides=None):
+    """Reuse unchanged pairs in a contiguous span with a fixed left edge."""
+    from .centres import pair_links
+
     indices = tuple(indices)
     tokens, domains = prefix.tokens, prefix.domains
     contiguous = bool(indices) and indices[-1] - indices[0] == len(indices) - 1
+    overrides = overrides or {}
+    local = previous if previous is not None else PrefixPairs()
+    if previous is not None and (
+        not contiguous
+        or len(local._tokens) > len(indices)
+        or any(tokens[i] != t for i, t in zip(indices, local._tokens))
+    ):
+        local = PrefixPairs()
     for j, i in enumerate(indices):
-        if not contiguous or any((k, i) not in prefix._pairs for k in indices[:j]):
-            local.append(tokens[i], domains[i])
+        domain = overrides.get(i, domains[i])
+        if j < len(local._tokens):
+            if local._domains[j] != domain:
+                local.replace_readings(j, domain)
             continue
-        local.append(tokens[i], domains[i], evaluate=False)
+        if not contiguous or any((k, i) not in prefix._pairs for k in indices[:j]):
+            local.append(tokens[i], domain)
+            continue
+        # Complete checks before exposing the new token, including on exhaustion.
+        changed = {}
+        if overrides:
+            for k in indices[:j]:
+                if i in overrides or k in overrides:
+                    left = k - indices[0]
+                    first = local._domains[left]
+                    changed[left] = (
+                        local._check_pair(left, j, first, domain),
+                        tuple(pair_links(left, j, first, domain)),
+                    )
+        local.append(tokens[i], domain, evaluate=False)
         for k in indices[:j]:
+            left = k - indices[0]
+            if left in changed:
+                local._pairs[left, j], local._predications[left, j] = changed[left]
+                local.pair_checks += 1
+                local.reading_checks += 2 * len(local._domains[left]) * len(domain)
+                continue
             for dest, src in (
                 (local._pairs, prefix._pairs),
                 (local._predications, prefix._predications),
             ):
-                dest[k - indices[0], j] = tuple(
+                dest[left, j] = tuple(
                     replace(
                         a, head=a.head - indices[0], dependent=a.dependent - indices[0]
                     )

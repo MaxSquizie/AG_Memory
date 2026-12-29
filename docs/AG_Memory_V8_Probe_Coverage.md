@@ -33,8 +33,8 @@
 | `dependent.py:57` | `infinitive` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(viable) |
 | `dependent.py:81` | `infinitive` | CONTROL | TARGET ← root, root | tuple((describe(tokens, i) for i in controllers)) |
 | `dependent.py:121` | `dependent_regions` | CONTROL | TARGET ← i, i | tuple((describe(tokens, c) for c in controllers)) |
-| `dependent.py:305` | `relative_clause` | ATTACHMENT | TARGET ← pos, pos | tuple((describe(tokens, i) for i in heads)) |
-| `dependent.py:339` | `relative_clause` | REFERENCE | TARGET ← pos, pos | (describe(tokens, host),) |
+| `dependent.py:346` | `relative_clause` | ATTACHMENT | TARGET ← pos, pos | tuple((describe(tokens, i) for i in heads)) |
+| `dependent.py:381` | `relative_clause` | REFERENCE | TARGET ← pos, pos | (describe(tokens, host),) |
 | `ellipsis.py:69` | `transfer_choice` | RESTORATION | TARGET ← left, right | подписи ← кандидаты восстановления |
 | `ellipsis.py:228` | `_from_history` | ELLIPSIS | TARGET ← decision.source[1:] | подписи ← кандидаты восстановления |
 | `ellipsis.py:278` | `ask_restored` | composition.controlled | передача исходной схемы | без изменений |
@@ -47,15 +47,16 @@
 | `gap_alignment.py:308` | `select_alignment` | STRUCTURE | TARGET ← i, i | tuple(({'dependency': label} for label in groups)) |
 | `gap_alignment.py:690` | `remap` | nesting.nested | передача исходной схемы | без изменений |
 | `grammar.py:107` | `modality` | MODALITY | TARGET ← min(head, verb), max(head, verb) | подписи ← варианты модальности |
-| `groups.py:146` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
-| `groups.py:161` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
-| `groups.py:205` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
-| `groups.py:251` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | options |
-| `groups.py:274` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
-| `groups.py:326` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
-| `nesting.py:418` | `consequence_scope` | SCOPE | TARGET ← node.anchors[0], parts[-1].anchors[-1] | options |
-| `nesting.py:489` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
-| `nesting.py:522` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
+| `groups.py:178` | `detached` | DETACHED | TARGET ← 0, split | фиксированные подписи (2) |
+| `groups.py:193` | `detached` | MORPHOLOGY | TARGET ← i, i | поля формы ← labels |
+| `groups.py:237` | `discourse` | DETACHED | TARGET ← first, last | фиксированные подписи (2) |
+| `groups.py:283` | `insert_span` | GROUP | TARGET ← left + 1, right - 1 | options |
+| `groups.py:306` | `insert_span` | MORPHOLOGY | TARGET ← i, i | поля формы ← form_rows(choices) |
+| `groups.py:358` | `abbreviation` | EQUIVALENCE | TARGET ← members[0], i + 2 | фиксированные подписи (2) |
+| `nesting.py:351` | `nested` | SHARED_SUBJECT | TARGET ← root, root | фиксированные подписи (2) |
+| `nesting.py:468` | `consequence_scope` | SCOPE | TARGET ← node.anchors[0], parts[-1].anchors[-1] | options |
+| `nesting.py:539` | `resolve` | CLAUSE, SCOPE, TEMPORAL | PAIR ← (quote(first), quote(second)) | подписи ← варианты связи частей |
+| `nesting.py:572` | `resolve` | SOURCE | TARGET ← i, i | фиксированные подписи (2) |
 | `nominal_projection.py:454` | `project_groups` | GROUP | TARGET ← min((m[0] for m, _ in alternatives)), max((m[-1] for m, _ in alternatives)) | labels |
 | `nominal_projection.py:490` | `project_groups` | COLLECTIVE | TARGET ← members[0], members[-1] | фиксированные подписи (2) |
 | `nominal_projection.py:587` | `resolve_forms` | MORPHOLOGY | TARGET ← j, j | поля формы ← form_rows(variants) |

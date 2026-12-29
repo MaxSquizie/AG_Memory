@@ -132,6 +132,7 @@ class PrefixPairs:
         self.group_proofs = {}
         self.group_links = ()
         self.analytic_pairs = {}
+        self.relative_projection = None
         self._trial = None
         self.witnesses = set()
         self.position_networks = {}

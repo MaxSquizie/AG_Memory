@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .compiler import Reading, compile_prefix
 from .centres import centres, structures, state
@@ -282,6 +282,20 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
         } | set().union(*(independent_leaves(child) for child in node.children))
 
     independent = independent_leaves(tree)
+    # Only neighbouring leaves joined by the same coordination can share
+    # a subject. Do not cross a subordinate or attribution boundary.
+    predecessors = {}
+    if verified is None and any(b.operator not in {"AND", "OR"} for b in pending):
+        for branch in pending:
+            if branch.operator != "AND":
+                continue
+            before, after = branch.children
+            while before.operator == "AND":
+                before = before.children[-1]
+            while after.operator == "AND":
+                after = after.children[0]
+            if before.operator == after.operator == "ATOM":
+                predecessors[after.root] = before.root
     for n, ids in enumerate(leaves):
         part = parse(ids)
         if not part:
@@ -308,7 +322,43 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                 and not (n in independent and can_be_impersonal(verb))
                 and verb.person not in {"1per", "2per"}
             ):
-                return
+                if n not in predecessors or n in binders:
+                    return
+                source = roots[predecessors[n]]
+                subjects = [
+                    a.dependent for a in arcs if a.head == source and a.label == "nsubj"
+                ]
+                if len(subjects) != 1 or "Impe" in verb.grammemes:
+                    return
+                from .scopes import next_clause
+
+                shared = next_clause(
+                    prefix, ids, subjects[0], {**forms, **assigned}, None, choose, True
+                )
+                if not shared or shared[2] != root:
+                    return
+                _, links, _ = shared
+                additions = [
+                    a
+                    for a in links
+                    if a.label == "nsubj"
+                    and a.head == root
+                    and a.dependent == subjects[0]
+                ]
+                if len(additions) != 1 or set(links) != set(edges) | set(additions):
+                    return
+                if (
+                    choose(
+                        root,
+                        root,
+                        "shared",
+                        Axis.SHARED_SUBJECT,
+                        ("Shared subject", "Different or unknown subject"),
+                    )
+                    != 0
+                ):
+                    return
+                edges = (*edges, replace(additions[0], rule="shared_subject"))
         if n in binders:
             from ah.russian_grammar.rules import attribute_agrees
 
@@ -390,29 +440,29 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
                 parts.append(part)
 
         flatten(body)
-        if any(
-            part.operator != "ATOM"
-            or part.root in embedded
-            or not any(
-                a.head == roots[part.root]
-                and a.label in {"nsubj", "nsubj:pass", "csubj"}
-                for a in arcs
-            )
-            for part in parts
-        ):
-            return node
         if condition.anchors[-1] >= parts[0].anchors[0]:
             return node
-        limits = tuple(range(len(parts), 0, -1))
+        embedded_roots = {roots[n] for n in embedded}
+        subjects = {
+            a.head: a for a in arcs if a.label in {"nsubj", "nsubj:pass", "csubj"}
+        }
+        limits = [len(parts)]
+        for idx in reversed(range(len(parts))):
+            part = parts[idx]
+            if part.operator != "ATOM" or part.root in embedded_roots:
+                return node
+            subject = subjects.get(part.root)
+            if not subject:
+                return node
+            # A continuation with a borrowed subject stays in its group.
+            if idx and subject.dependent in part.anchors:
+                limits.append(idx)
+        if len(limits) == 1:
+            return node
 
         def label(n):
-            first = tokens[parts[0].anchors[0]]
             last = tokens[parts[n - 1].anchors[-1]]
-            phrase = " ".join(
-                t.surface
-                for t in tokens[parts[0].anchors[0] : parts[n - 1].anchors[-1] + 1]
-            )
-            return f"Conditional consequence: {phrase} [{first.start},{last.end})"
+            return f"Condition ends at «{last.surface}» [{last.start},{last.end})"
 
         options = tuple(label(n) for n in limits)
         choice = choose(
@@ -542,11 +592,28 @@ def nested(prefix, parse, choose, regions, *, verified=None, subtrees=None):
             op = "AND"
         return Branch(op, node.anchors, (left, right))
 
-    if tree.operator == "IMPLIES":
-        tree = consequence_scope(tree)
-        if not tree:
-            return
     resolved = resolve(tree)
+    # A dash or temporal connector may acquire a conditional reading
+    # only after the relation probe. Use its final operator in every case.
+    if resolved and resolved.operator == "IMPLIES":
+        scoped = consequence_scope(resolved)
+        if scoped and scoped is not resolved:
+            evidence = {}
+
+            def collect(branch):
+                if branch.operator in {"AND", "IMPLIES"}:
+                    evidence[branch.operator, branch.anchors] = tuple(
+                        c.root for c in branch.children
+                    )
+                    for child in branch.children:
+                        collect(child)
+
+            collect(scoped)
+            for j, region in enumerate(regions):
+                key = region.kind, region.members
+                if key in evidence:
+                    regions[j] = replace(region, evidence=evidence[key])
+        resolved = scoped
     if resolved:
         roots = [r for n, root in enumerate(roots) for r in embedded.get(n, (None, (root,)))[1]]
         return Reading(tuple(forms[i] for i in range(len(tokens))), tuple(arcs), tuple(roots), ()), Scope(
